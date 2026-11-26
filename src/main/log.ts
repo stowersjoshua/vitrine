@@ -2,6 +2,12 @@
  * A tiny file logger: `stateDir()/logs/<id>.log`, rotated to `<id>.log.1` at 1 MB.
  * `VITRINE_DEBUG=1` adds debug lines and mirrors everything to stderr.
  *
+ * This file has one writer, this logger: it reopens the path for every line, so rotation
+ * never strands it. Electron's and Chromium's own output (the process's stdout and stderr)
+ * goes to a separate `<id>.stdio.log` that the launcher opens and rotates (src/cli/launcher.ts).
+ * When stderr *is* this log file anyway (an older launcher, or a hand-made redirect), the
+ * VITRINE_DEBUG mirror is skipped so lines aren't written twice.
+ *
  * No PII: callers log URLs through redactUrl() (no query strings) and titles only by length.
  * Logging never throws; if the file can't be written it falls back to stderr once.
  *
@@ -37,9 +43,39 @@ export interface LoggerOptions {
   debug?: boolean;
   /** Clock, for tests. */
   now?: () => Date;
+  /** The stderr file descriptor, for tests. Default 2. */
+  stderrFd?: number;
+  /** Where mirrored lines go, for tests. Default process.stderr. */
+  stderrStream?: { write(s: string): unknown };
 }
 
 const LEVEL_TAG: Record<LogLevel, string> = { debug: 'DEBUG', info: 'INFO ', warn: 'WARN ', error: 'ERROR' };
+
+/**
+ * Make page- or network-controlled text safe for one log line: newlines, other control
+ * characters and bidi/format characters become visible escapes (`\n`, `\u202e`), and the
+ * result is clipped to `max` characters.
+ */
+export function sanitizeLogText(text: string, max = 300): string {
+  const clean = String(text).replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, (c) => {
+    if (c === '\n') return '\\n';
+    if (c === '\r') return '\\r';
+    if (c === '\t') return ' ';
+    return `\\u${c.codePointAt(0)!.toString(16).padStart(4, '0')}`;
+  });
+  return clean.length > max ? `${clean.slice(0, max)}…` : clean;
+}
+
+/** Do fd `fd` and `file` refer to the same file? (False when either can't be stat'ed.) */
+export function fdIsFile(fd: number, file: string): boolean {
+  try {
+    const a = fs.fstatSync(fd);
+    const b = fs.statSync(file);
+    return a.dev === b.dev && a.ino === b.ino;
+  } catch {
+    return false;
+  }
+}
 
 export function isDebugEnv(env: NodeJS.ProcessEnv = process.env): boolean {
   const v = env.VITRINE_DEBUG;
@@ -92,6 +128,13 @@ export function createLogger(opts: LoggerOptions): Logger {
     }
   };
 
+  // stderr already lands in the log file: mirroring would write every line twice.
+  let mirrorIntoLog: boolean | undefined;
+  const stderrIsLog = (): boolean => {
+    if (mirrorIntoLog === undefined) mirrorIntoLog = file !== undefined && fdIsFile(opts.stderrFd ?? 2, file);
+    return mirrorIntoLog;
+  };
+
   const write = (level: LogLevel, message: string, err?: unknown): void => {
     if (level === 'debug' && !debugEnabled) return;
     let text = message;
@@ -99,11 +142,11 @@ export function createLogger(opts: LoggerOptions): Logger {
       text += `: ${errorMessage(err)}`;
       if (debugEnabled && err instanceof Error && err.stack) text += `\n${err.stack}`;
     }
-    const line = `${now().toISOString()} ${LEVEL_TAG[level]} [${opts.name}] ${text.replace(/\n(?!\s{4}at )/g, '\n  ')}\n`;
+    const line = `${now().toISOString()} ${LEVEL_TAG[level]} [${opts.name}] ${text.replace(/\r/g, '\\r').replace(/\n(?!\s{4}at )/g, '\n  ')}\n`;
     writeFile(line);
-    if (mirror || fileBroken || !file) {
+    if (fileBroken || !file || (mirror && !stderrIsLog())) {
       try {
-        process.stderr.write(line);
+        (opts.stderrStream ?? process.stderr).write(line);
       } catch {
         /* stderr closed (detached launch): nothing else to do */
       }

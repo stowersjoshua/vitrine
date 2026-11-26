@@ -6,7 +6,7 @@ import { stateDir } from '../../core/paths';
 import { CONTROL_COMMANDS, ControlError, isControlCommand, sendControl } from '../control-client';
 import { CliError, UsageError, type CliContext } from '../context';
 import { writeFileAtomic } from '../fsutil';
-import { makeStyle, table, tildify, truncate } from '../style';
+import { makeStyle, safeText, table, tildify, truncate } from '../style';
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 
@@ -47,18 +47,19 @@ export function formatInspect(report: InspectReport, file: string, ctx: CliConte
   const s = makeStyle(ctx.stdout, ctx.env);
   const home = ctx.env.HOME;
   const lines: string[] = [];
-  lines.push(`${s.bold(report.app)}  ${s.dim(report.url)}`);
-  lines.push(s.dim(`${report.frames} frame(s), ${report.tokens.length} colour tokens, ${report.surfaces.length} opaque surfaces, ${report.takenAt}`));
+  // Every string in a report comes from the page (or whatever answers on the socket).
+  lines.push(`${s.bold(safeText(report.app))}  ${s.dim(safeText(report.url, { max: 300 }))}`);
+  lines.push(s.dim(`${Number(report.frames)} frame(s), ${report.tokens.length} colour tokens, ${report.surfaces.length} opaque surfaces, ${safeText(report.takenAt, { max: 40 })}`));
   const surfaces = [...report.surfaces].sort((a, b) => b.areaPct - a.areaPct).slice(0, 12);
   if (surfaces.length > 0) {
     lines.push('', s.bold('Largest opaque surfaces'));
     lines.push(
       table(
         surfaces.map((x) => [
-          `${x.areaPct.toFixed(1).padStart(5)}%`,
-          truncate(x.selector, 48),
-          x.background,
-          x.token ? s.cyan(x.token) : s.dim('(no token)'),
+          `${(Number.isFinite(x.areaPct) ? x.areaPct : 0).toFixed(1).padStart(5)}%`,
+          truncate(safeText(x.selector), 48),
+          safeText(x.background, { max: 60 }),
+          x.token ? s.cyan(safeText(x.token, { max: 80 })) : s.dim('(no token)'),
         ]),
         '  ',
       ),
@@ -68,9 +69,9 @@ export function formatInspect(report: InspectReport, file: string, ctx: CliConte
   if (groups.length > 0) {
     lines.push('', s.bold('Colour tokens by prefix'));
     const rows = groups.slice(0, 20).map(({ group, tokens }) => [
-      s.cyan(group),
+      s.cyan(safeText(group, { max: 60 })),
       String(tokens.length),
-      s.dim(truncate(tokens.slice(0, 3).map((t) => `${t.name.replace(/^--/, '')}=${t.value}`).join(', '), 90)),
+      s.dim(truncate(safeText(tokens.slice(0, 3).map((t) => `${String(t.name).replace(/^--/, '')}=${String(t.value)}`).join(', '), { max: 200 }), 90)),
     ]);
     lines.push(table(rows, '  '));
     if (groups.length > 20) lines.push(s.dim(`  … ${groups.length - 20} more groups`));
@@ -85,9 +86,12 @@ export async function runInspect(args: string[], ctx: CliContext): Promise<numbe
   const id = positionals[0]!;
   if (!ID_RE.test(id)) throw new UsageError(`"${id}" is not a valid app id`);
   const res = await sendControl<InspectReport>(id, { cmd: 'inspect' }, { env: ctx.env, timeoutMs: 15_000 }).catch(notRunning);
-  if (!res.ok) throw new CliError(`${id}: ${res.error}`);
+  if (!res.ok) throw new CliError(`${id}: ${safeText(res.error, { max: 500 })}`);
   const report = res.result;
   if (!report || !Array.isArray(report.tokens) || !Array.isArray(report.surfaces)) throw new CliError(`${id} returned an empty inspect report`);
+  // Drop malformed entries rather than crash on them (the reply is not trusted).
+  report.tokens = report.tokens.filter((t) => !!t && typeof t.name === 'string' && typeof t.value === 'string' && typeof t.scope === 'string');
+  report.surfaces = report.surfaces.filter((x) => !!x && typeof x.selector === 'string' && typeof x.background === 'string' && typeof x.areaPct === 'number');
   let file = report.file;
   if (!file) {
     const stamp = ctx.now().toISOString().replace(/[:.]/g, '-');
@@ -128,10 +132,11 @@ export async function runCtl(args: string[], ctx: CliContext): Promise<number> {
   }
   const s = makeStyle(ctx.stdout, ctx.env);
   if (!res.ok) {
-    ctx.stderr.write(`${makeStyle(ctx.stderr, ctx.env).fail} ${id} ${cmd}: ${res.error}\n`);
+    ctx.stderr.write(`${makeStyle(ctx.stderr, ctx.env).fail} ${id} ${cmd}: ${safeText(res.error, { max: 500 })}\n`);
     return 1;
   }
+  // The reply comes from whatever answers on the socket: print it terminal-safe.
   if (res.result === undefined || res.result === null) ctx.stdout.write(`${s.ok} ${id} ${cmd}\n`);
-  else ctx.stdout.write(`${typeof res.result === 'string' ? res.result : JSON.stringify(res.result, null, 2)}\n`);
+  else ctx.stdout.write(`${safeText(typeof res.result === 'string' ? res.result : JSON.stringify(res.result, null, 2), { multiline: true })}\n`);
   return 0;
 }

@@ -34,7 +34,8 @@ function sink() {
   };
 }
 
-type Route = { body: string | Uint8Array; type?: string };
+/** A canned response; `redirect` is the final URL after (pretend) redirects. */
+type Route = { body: string | Uint8Array; type?: string; redirect?: string };
 
 function fakeFetch(routes: Record<string, Route>, log: string[]): FetchLike {
   return async (url) => {
@@ -42,7 +43,7 @@ function fakeFetch(routes: Record<string, Route>, log: string[]): FetchLike {
     const r = routes[url];
     if (!r) return new Response('nope', { status: 404 });
     const res = new Response(r.body as BodyInit, { headers: { 'content-type': r.type ?? 'text/html' } });
-    Object.defineProperty(res, 'url', { value: url });
+    Object.defineProperty(res, 'url', { value: r.redirect ?? url });
     return res;
   };
 }
@@ -172,6 +173,84 @@ describe('install', () => {
     expect(stdout.text).toContain('not written by Vitrine');
     expect(await runCli(['install', 'lab', '--force'], ctxWith().ctx)).toBe(0);
     expect(fs.readFileSync(app('applications/vitrine-lab.desktop'), 'utf8')).toContain('X-Vitrine-App=lab');
+  });
+
+  it('says when the page redirects to sign-in, and falls back to the public favicon.ico (as PNG)', async () => {
+    const { encodePng } = await import('../src/core/ico');
+    const big = encodePng(new Uint8Array(256 * 256 * 4).fill(90), 256, 256);
+    // An ICO with one embedded 256 px PNG entry.
+    const icoFile = new Uint8Array(22 + big.length);
+    const dv = new DataView(icoFile.buffer);
+    dv.setUint16(2, 1, true);
+    dv.setUint16(4, 1, true);
+    dv.setUint16(12, 32, true);
+    dv.setUint32(14, big.length, true);
+    dv.setUint32(18, 22, true);
+    icoFile.set(big, 22);
+    const signIn = (url: string): Route => ({ body: '<html><title>Sign in</title></html>', redirect: url });
+    const login = 'https://login.microsoftonline.com/common/oauth2/authorize?client_id=x';
+    const log: string[] = [];
+    const routes: Record<string, Route> = {
+      'https://mail.example.com/app/': signIn(login),
+      // A favicon behind the same wall: a sign-in page, not an image.
+      'https://mail.example.com/app/favicon.ico': signIn(login),
+      'https://mail.example.com/favicon.ico': { body: icoFile, type: 'image/x-icon' },
+    };
+    const { ctx, stdout } = ctxWith({ fetch: fakeFetch(routes, log) });
+    expect(await runCli(['install', 'mail'], ctx)).toBe(0);
+    expect(fs.readFileSync(app('icons/hicolor/256x256/apps/vitrine-mail.png'))).toEqual(Buffer.from(big));
+    expect(stdout.text).toContain('icon 256×256 PNG from https://mail.example.com/favicon.ico (ICO)');
+    expect(stdout.text).not.toContain('using the Vitrine icon');
+
+    // No public favicon either: the brand icon, and a warning that says why.
+    delete routes['https://mail.example.com/favicon.ico'];
+    const again = ctxWith({ fetch: fakeFetch(routes, []) });
+    expect(await runCli(['install', 'mail'], again.ctx)).toBe(0);
+    expect(again.stdout.text).toContain('https://mail.example.com/app/ redirects to sign-in (login.microsoftonline.com) and no public favicon was found');
+    expect(again.stdout.text).toContain('using the Vitrine icon');
+    expect(again.stdout.text).not.toContain('no PNG or SVG icon found');
+  });
+
+  it('rejects an HTML page served in place of an icon', async () => {
+    fs.appendFileSync(path.join(vh, 'config', 'config.toml'), 'icon = "https://cdn.example.com/logo.png"\n');
+    const routes: Record<string, Route> = { 'https://cdn.example.com/logo.png': { body: '<!doctype html><p>Access denied</p>', type: 'text/html' } };
+    const { ctx, stdout } = ctxWith({ fetch: fakeFetch(routes, []) });
+    expect(await runCli(['install', 'mail', '--offline'], ctx)).toBe(0); // offline: not even fetched
+    expect(stdout.text).not.toContain('Access denied');
+    const online = ctxWith({ fetch: fakeFetch(routes, []) });
+    expect(await runCli(['install', 'mail'], online.ctx)).toBe(0);
+    expect(online.stdout.text).toContain('got a web page (text/html), not an image');
+  });
+
+  it('installs a PNG next to an SVG icon, for the tray and window (Electron cannot load SVG)', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>';
+    const page =
+      '<html><head><link rel="icon" href="/logo.svg" type="image/svg+xml"><link rel="icon" href="/fav-32.png" sizes="32x32"></head></html>';
+    const routes: Record<string, Route> = {
+      'https://mail.example.com/app/': { body: page },
+      'https://mail.example.com/logo.svg': { body: svg, type: 'image/svg+xml' },
+      'https://mail.example.com/fav-32.png': { body: png(32), type: 'image/png' },
+    };
+    const { ctx, stdout } = ctxWith({ fetch: fakeFetch(routes, []) });
+    expect(await runCli(['install', 'mail'], ctx)).toBe(0);
+    expect(fs.readFileSync(app('icons/hicolor/scalable/apps/vitrine-mail.svg'), 'utf8')).toBe(svg);
+    expect(fs.readFileSync(app('icons/hicolor/32x32/apps/vitrine-mail.png'))).toEqual(Buffer.from(png(32)));
+    expect(fs.readFileSync(app('applications/vitrine-mail.desktop'), 'utf8')).toContain('Icon=vitrine-mail\n');
+    expect(stdout.text).toContain('+ 32×32 PNG from https://mail.example.com/fav-32.png (for the tray and window)');
+
+    // No PNG anywhere: the SVG alone, with a warning about the tray and window.
+    delete routes['https://mail.example.com/fav-32.png'];
+    const again = ctxWith({ fetch: fakeFetch(routes, []) });
+    expect(await runCli(['install', 'mail'], again.ctx)).toBe(0);
+    expect(fs.existsSync(app('icons/hicolor/32x32/apps/vitrine-mail.png'))).toBe(false);
+    expect(again.stdout.text).toContain('only an SVG icon was found');
+  });
+
+  it('reports config warnings on stderr', async () => {
+    fs.appendFileSync(path.join(vh, 'config', 'config.toml'), '[theme]\nopacty = 0.5\n');
+    const { ctx, stderr } = ctxWith();
+    expect(await runCli(['install', 'lab'], ctx)).toBe(0);
+    expect(stderr.text).toContain('1 config warning (the affected settings use their defaults); run `vitrine config` for details');
   });
 
   it('rejects unknown apps', async () => {

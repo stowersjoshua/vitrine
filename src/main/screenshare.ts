@@ -11,10 +11,42 @@
  * Cancel or failure → callback(null), which rejects the page's promise with AbortError.
  * (Passing `{}` when video was requested throws "Video was requested, but no video stream
  * was provided", so null is the correct "no".)
+ *
+ * Who may ask: the same rule as every other permission (navpolicy.ts decidePermission) with
+ * `display-capture`: the request's security origin must be one of the app's own origins, in
+ * a frame of the app's main window whose top-level page is the app's too. A page an identity
+ * provider redirected to, a popup or a third-party iframe can't open the portal picker (where
+ * the user would take it for the app's own request).
  */
-import { desktopCapturer, type Streams } from 'electron';
+import { desktopCapturer, webContents, type DisplayMediaRequestHandlerHandlerRequest, type Streams } from 'electron';
 import type { AppContext } from './context';
-import { errorMessage } from './util';
+import { isPopup } from './navigation';
+import { decidePermission, type PermissionWindow } from './navpolicy';
+import { errorMessage, redactUrl } from './util';
+
+/** Is this display-media request from the app's own origin in the app's own main window? */
+function requestAllowed(ctx: AppContext, request: DisplayMediaRequestHandlerHandlerRequest): { ok: boolean; why: string } {
+  const frame = request.frame;
+  if (!frame || frame.detached) return { ok: false, why: 'the requesting frame is gone' };
+  const owner = webContents.fromFrame(frame);
+  const main = ctx.liveWindow()?.webContents;
+  const window: PermissionWindow = owner && main && owner.id === main.id ? 'main' : owner && isPopup(owner) ? 'popup' : 'other';
+  let topOrigin: string | undefined;
+  try {
+    topOrigin = (frame.top ?? frame).origin;
+  } catch {
+    topOrigin = undefined;
+  }
+  const ok = decidePermission({
+    permission: 'display-capture',
+    app: ctx.spec,
+    window,
+    requestingOrigin: request.securityOrigin,
+    topOrigin,
+    isMainFrame: frame.parent === null,
+  });
+  return { ok, why: ok ? '' : `${redactUrl(request.securityOrigin)} (${window === 'other' ? 'not an app' : window} window) is not the app's own page` };
+}
 
 export function installScreenShare(ctx: AppContext): void {
   let pending = false;
@@ -39,6 +71,12 @@ export function installScreenShare(ctx: AppContext): void {
       };
       if (!ctx.spec.permissions.includes('display-capture')) {
         ctx.log.info('screenshare: denied (add "display-capture" to permissions to allow)');
+        answer(null);
+        return;
+      }
+      const allowed = requestAllowed(ctx, request);
+      if (!allowed.ok) {
+        ctx.log.warn(`screenshare: denied: ${allowed.why}`);
         answer(null);
         return;
       }

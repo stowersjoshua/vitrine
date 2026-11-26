@@ -6,14 +6,70 @@
  * A click focuses through niri IPC (a tray click's xdg-activation token is stale on niri,
  * research §7). Menus are rebuilt and re-set on every state change (research §14: after
  * mutating items, call setContextMenu again).
+ *
+ * `new Tray()` succeeds on Linux even when nothing shows tray icons (no Waybar `tray` module,
+ * so no org.kde.StatusNotifierWatcher on the session bus). {@link TrayController.watchHost}
+ * asks the bus whether a host is there, at start-up and every {@link HOST_POLL_MS} after (a bar
+ * started after the app, as at login, is picked up), and main.ts keeps `ctx.hasTray` in step:
+ * keep-alive windows hide on close only while it is true (window.ts).
+ *
+ * Electron can't load SVG: an app whose only installed icon is an SVG gets Vitrine's tray
+ * glyph, and the log says so once.
  */
+import { execFile } from 'node:child_process';
 import { Menu, nativeImage, Tray, type NativeImage } from 'electron';
 import { drawBadge, DEFAULT_BADGE_COLOR } from '../core/badge';
 import type { AppContext, ContextEvent } from './context';
 import { assetPath } from './protocol';
-import { trayIconPath } from './icons';
+import { svgOnlyIcon, trayIconPath } from './icons';
 
 const SIZE = 44;
+
+/** How often the StatusNotifier host check is repeated, ms. */
+export const HOST_POLL_MS = 30_000;
+
+const WATCHER = 'org.kde.StatusNotifierWatcher';
+
+type Exec = (cmd: string, args: string[]) => Promise<{ stdout: string; code: number }>;
+
+function defaultExec(cmd: string, args: string[]): Promise<{ stdout: string; code: number }> {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { timeout: 1500, encoding: 'utf8', windowsHide: true }, (err, stdout) => {
+      if (err && typeof (err as NodeJS.ErrnoException).code === 'string') reject(err);
+      else resolve({ stdout: String(stdout ?? ''), code: err ? 1 : 0 });
+    });
+  });
+}
+
+/** `NameHasOwner` answers from busctl ("b true"), gdbus ("(true,)") or dbus-send ("boolean true"). */
+export function parseNameHasOwner(stdout: string): boolean | undefined {
+  if (/\btrue\b/.test(stdout)) return true;
+  if (/\bfalse\b/.test(stdout)) return false;
+  return undefined;
+}
+
+/**
+ * Is a StatusNotifier host (the watcher) on the session bus? Asked through busctl, gdbus or
+ * dbus-send, whichever exists; undefined when none could answer. Never throws.
+ */
+export async function statusNotifierHostPresent(exec: Exec = defaultExec): Promise<boolean | undefined> {
+  const calls: [string, string[]][] = [
+    ['busctl', ['--user', 'call', 'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'NameHasOwner', 's', WATCHER]],
+    ['gdbus', ['call', '--session', '--dest', 'org.freedesktop.DBus', '--object-path', '/org/freedesktop/DBus', '--method', 'org.freedesktop.DBus.NameHasOwner', WATCHER]],
+    ['dbus-send', ['--session', '--print-reply', '--dest=org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus.NameHasOwner', `string:${WATCHER}`]],
+  ];
+  for (const [cmd, args] of calls) {
+    try {
+      const r = await exec(cmd, args);
+      if (r.code !== 0) continue;
+      const v = parseNameHasOwner(r.stdout);
+      if (v !== undefined) return v;
+    } catch {
+      /* tool missing: try the next */
+    }
+  }
+  return undefined;
+}
 
 export interface TrayActions {
   focus(): void;
@@ -27,6 +83,7 @@ export class TrayController {
   private tray: Tray | null = null;
   private base: NativeImage | null = null;
   private shownCount: number | null | undefined = undefined;
+  private hostTimer: NodeJS.Timeout | undefined;
   private readonly onChanged = (what: ContextEvent) => this.update(what);
 
   constructor(
@@ -54,7 +111,25 @@ export class TrayController {
     }
   }
 
+  /**
+   * Report whether a StatusNotifier host is there, now and every {@link HOST_POLL_MS}. Unknown
+   * (no busctl, gdbus or dbus-send) counts as absent: closing then quits, which is safe.
+   */
+  watchHost(onChange: (present: boolean) => void, exec?: Exec): void {
+    const check = async () => {
+      const present = await statusNotifierHostPresent(exec);
+      if (present === undefined) this.ctx.log.once('tray-host-unknown', 'info', 'tray: cannot ask D-Bus for a StatusNotifier host (no busctl, gdbus or dbus-send); closing will quit');
+      if (this.tray && !this.tray.isDestroyed()) onChange(present === true);
+    };
+    void check();
+    if (this.hostTimer) clearInterval(this.hostTimer);
+    this.hostTimer = setInterval(() => void check(), HOST_POLL_MS);
+    this.hostTimer.unref?.();
+  }
+
   private loadBase(): NativeImage {
+    const svg = svgOnlyIcon(this.ctx.spec);
+    if (svg) this.ctx.log.once('tray-svg', 'info', `tray: ${svg} is an SVG, which Electron can't load; using Vitrine's icon (set \`icon\` to a PNG and re-run \`vitrine install\`)`);
     let img = nativeImage.createFromPath(trayIconPath(this.ctx.spec));
     if (img.isEmpty()) img = nativeImage.createFromPath(assetPath('brand', 'png/tray-44.png'));
     if (img.isEmpty()) throw new Error('no tray icon image could be loaded');
@@ -133,6 +208,8 @@ export class TrayController {
 
   destroy(): void {
     this.ctx.off('changed', this.onChanged);
+    if (this.hostTimer) clearInterval(this.hostTimer);
+    this.hostTimer = undefined;
     try {
       if (this.tray && !this.tray.isDestroyed()) this.tray.destroy();
     } catch {

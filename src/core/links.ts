@@ -21,6 +21,13 @@ export const VITRINE_SCHEME = 'vitrine:';
  * general-purpose host here (github.com, facebook.com…) would make ordinary links to it open
  * inside the app instead of the browser. Company-specific IdPs (ADFS, Keycloak, `sso.example.com`)
  * go in an app's `auth-domains`.
+ *
+ * Being an identity provider only affects *where a page loads*. IdP pages never get the
+ * Vitrine bridge or any permission (those are for the app's own `domains`), and the
+ * federated sign-in leniency that starts on them is bounded (src/main/navpolicy.ts).
+ *
+ * Platforms where anyone can create a tenant are in {@link TENANT_AUTH_SUFFIXES} instead,
+ * matched only in their tenant shape (`<tenant>.okta.com`), not as `*.okta.com`.
  */
 export const COMMON_AUTH_DOMAINS: readonly string[] = Object.freeze([
   // Microsoft Entra ID / Microsoft account
@@ -38,8 +45,6 @@ export const COMMON_AUTH_DOMAINS: readonly string[] = Object.freeze([
   'account.activedirectory.windowsazure.com', // legacy MFA setup
   'login.microsoftonline.us', // GCC High / DoD
   'login.partner.microsoftonline.cn', // 21Vianet
-  '*.b2clogin.com', // Entra B2C
-  '*.ciamlogin.com', // Entra External ID
   // Google
   'accounts.google.com',
   'accounts.youtube.com', // cookie hop during Google sign-in
@@ -47,24 +52,54 @@ export const COMMON_AUTH_DOMAINS: readonly string[] = Object.freeze([
   // Apple
   'appleid.apple.com',
   'idmsa.apple.com',
-  // Third-party identity providers
-  '*.okta.com',
-  '*.oktapreview.com',
-  '*.okta-emea.com',
-  '*.okta-gov.com',
-  '*.duosecurity.com',
-  '*.onelogin.com',
-  '*.auth0.com',
-  '*.pingone.com',
+  // Third-party identity providers whose hosts the provider itself runs
+  '*.duosecurity.com', // api-<id>. (Universal Prompt), sso-<id>.sso. (Duo SSO)
+  '*.pingone.com', // auth., apps., desktop.
   '*.pingone.eu',
   '*.pingone.asia',
   '*.pingone.ca',
-  '*.pingidentity.com',
+  '*.connect.pingidentity.com', // sso.connect. (PingOne for Enterprise)
   'sso.jumpcloud.com',
   'console.jumpcloud.com',
-  '*.idaptive.app', // CyberArk Identity
-  '*.securid.com', // RSA SecurID Cloud
+  '*.idaptive.app', // CyberArk Identity: <tenant>.my.idaptive.app
+  '*.securid.com', // RSA SecurID Cloud: <tenant>.auth.securid.com
 ]);
+
+/**
+ * Self-service identity platforms: anyone can sign up and get `<tenant>.<suffix>`. Only that
+ * exact shape matches (one DNS label in front of the suffix), so `acme.okta.com` and
+ * `acme.us.auth0.com` are sign-in hosts but `x.y.okta.com` or `www.auth0.com`-style
+ * marketing and documentation hosts are not. To trust a tenant more narrowly, list it in the
+ * app's `auth-domains`.
+ */
+export const TENANT_AUTH_SUFFIXES: readonly string[] = Object.freeze([
+  'okta.com',
+  'kerberos.okta.com', // Okta Agentless Desktop SSO: <org>.kerberos.okta.com
+  'oktapreview.com',
+  'okta-emea.com',
+  'okta-gov.com',
+  'onelogin.com',
+  'auth0.com',
+  'us.auth0.com', // regional Auth0 tenants: <tenant>.<region>.auth0.com
+  'eu.auth0.com',
+  'au.auth0.com',
+  'jp.auth0.com',
+  'uk.auth0.com',
+  'ca.auth0.com',
+  'b2clogin.com', // Entra B2C
+  'ciamlogin.com', // Entra External ID
+]);
+
+/** Is `host` exactly `<one label>.<suffix>` for a {@link TENANT_AUTH_SUFFIXES} entry? */
+export function isTenantAuthHost(host: string): boolean {
+  const h = normalizeHost(host);
+  for (const suffix of TENANT_AUTH_SUFFIXES) {
+    if (!h.endsWith(`.${suffix}`)) continue;
+    const label = h.slice(0, h.length - suffix.length - 1);
+    if (/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label) && label !== 'www') return true;
+  }
+  return false;
+}
 
 /**
  * Schemes that are handed to the default handler (xdg-open). Anything decideLink calls
@@ -149,9 +184,9 @@ export function hostMatchesAny(host: string, patterns: readonly string[]): boole
   return patterns.some((p) => hostMatches(host, p));
 }
 
-/** Is `host` an identity provider for this app (its auth-domains or the common list)? */
+/** Is `host` an identity provider for this app (its auth-domains, the common list, or a tenant host)? */
 export function isAuthHost(host: string, app?: Pick<AppSpec, 'authDomains'>): boolean {
-  return hostMatchesAny(host, app?.authDomains ?? []) || hostMatchesAny(host, COMMON_AUTH_DOMAINS);
+  return hostMatchesAny(host, app?.authDomains ?? []) || hostMatchesAny(host, COMMON_AUTH_DOMAINS) || isTenantAuthHost(host);
 }
 
 function parse(url: string | URL): URL | null {
@@ -164,15 +199,60 @@ function parse(url: string | URL): URL | null {
 }
 
 /**
+ * The app origin behind a URL: `blob:https://host/uuid` → `https://host/…`. Other URLs as
+ * they are.
+ */
+function innerUrl(u: URL): URL | null {
+  if (u.protocol !== 'blob:') return u;
+  try {
+    return new URL(u.pathname);
+  } catch {
+    return null;
+  }
+}
+
+export interface AppOriginOptions {
+  /** Also accept `http:` on the app's domains (default true). Permissions pass false. */
+  allowHttp?: boolean;
+}
+
+/**
+ * Is this URL (or serialized origin) one of the app's own origins: `https:` (or `http:`) on
+ * one of `app.domains`, a `blob:` URL created by such an origin, or `vitrine:` for the
+ * Theme Lab? Identity providers, `about:`, `data:` and opaque origins are not.
+ *
+ * This is the gate for everything a page gets beyond plain browsing: the Vitrine bridge,
+ * permissions, external-protocol launches from sub-frames, notification icons over http.
+ */
+export function isAppOrigin(url: string | URL | undefined | null, app: Pick<LinkPolicyApp, 'id' | 'domains'>, opts: AppOriginOptions = {}): boolean {
+  if (!url) return false;
+  const parsed = parse(url);
+  if (!parsed) return false;
+  const u = innerUrl(parsed);
+  if (!u) return false;
+  const scheme = u.protocol.toLowerCase();
+  if (scheme === VITRINE_SCHEME) return app.id === LAB_APP_ID;
+  if (scheme === 'https:' || (scheme === 'http:' && opts.allowHttp !== false)) {
+    return u.hostname !== '' && hostMatchesAny(u.hostname, app.domains);
+  }
+  return false;
+}
+
+/**
  * Decide what to do with a navigation or window.open request.
  *
  *   unparseable, javascript:, file:, browser-internal schemes   → block
- *   data:, blob:                                               → internal (navigate) / popup (window-open)
- *   about:blank                                                → internal (navigate) / popup (window-open)
+ *   data:                                                      → block (Chromium refuses top-level data: anyway)
+ *   blob: created by one of the app's origins                  → internal (navigate) / popup (window-open)
+ *   blob: of any other origin                                  → block
+ *   about:blank                                                → internal (navigate) / popup (window-open)*
  *   vitrine:                                                   → like an in-app host, for the lab app only
  *   http(s) on app.domains                                     → internal / popup ("pop out" windows)
- *   http(s) on app.authDomains or COMMON_AUTH_DOMAINS          → internal (SSO redirect) / popup (OAuth)
+ *   http(s) on app.authDomains, COMMON_AUTH_DOMAINS or tenants → internal (SSO redirect) / popup (OAuth)
  *   any other http(s), mailto:, tel:, msteams:, zoommtg:, …    → external
+ *
+ * (*) An about:blank or blob: popup takes its opener's origin, which a URL can't tell:
+ * src/main/navigation.ts closes it again unless the opener frame is on an app origin.
  *
  * 'external' only says the app should not handle it; check {@link isSafeExternal} before
  * passing the URL to xdg-open.
@@ -188,7 +268,8 @@ export function decideLink(url: string | URL, app: LinkPolicyApp, kind: LinkKind
     if (isAuthHost(u.hostname, app)) return inApp;
     return 'external';
   }
-  if (scheme === 'data:' || scheme === 'blob:') return inApp;
+  if (scheme === 'data:') return 'block';
+  if (scheme === 'blob:') return isAppOrigin(u, app) ? inApp : 'block';
   if (scheme === 'about:') {
     if (u.pathname === 'blank') return inApp;
     if (u.pathname === 'srcdoc' && kind === 'navigate') return 'internal';

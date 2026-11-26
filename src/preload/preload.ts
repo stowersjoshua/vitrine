@@ -16,7 +16,10 @@
  *    src/core/theme/base.ts), so an iframe's root stays clear instead of painting a second
  *    glass-0 layer over the one its parent already painted.
  *
- * 3. Notifications (main frame only): expose a minimal bridge as `window.__vitrine`
+ * 3. Notifications (main frame only, and only when the top-level document is on one of the
+ *    app's domains or is a vitrine: page; main sends the domain list over
+ *    `vitrine:bridge-policy` and drops bridge messages from any other origin anyway): expose
+ *    a minimal bridge as `window.__vitrine`
  *    ({ notify, closeNotification, focus }) and install a main-world shim (via
  *    webFrame.executeJavaScript, which page CSP and Trusted Types don't apply to) that
  *    replaces `window.Notification` and `ServiceWorkerRegistration.prototype.showNotification`
@@ -33,10 +36,12 @@ import { contextBridge, ipcRenderer, webFrame } from 'electron';
 const CH = {
   css: 'vitrine:css',
   cssUpdate: 'vitrine:css-update',
+  cssApplied: 'vitrine:css-applied',
   notify: 'vitrine:notify',
   notifyClose: 'vitrine:notify-close',
   notifyEvent: 'vitrine:notify-event',
   notifyPermission: 'vitrine:notify-permission',
+  bridgePolicy: 'vitrine:bridge-policy',
   focus: 'vitrine:focus',
   openExternal: 'vitrine:open-external',
 } as const;
@@ -89,7 +94,14 @@ function applyCss(payload: unknown): void {
       /* ignore */
     }
   }
+  // Tell main the top frame is themed, so the window can be shown without a flash.
+  if (!cssAcked && window === window.top) {
+    cssAcked = true;
+    ipcRenderer.send(CH.cssApplied, version);
+  }
 }
+
+let cssAcked = false;
 
 function setupCss(): void {
   ipcRenderer.on(CH.cssUpdate, (_event, payload: unknown) => applyCss(payload));
@@ -119,9 +131,9 @@ const bridge = {
     const id = `n${Date.now().toString(36)}${(seq++).toString(36)}`;
     const payload = {
       id,
-      title: o.title.slice(0, 256),
-      body: clip(o.body, 2000) ?? '',
-      icon: clip(o.icon, 2 * 1024 * 1024),
+      title: o.title.slice(0, 200),
+      body: clip(o.body, 1000) ?? '',
+      icon: clip(o.icon, 1024 * 1024),
       tag: clip(o.tag, 128),
       silent: o.silent === true,
       requireInteraction: o.requireInteraction === true,
@@ -146,6 +158,50 @@ const bridge = {
     ipcRenderer.send(CH.focus);
   },
 };
+
+/**
+ * Does `host` match a domain pattern? The same rules as hostMatches() in src/core/links.ts
+ * (inlined: a sandboxed preload can't import it): "example.com" exactly, "*.example.com" any
+ * subdomain, ".example.com" both; case-insensitive, trailing dots ignored.
+ */
+export function hostMatchesPattern(host: string, pattern: string): boolean {
+  const norm = (s: string) => s.trim().toLowerCase().replace(/\.+$/, '');
+  const h = norm(host);
+  const p = norm(pattern);
+  if (h === '' || p === '') return false;
+  if (p.startsWith('*.')) {
+    const suffix = p.slice(1);
+    return suffix.length > 1 && h.length > suffix.length && h.endsWith(suffix);
+  }
+  if (p.startsWith('.')) {
+    const base = p.slice(1);
+    return base !== '' && (h === base || h.endsWith(p));
+  }
+  return h === p;
+}
+
+/**
+ * May this top-level document get the bridge? Vitrine's own pages, and http(s) pages on one
+ * of the app's domains. Not identity providers, not pages a sign-in flow was redirected to,
+ * not about:blank, data: or blob: documents.
+ */
+export function bridgeAllowedFor(loc: { protocol?: string; hostname?: string } | undefined, domains: readonly string[]): boolean {
+  if (!loc) return false;
+  if (loc.protocol === 'vitrine:') return true;
+  if (loc.protocol !== 'https:' && loc.protocol !== 'http:') return false;
+  const host = loc.hostname ?? '';
+  return domains.some((d) => typeof d === 'string' && hostMatchesPattern(host, d));
+}
+
+/** The app's domains, from main (an empty list on any failure: no bridge). */
+function bridgeDomains(): string[] {
+  try {
+    const r = ipcRenderer.sendSync(CH.bridgePolicy) as { domains?: unknown } | null;
+    return r && Array.isArray(r.domains) ? r.domains.filter((d): d is string => typeof d === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 function isVitrinePage(): boolean {
   try {
@@ -173,6 +229,18 @@ function notificationPermission(): 'granted' | 'denied' {
 }
 
 function setupNotifications(): void {
+  // Only the app's own pages get the bridge and the shim. Anything else (an identity
+  // provider, a page reached through a sign-in redirect) keeps Chromium's own Notification,
+  // which the session's permission handler denies for origins that aren't the app's.
+  if (!isVitrinePage()) {
+    let loc: { protocol?: string; hostname?: string } | undefined;
+    try {
+      loc = globalThis.location ? { protocol: globalThis.location.protocol, hostname: globalThis.location.hostname } : undefined;
+    } catch {
+      loc = undefined;
+    }
+    if (!loc || (loc.protocol !== 'https:' && loc.protocol !== 'http:') || !bridgeAllowedFor(loc, bridgeDomains())) return;
+  }
   ipcRenderer.on(CH.notifyEvent, (_event, msg: unknown) => {
     if (!msg || typeof msg !== 'object') return;
     const { id, type } = msg as { id?: unknown; type?: unknown };

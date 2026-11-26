@@ -27,6 +27,7 @@ import type {
 import { configDir, configFile, expandHome, niriConfigDir, type Env, type PathOptions } from './paths';
 import { hostMatchesAny, LAB_APP_ID, VITRINE_SCHEME } from './links';
 import { compileBadgePattern } from './title';
+import { validateBindKey } from './bindkey';
 import { DEFAULT_WAYBAR, formatPlaceholders, WAYBAR_PLACEHOLDERS } from './waybar';
 import { getPreset, PRESETS } from '../presets';
 
@@ -247,6 +248,27 @@ function hint(input: string, candidates: readonly string[]): string {
   return s === undefined ? '' : ` (did you mean "${s}"?)`;
 }
 
+/**
+ * The tables an unknown key really belongs to, e.g. `corner-radius` under [theme] → "[niri]",
+ * `opacity` at the top level → "[theme] or [apps.<id>]". Empty when it belongs nowhere else.
+ * (`where` is the table the key was found in; `known` that table's keys.)
+ */
+export function misplacedKeyHome(where: string, key: string, known: readonly string[]): string {
+  const k = kebab(key.trim());
+  const appId = /^apps\.("[^"]*"|[^.]+)/.exec(where)?.[1];
+  const app = appId ? `apps.${appId}` : 'apps.<id>';
+  const sections: Array<[label: string, keys: readonly string[]]> = [
+    ['[theme]', CONFIG_KEYS.theme],
+    ['[niri]', CONFIG_KEYS.niri],
+    [`[${app}]`, CONFIG_KEYS.app],
+    [`[${app}.niri]`, CONFIG_KEYS.appNiri],
+    ['[waybar]', CONFIG_KEYS.waybar],
+    ['[profiles.<name>]', CONFIG_KEYS.profile],
+  ];
+  const homes = sections.filter(([, keys]) => keys !== known && keys.includes(k)).map(([label]) => label);
+  return homes.join(' or ');
+}
+
 // ---------------------------------------------------------------------------------------
 // Validation helpers
 // ---------------------------------------------------------------------------------------
@@ -292,7 +314,8 @@ class Ctx {
       if (!known.includes(key)) {
         const k = kebab(raw);
         if (!known.includes(k)) {
-          this.warn(w, `unknown key${hint(raw, known)}`);
+          const home = misplacedKeyHome(where, raw, known);
+          this.warn(w, home ? `unknown key here; "${k}" belongs under ${home}` : `unknown key${hint(raw, known)}`);
           continue;
         }
         this.warn(w, `keys are kebab-case; read as "${k}"`);
@@ -618,9 +641,13 @@ function parseAppNiri(ctx: Ctx, where: string, raw: unknown, rules: NiriAppRules
       case 'bind': {
         const s = ctx.string(w, v);
         if (s === undefined) break;
-        if (s.trim() === '') delete rules.bind;
-        else if (/\s/.test(s.trim())) ctx.warn(w, `${JSON.stringify(s)} should look like "Mod+Shift+M" (no spaces)`);
-        else rules.bind = s.trim();
+        if (s.trim() === '') {
+          delete rules.bind;
+          break;
+        }
+        const check = validateBindKey(s);
+        if (check.ok) rules.bind = check.key;
+        else ctx.warn(w, `${check.reason}; ignored`);
         break;
       }
     }
@@ -1158,15 +1185,19 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 #
 # Everything is optional. An empty file gives you every built-in app with sensible defaults.
 # Lines like "# key = value" show a default or an example: delete the "# " to use one.
-# Keys are kebab-case. Unknown keys are reported (with a suggestion) and ignored, and a bad
-# value falls back to its default, so a typo never stops an app from starting.
+# The [theme], [niri] and [waybar] headers below are already active, so a key you uncomment
+# there lands in the right table. The [profiles.…] and [apps.…] examples are whole blocks:
+# uncomment the [table] line together with the keys you want.
+# Keys are kebab-case. Unknown keys are reported (with a suggestion, or the table they belong
+# in) and ignored, and a bad value falls back to its default, so a typo never stops an app
+# from starting. "vitrine config" lists any problems.
 
 
 # =============================================================================
 # Theme: re-colouring pages from your desktop palette
 # =============================================================================
 
-# [theme]
+[theme]
 
 # Where colours come from:
 #   "auto"      matugen, then wallust, then pywal, then the portal accent colour,
@@ -1209,7 +1240,7 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 # niri: the window rules written by "vitrine niri --write"
 # =============================================================================
 
-# [niri]
+[niri]
 
 # geometry-corner-radius for Vitrine windows, in pixels.
 # corner-radius = 14
@@ -1232,7 +1263,7 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 #
 # docs/integrations/waybar/README.md has a module to paste into your Waybar config.
 
-# [waybar]
+[waybar]
 
 # Module text while something is unread. Placeholders: {total} (all unread),
 # {apps} (glyph and count for each app with unread, e.g. "✉3 💬2") and
@@ -1257,6 +1288,7 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 # commented-out spawn-at-startup line from the file "vitrine niri --write" writes
 # into ~/.config/niri/config.kdl.
 
+# Uncomment the [profiles.work] line too, or these keys would land in [waybar].
 # [profiles.work]
 
 # Apps to start, in this order.
@@ -1367,8 +1399,9 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 # The default understands "(3) Inbox", "Inbox (3)", "Chat | 3 new" and a leading bullet.
 # badge-pattern = '^\((\d+)\)'
 
-# Icon: a file path or URL. Default: the site's web app manifest icon, fetched by
-# "vitrine install".
+# Icon: a file path or URL (PNG, SVG or ICO; the tray and window need a PNG, since
+# Electron can't load SVG). Default: the site's web app manifest icon, else its public
+# favicon.ico, fetched by "vitrine install".
 # icon = "~/.local/share/icons/grafana.png"
 
 # Shown as the launcher comment.

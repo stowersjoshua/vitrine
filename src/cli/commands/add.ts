@@ -8,7 +8,7 @@ import { configFile } from '../../core/paths';
 import type { AdapterId } from '../../core/types';
 import { CliError, UsageError, type CliContext } from '../context';
 import { writeFileAtomic } from '../fsutil';
-import { makeStyle, table, tildify } from '../style';
+import { makeStyle, safeText, table, tildify } from '../style';
 
 const ADAPTERS: readonly AdapterId[] = ['fluent', 'material', 'generic', 'none'];
 
@@ -60,7 +60,7 @@ export async function run(args: string[], ctx: CliContext): Promise<number> {
       },
     });
   } catch (err) {
-    throw new UsageError((err as Error).message);
+    throw new UsageError(safeText((err as Error).message, { max: 300 }));
   }
   const { draft } = d;
 
@@ -74,24 +74,25 @@ export async function run(args: string[], ctx: CliContext): Promise<number> {
 
   const icon = d.icons[0];
   const iconDesc = icon
-    ? `${icon.src.startsWith('data:') ? '(inline data: URL)' : icon.src}${icon.sizes[0] ? ` ${s.dim(`${icon.sizes[0].width}×${icon.sizes[0].height}`)}` : icon.anySize ? s.dim(' any size') : ''}`
+    ? `${icon.src.startsWith('data:') ? '(inline data: URL)' : safeText(icon.src, { max: 200 })}${icon.sizes[0] ? ` ${s.dim(`${icon.sizes[0].width}×${icon.sizes[0].height}`)}` : icon.anySize ? s.dim(' any size') : ''}`
     : s.dim('none found (the Vitrine icon will be used)');
   const rows: string[][] = [
-    [s.dim('Name'), s.bold(draft.name)],
-    [s.dim('Id'), draft.id],
-    [s.dim('Start URL'), draft.url],
-    [s.dim('Domains'), (draft.domains ?? []).join(', ') || s.dim('(start URL host)')],
+    [s.dim('Name'), s.bold(safeText(draft.name))],
+    [s.dim('Id'), safeText(draft.id)],
+    [s.dim('Start URL'), safeText(draft.url)],
+    [s.dim('Domains'), safeText((draft.domains ?? []).join(', ')) || s.dim('(start URL host)')],
     [s.dim('Adapter'), `${draft.adapters?.[0] ?? 'generic'} ${s.dim(`(${adapterNote(d)})`)}`],
     [s.dim('Icon'), iconDesc],
   ];
-  if (draft.themeColor) rows.push([s.dim('Theme colour'), `${s.enabled ? `${s.swatch('  ', draft.themeColor)} ` : ''}${draft.themeColor}`]);
-  if (draft.description) rows.push([s.dim('Description'), draft.description]);
-  if (d.manifest) rows.push([s.dim('Manifest'), s.dim(d.manifest.url)]);
+  if (draft.themeColor) rows.push([s.dim('Theme colour'), `${s.enabled ? `${s.swatch('  ', draft.themeColor)} ` : ''}${safeText(draft.themeColor)}`]);
+  if (draft.description) rows.push([s.dim('Description'), safeText(draft.description)]);
+  if (d.manifest) rows.push([s.dim('Manifest'), s.dim(safeText(d.manifest.url))]);
   ctx.stdout.write(`\n${table(rows, '  ')}\n`);
-  for (const w of d.warnings) ctx.stderr.write(`${e.warn} ${w}\n`);
+  for (const w of d.warnings) ctx.stderr.write(`${e.warn} ${safeText(w, { max: 400 })}\n`);
 
   const toml = appToToml(draft);
-  ctx.stdout.write(`\n${s.dim(toml.trimEnd().split('\n').map((l) => `  ${l}`).join('\n'))}\n\n`);
+  // The preview is exactly what will be appended; only its display is made terminal-safe.
+  ctx.stdout.write(`\n${s.dim(safeText(toml.trimEnd(), { multiline: true }).split('\n').map((l) => `  ${l}`).join('\n'))}\n\n`);
 
   if (values['dry-run']) {
     ctx.stdout.write(s.dim('Dry run: nothing written.\n'));
@@ -115,7 +116,7 @@ export async function run(args: string[], ctx: CliContext): Promise<number> {
 
   const after = loadConfig({ env: ctx.env });
   const mine = after.warnings.filter((w) => w.startsWith(`apps.${draft.id}`) || w.includes(file));
-  for (const w of mine) ctx.stderr.write(`${e.warn} ${w}\n`);
+  for (const w of mine) ctx.stderr.write(`${e.warn} ${safeText(w, { max: 400 })}\n`);
   if (!Object.hasOwn(after.config.apps, draft.id)) {
     throw new CliError(`Wrote [apps.${draft.id}] to ${file}, but the config rejected it (see the warnings above).`);
   }

@@ -21,8 +21,10 @@ export const COMMANDS: readonly CommandHelp[] = [
     usage: ['run <id> [--url URL] [--devtools] [--foreground]'],
     summary: 'Launch an app window (an already-running app is brought forward)',
     description:
-      'Starts Electron for the app, detached, and returns at once. The app logs to ~/.local/state/vitrine/logs/<id>.log; ' +
-      'what Electron and Chromium print goes to <id>.stdio.log next to it. ' +
+      'Starts Electron for the app, detached, and waits up to 1.5 s for it to come up: if it dies during start-up ' +
+      '(a missing library, a refused sandbox), the last lines of its output are printed and the exit code is non-zero. ' +
+      'An app that is already running (even hidden in the tray) is focused instead. The app logs to ' +
+      '~/.local/state/vitrine/logs/<id>.log; what Electron and Chromium print goes to <id>.stdio.log next to it. ' +
       'Adds --ozone-platform=wayland when WAYLAND_DISPLAY is set (override with VITRINE_OZONE=x11|auto).',
     options: [
       ['--url URL', 'open this URL instead of the start page (must belong to the app)'],
@@ -34,10 +36,11 @@ export const COMMANDS: readonly CommandHelp[] = [
   {
     name: 'focus',
     usage: ['focus <id>', 'focus --unread [--apps A,B]'],
-    summary: 'Focus an app through niri IPC, or launch it (for keybinds)',
+    summary: 'Focus a running app, or launch it (for keybinds)',
     description:
-      'Asks niri for a window with app-id vitrine-<id> and focuses it; without niri, or without such a window ' +
-      '(not running, or hidden in the tray), it runs the app instead. Fast enough to bind to a key. ' +
+      'Asks the running app over its control socket to show and focus its window (this also brings back a window ' +
+      'hidden in the tray); failing that, asks niri for a window with app-id vitrine-<id>; otherwise runs the app. ' +
+      'Fast enough to bind to a key. A failed launch is reported with notify-send, since keybinds have no terminal. ' +
       'With --unread it asks the running apps for their unread counts and focuses the one with the most ' +
       '(a Waybar on-click); when nothing is unread it does nothing.',
     options: [
@@ -101,7 +104,8 @@ export const COMMANDS: readonly CommandHelp[] = [
     summary: 'Write .desktop launchers and fetch app icons',
     description:
       'Writes ~/.local/share/applications/vitrine-<id>.desktop and the app icon (fetched from the site at install ' +
-      'time) into ~/.local/share/icons/hicolor. Needed for launchers, portal identity (screen sharing) and badges. ' +
+      'time: its manifest or page icons, else its public favicon.ico; a page behind a sign-in redirect is reported) ' +
+      'into ~/.local/share/icons/hicolor. Needed for launchers, portal identity (screen sharing) and badges. ' +
       'Exec lines use absolute paths; set VITRINE_LAUNCHER="vitrine" to rely on PATH instead.',
     options: [
       ['--all', 'every configured app'],
@@ -126,15 +130,17 @@ export const COMMANDS: readonly CommandHelp[] = [
     summary: 'Generate niri window rules and keybinds (KDL)',
     description:
       'Generates one window rule per app (rounded corners, clipping, no border slab behind the transparent window, ' +
-      'blur) plus focus keybinds, gated on the running niri version. --write saves it to the rules file and prints ' +
-      'the include line to add to your niri config; your config.kdl is never edited. With [profiles] configured, ' +
+      'blur) plus focus keybinds, gated on the running niri version. --write checks the file with `niri validate` ' +
+      'before it replaces the rules file (niri live-reloads it, and an invalid file would cost you your whole niri ' +
+      'config at the next login), refuses when a bind has a warning, and prints the include line to add to your ' +
+      'niri config; your config.kdl is never edited. With [profiles] configured, ' +
       'the file ends with a commented-out spawn-at-startup line per profile (`vitrine up <profile>`), to copy into ' +
       'your config.',
     options: [
       ['--print', 'print the KDL (the default)'],
-      ['--write', 'write the rules file (atomically)'],
-      ['--check', 'validate with `niri validate`'],
-      ['--force', "overwrite a rules file that Vitrine didn't generate"],
+      ['--write', 'validate, then write the rules file (atomically)'],
+      ['--check', 'validate with `niri validate` (also the full niri config once it includes the rules)'],
+      ['--force', "overwrite a rules file Vitrine didn't generate; write despite bind warnings or a failed validation"],
       ['--niri-version X.Y', 'generate for this niri version instead of the running one'],
     ],
     examples: ['vitrine niri', 'vitrine niri --write --check'],
@@ -173,7 +179,7 @@ export const COMMANDS: readonly CommandHelp[] = [
   {
     name: 'doctor',
     usage: ['doctor [--json]'],
-    summary: 'Check Wayland, niri, portals, PipeWire, notifications, tray, palette and config',
+    summary: 'Check Wayland, niri, Node, Electron (libraries, sandbox), portals, notifications, tray, palette and config',
     options: [['--json', 'machine-readable output']],
     examples: ['vitrine doctor'],
   },

@@ -2,66 +2,144 @@
  * Per-app session (`persist:<id>`): permissions, user agent and client hints, spellcheck,
  * downloads.
  *
- * Permissions: grant exactly what `app.permissions` lists, deny the rest, in both the request
- * and the check handler (Notification.permission reads the check handler; research §13).
- * Electron 45 reports screen capture as 'display-capture', separately from 'media'
- * (microphone/camera), so screen sharing needs both listed (research §12).
+ * Permissions: the handlers decide for every window and frame of the session (the main
+ * window, popups, iframes, workers), so each grant is origin-aware (navpolicy.ts
+ * decidePermission): what `app.permissions` lists, only for the app's own origins
+ * (`domains`, https), only in the main window (popups on the app's origins get fullscreen
+ * and clipboard writes). Identity providers, pages reached through the sign-in leniency,
+ * popups on other origins and third-party iframes get nothing. Request and check handlers
+ * agree (Notification.permission reads the check handler; research §13). Electron 45 reports
+ * screen capture as 'display-capture', separately from 'media' (microphone/camera), so screen
+ * sharing needs both listed (research §12; screenshare.ts applies the same origin rule).
+ *
+ * `openExternal` (Chromium's external-protocol path for sub-frames) is always answered "no";
+ * Vitrine opens the link itself through navigation.ts openExternal(), so sub-frames get the
+ * same scheme allow-list, user-gesture requirement and rate limit as everything else.
  */
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { app, shell } from 'electron';
-import { isSafeExternal } from '../core/links';
+import { app, shell, type WebContents } from 'electron';
+import { isAppOrigin } from '../core/links';
 import { chromeMajor, clientHintBrands, formatSecChUa } from '../core/useragent';
 import type { AppContext } from './context';
+import { hasRecentActivation, isPopup, openExternal } from './navigation';
+import { decidePermission, requestOrigin, type PermissionWindow } from './navpolicy';
 import type { Notifications } from './notifications';
-import { redactUrl, sanitizeFilename, uniqueFilename } from './util';
+import { rateLimiter, redactUrl, reserveUniqueFile, sanitizeFilename } from './util';
 
-/** Is `permission` granted for this app? `externalURL` is given for 'openExternal' requests. */
-export function permissionGranted(ctx: AppContext, permission: string, externalURL?: string): boolean {
-  const list = ctx.spec.permissions;
-  switch (permission) {
-    case 'openExternal':
-      // Chromium asks this for external-protocol links in sub-frames (msteams:, zoommtg:…).
-      // Same policy as navigation: only what isSafeExternal() accepts.
-      return list.includes('openExternal') || (externalURL !== undefined && isSafeExternal(externalURL));
-    default:
-      return list.includes(permission);
-  }
+/** Is `permission` listed for this app at all? (Origin checks are in decidePermission.) */
+export function permissionListed(ctx: AppContext, permission: string): boolean {
+  return permission !== 'openExternal' && ctx.spec.permissions.includes(permission);
 }
 
 function originOf(url: string | undefined): string {
   if (!url) return '<unknown>';
   try {
-    return new URL(url).origin;
+    const o = new URL(url).origin;
+    return o === 'null' ? redactUrl(url) : o;
   } catch {
     return redactUrl(url);
   }
 }
 
+/** Which of our windows a web contents is. */
+function windowOf(ctx: AppContext, wc: WebContents | null): PermissionWindow {
+  if (!wc) return 'worker';
+  try {
+    if (wc.isDestroyed()) return 'other';
+    const main = ctx.liveWindow();
+    if (main && main.webContents.id === wc.id) return 'main';
+    if (isPopup(wc)) return 'popup';
+  } catch {
+    /* going away */
+  }
+  return 'other';
+}
+
+/** Origin of a window's top-level document (inherited for about:blank), or undefined. */
+function topOriginOf(wc: WebContents | null): string | undefined {
+  if (!wc) return undefined;
+  try {
+    const o = wc.mainFrame.origin;
+    if (o && o !== 'null') return o;
+    const url = wc.getURL();
+    return url.toLowerCase().startsWith('vitrine:') ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** WebFrameMain.origin of the window's sub-frames showing `url` (for about:blank/srcdoc requesters). */
+function subframeOrigins(wc: WebContents | null, url: string | undefined, isMainFrame: boolean): string[] {
+  if (!wc || isMainFrame || !url || !/^about:|^$|^data:/i.test(url)) return [];
+  try {
+    const main = wc.mainFrame;
+    return main.framesInSubtree.filter((f) => f !== main && !f.detached && f.url === url).map((f) => f.origin);
+  } catch {
+    return [];
+  }
+}
+
 export function configurePermissions(ctx: AppContext): void {
   const ses = ctx.session;
-  ses.setPermissionRequestHandler((_wc, permission, callback, details) => {
-    const external = 'externalURL' in details ? (details as { externalURL?: string }).externalURL : undefined;
+  ses.setPermissionRequestHandler((wc, permission, callback, details) => {
+    const d = details as { requestingUrl?: string; isMainFrame?: boolean; securityOrigin?: string; externalURL?: string };
+    if (permission === 'openExternal') {
+      // Never let Chromium launch it: decide here, and open it ourselves if it passes.
+      callback(false);
+      handleExternalRequest(ctx, wc, d);
+      return;
+    }
     let ok = false;
+    let origin: string | undefined;
     try {
-      ok = permissionGranted(ctx, permission, external);
+      const top = topOriginOf(wc);
+      origin = requestOrigin(d, top, subframeOrigins(wc, d.requestingUrl, d.isMainFrame === true));
+      ok = decidePermission({ permission, app: ctx.spec, window: windowOf(ctx, wc), requestingOrigin: origin, topOrigin: top, isMainFrame: d.isMainFrame === true });
     } catch (err) {
       ctx.log.warn('permission handler failed', err);
     }
-    if (!ok) ctx.log.once(`deny:${permission}:${originOf(details.requestingUrl)}`, 'info', `permission denied: ${permission} for ${originOf(details.requestingUrl)} (add it to permissions to allow)`);
-    else ctx.log.debug(`permission granted: ${permission} for ${originOf(details.requestingUrl)}`);
+    const who = originOf(origin ?? d.requestingUrl);
+    if (!ok) {
+      const why = permissionListed(ctx, permission) ? "not one of the app's own origins or windows" : 'add it to permissions to allow';
+      ctx.log.once(`deny:${permission}:${who}`, 'info', `permission denied: ${permission} for ${who} (${why})`);
+    } else ctx.log.debug(`permission granted: ${permission} for ${who}`);
     callback(ok);
   });
-  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
+  ses.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
     try {
-      const ok = permissionGranted(ctx, permission);
-      if (!ok) ctx.log.once(`check:${permission}:${originOf(requestingOrigin)}`, 'debug', `permission check denied: ${permission} for ${originOf(requestingOrigin)}`);
+      const top = topOriginOf(wc);
+      const origin = details.securityOrigin && details.securityOrigin !== 'null' ? details.securityOrigin : requestingOrigin;
+      const ok = decidePermission({ permission, app: ctx.spec, window: windowOf(ctx, wc), requestingOrigin: origin, topOrigin: top, isMainFrame: details.isMainFrame });
+      if (!ok) ctx.log.once(`check:${permission}:${originOf(origin)}`, 'debug', `permission check denied: ${permission} for ${originOf(origin)}`);
       return ok;
     } catch {
       return false;
     }
   });
+}
+
+/**
+ * Chromium asks for `openExternal` when a sub-frame (or a navigation Vitrine didn't intercept)
+ * follows a non-web link (msteams:, mailto:, zoommtg:…). Open it ourselves when the window's
+ * top-level page and the requesting frame are the app's own; navigation.ts openExternal()
+ * then requires the allow-listed scheme, a recent user gesture and the shared rate limit.
+ */
+function handleExternalRequest(ctx: AppContext, wc: WebContents, d: { requestingUrl?: string; isMainFrame?: boolean; externalURL?: string }): void {
+  try {
+    const url = d.externalURL;
+    if (!url) return;
+    const top = topOriginOf(wc);
+    const origin = requestOrigin(d, top, subframeOrigins(wc, d.requestingUrl, d.isMainFrame === true));
+    if (!isAppOrigin(top, ctx.spec) || !isAppOrigin(origin, ctx.spec)) {
+      ctx.log.info(`not opening ${redactUrl(url)} externally (frame): ${originOf(origin ?? d.requestingUrl)} is not one of the app's origins`);
+      return;
+    }
+    openExternal(ctx, url, 'frame link', { wc });
+  } catch (err) {
+    ctx.log.warn('external link handling failed', err);
+  }
 }
 
 /**
@@ -158,20 +236,63 @@ export function downloadsDir(): string {
   return path.join(os.homedir(), 'Downloads');
 }
 
-/** Save downloads straight to the downloads folder with a unique name; notify when done. */
+/** Downloads in progress at once, per app; more are cancelled. */
+export const MAX_ACTIVE_DOWNLOADS = 4;
+
+/** Create `p` only if it doesn't exist (O_EXCL): false when it does. */
+function createExclusive(p: string): boolean {
+  try {
+    fs.closeSync(fs.openSync(p, 'wx', 0o644));
+    return true;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw err;
+  }
+}
+
+/** Remove the empty placeholder a download never filled. */
+function removePlaceholder(file: string): void {
+  try {
+    if (fs.lstatSync(file).size === 0) fs.unlinkSync(file);
+  } catch {
+    /* gone already */
+  }
+}
+
+/**
+ * Downloads are saved without a dialog, as before, but:
+ *  - the name is sanitised (separators, control and bidi characters, leading dots) and
+ *    reserved with an exclusive create, so nothing is ever overwritten, not even by a
+ *    concurrent download in another Vitrine app;
+ *  - at most {@link MAX_ACTIVE_DOWNLOADS} run at once and 20 start per minute; the rest are
+ *    cancelled with a notification;
+ *  - a download that no click or key press led to (a page starting it by itself) is
+ *    announced with a notification when it starts; every download says when it is done.
+ */
 export function configureDownloads(ctx: AppContext, notifications: Notifications): void {
-  const reserved = new Set<string>();
-  ctx.session.on('will-download', (_event, item) => {
+  let active = 0;
+  const perMinute = rateLimiter(20, 60_000);
+  const blockedNotice = rateLimiter(1, 30_000);
+  ctx.session.on('will-download', (event, item, wc) => {
     try {
+      if (active >= MAX_ACTIVE_DOWNLOADS || !perMinute()) {
+        event.preventDefault();
+        ctx.log.warn(`download refused: ${active >= MAX_ACTIVE_DOWNLOADS ? `${active} already in progress` : 'too many downloads this minute'}`);
+        if (blockedNotice()) notifications.notify({ title: 'Download blocked', body: `${ctx.spec.name} tried to start too many downloads at once.` });
+        return;
+      }
       const dir = downloadsDir();
       fs.mkdirSync(dir, { recursive: true });
-      const file = uniqueFilename(dir, sanitizeFilename(item.getFilename()), (p) => reserved.has(p) || fs.existsSync(p));
-      reserved.add(file);
+      const name = sanitizeFilename(item.getFilename());
+      const file = reserveUniqueFile(dir, name, createExclusive);
       item.setSavePath(file);
+      active++;
       const ext = path.extname(file).slice(0, 12) || '(none)';
-      ctx.log.info(`download started (type ${ext}, ${item.getTotalBytes() || '?'} bytes)`);
+      const userStarted = hasRecentActivation(wc);
+      ctx.log.info(`download started (type ${ext}, ${item.getTotalBytes() || '?'} bytes${userStarted ? '' : ', not started by a click'})`);
+      if (!userStarted) notifications.notify({ title: `${ctx.spec.name} is downloading`, body: path.basename(file) });
       item.once('done', (_e, state) => {
-        reserved.delete(file);
+        active = Math.max(0, active - 1);
         ctx.log.info(`download ${state} (type ${ext})`);
         if (state === 'completed') {
           notifications.notify({
@@ -179,13 +300,16 @@ export function configureDownloads(ctx: AppContext, notifications: Notifications
             body: path.basename(file),
             onClick: () => shell.showItemInFolder(file),
           });
-        } else if (state === 'interrupted') {
-          notifications.notify({ title: 'Download failed', body: path.basename(file) });
+        } else {
+          removePlaceholder(file);
+          if (state === 'interrupted') notifications.notify({ title: 'Download failed', body: path.basename(file) });
         }
       });
     } catch (err) {
-      // Without a save path Electron falls back to its own save dialog.
-      ctx.log.error('download setup failed', err);
+      // Never fall back to Electron's save dialog or an unchecked path: cancel.
+      event.preventDefault();
+      ctx.log.error('download setup failed; cancelled', err);
+      notifications.notify({ title: 'Download failed', body: `Could not save to ${downloadsDir()}` });
     }
   });
 }

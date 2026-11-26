@@ -46,7 +46,8 @@ export async function captureWindow(win: BrowserWindow | null, id: string, file:
   fs.mkdirSync(path.dirname(target), { recursive: true, ...(explicit ? {} : { mode: 0o700 }) });
   const tmp = `${target}.${process.pid}.tmp`;
   try {
-    fs.writeFileSync(tmp, png, explicit ? {} : { mode: 0o600 });
+    // 'wx' (O_EXCL): never write through a symlink someone planted at the temp name.
+    fs.writeFileSync(tmp, png, explicit ? { flag: 'wx' } : { flag: 'wx', mode: 0o600 });
     fs.renameSync(tmp, target);
   } catch (err) {
     try {

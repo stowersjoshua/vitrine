@@ -17,18 +17,43 @@
  *   vitrine:notify-close       renderer → main   id
  *   vitrine:notify-event       main → renderer   { id, type: 'show' | 'click' | 'close' | 'error' }
  *   vitrine:notify-permission  renderer → main   (sync) 'granted' | 'denied'
+ *   vitrine:bridge-policy      renderer → main   (sync) { domains } the preload matches its own location against
  *   vitrine:focus              renderer → main   honoured only shortly after a notification click
+ *
+ * The bridge exists only on the app's own pages: the preload exposes `__vitrine` only when
+ * the top-level document is on one of the app's domains (or is a vitrine: page), and main
+ * drops bridge messages from any other top-level origin, whatever the preload did. A page an
+ * identity provider redirected to can't raise notifications under the app's name.
+ *
+ * Abuse limits: at most NOTIFY_LIMITS.rateMax notifications per rateWindowMs per app; the
+ * rest are coalesced into one "+N more". Titles and bodies are cleaned and clipped. Icons are
+ * size-checked from their header before they are decoded (NOTIFY_LIMITS.iconPixels), read
+ * with a hard byte cap, and fetched only from public https hosts or the app's own domains.
  */
 import { ipcMain, nativeImage, Notification, type IpcMainEvent, type NativeImage, type WebContents } from 'electron';
+import { isAppOrigin } from '../core/links';
 import type { AppContext } from './context';
 import { windowIconPath } from './icons';
-import { errorMessage, NOTIFY_LIMITS, validateNotifyPayload, withTimeout, type NotifyPayload } from './util';
+import {
+  CoalescingThrottle,
+  decodeDataImage,
+  errorMessage,
+  iconSizeOk,
+  iconUrlAllowed,
+  logSafe,
+  NOTIFY_LIMITS,
+  readCapped,
+  validateNotifyPayload,
+  withTimeout,
+  type NotifyPayload,
+} from './util';
 
 export const NOTIFY_CHANNELS = Object.freeze({
   notify: 'vitrine:notify',
   close: 'vitrine:notify-close',
   event: 'vitrine:notify-event',
   permission: 'vitrine:notify-permission',
+  bridgePolicy: 'vitrine:bridge-policy',
   focus: 'vitrine:focus',
 });
 
@@ -51,13 +76,24 @@ export function notificationsAllowed(ctx: AppContext): boolean {
   return ctx.spec.permissions.includes('notifications');
 }
 
-/** Is this IPC from our main window's top-level document? */
+/** May a top-level document with this origin and URL use the bridge? The app's own origins and vitrine: pages. */
+export function bridgeOriginAllowed(ctx: Pick<AppContext, 'spec'>, origin: string | undefined, url: string): boolean {
+  if (url.toLowerCase().startsWith('vitrine:')) return true;
+  return isAppOrigin(origin, ctx.spec);
+}
+
+/** Is this IPC from our main window's top-level document, on one of the app's own origins? */
 function fromMainFrame(ctx: AppContext, e: IpcMainEvent): boolean {
   const win = ctx.liveWindow();
   if (!win || e.sender !== win.webContents) return false;
   try {
     const frame = e.senderFrame;
-    return frame !== null && !frame.detached && frame.frameTreeNodeId === e.sender.mainFrame.frameTreeNodeId;
+    return (
+      frame !== null &&
+      !frame.detached &&
+      frame.frameTreeNodeId === e.sender.mainFrame.frameTreeNodeId &&
+      bridgeOriginAllowed(ctx, frame.origin, frame.url)
+    );
   } catch {
     return false;
   }
@@ -80,11 +116,18 @@ export interface SystemNotification {
   silent?: boolean;
 }
 
+interface Pending {
+  wc: WebContents;
+  p: NotifyPayload;
+}
+
 export class Notifications {
   private readonly live = new Map<string, Live>();
   private readonly system = new Set<Notification>();
   private appIconCache: NativeImage | null = null;
   private supported: boolean | null = null;
+  private readonly throttle = new CoalescingThrottle<Pending>(NOTIFY_LIMITS.rateMax, NOTIFY_LIMITS.rateWindowMs);
+  private releaseTimer: NodeJS.Timeout | undefined;
 
   constructor(
     private readonly ctx: AppContext,
@@ -115,6 +158,17 @@ export class Notifications {
     });
     ipcMain.on(NOTIFY_CHANNELS.permission, (e) => {
       e.returnValue = fromOurWindows(this.ctx, e) && notificationsAllowed(this.ctx) ? 'granted' : 'denied';
+    });
+    // The preload asks once per top-level document which domains get the bridge, and matches
+    // its own (just-committed) location against them. Main re-checks every message anyway.
+    ipcMain.on(NOTIFY_CHANNELS.bridgePolicy, (e) => {
+      let domains: string[] = [];
+      try {
+        if (fromOurWindows(this.ctx, e) && e.senderFrame && e.senderFrame.parent === null) domains = [...this.ctx.spec.domains];
+      } catch {
+        /* frame gone */
+      }
+      e.returnValue = { domains };
     });
     ipcMain.on(NOTIFY_CHANNELS.focus, (e) => {
       if (!fromMainFrame(this.ctx, e)) return;
@@ -170,30 +224,66 @@ export class Notifications {
     return this.appIconCache ?? undefined;
   }
 
-  /** The page's icon (data: or http(s), fetched with the app's cookies), else the app icon. */
+  /** The page's icon bytes: a data: URL, or a fetch (with the app's cookies) with a hard byte cap. */
+  private async iconBytes(icon: string): Promise<Buffer | null> {
+    if (icon.startsWith('data:')) return decodeDataImage(icon, NOTIFY_LIMITS.iconBytes);
+    if (!iconUrlAllowed(icon, this.ctx.spec.domains)) {
+      this.ctx.log.debug('notify: page icon on a local or non-https host ignored');
+      return null;
+    }
+    const signal = AbortSignal.timeout(2500);
+    const res = await withTimeout(this.ctx.session.fetch(icon, { signal }), 3000, 'icon fetch timed out');
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined);
+      return null;
+    }
+    return withTimeout(readCapped(res, NOTIFY_LIMITS.iconBytes), 3000, 'icon download timed out');
+  }
+
+  /**
+   * The page's icon (data: or http(s)), else the app icon. The image's header is checked
+   * before anything is decoded: over NOTIFY_LIMITS.iconPixels per side, or an unknown
+   * format, and the app icon is used instead (a small "decompression bomb" would otherwise
+   * make the main process allocate gigabytes).
+   */
   private async resolveIcon(icon: string | undefined): Promise<NativeImage | undefined> {
     if (icon) {
       try {
-        let img: NativeImage | null = null;
-        if (icon.startsWith('data:')) {
-          img = nativeImage.createFromDataURL(icon);
-        } else {
-          const res = await withTimeout(this.ctx.session.fetch(icon, { signal: AbortSignal.timeout(2500) }), 3000, 'icon fetch timed out');
-          const len = Number(res.headers.get('content-length') ?? '0');
-          if (res.ok && len <= NOTIFY_LIMITS.iconDataUrl) {
-            const buf = Buffer.from(await res.arrayBuffer());
-            if (buf.length <= NOTIFY_LIMITS.iconDataUrl) img = nativeImage.createFromBuffer(buf);
+        const buf = await this.iconBytes(icon);
+        if (buf && iconSizeOk(buf)) {
+          const img = nativeImage.createFromBuffer(buf);
+          if (!img.isEmpty()) {
+            const { width, height } = img.getSize();
+            return width > 256 || height > 256 ? img.resize(width >= height ? { width: 256 } : { height: 256 }) : img;
           }
-        }
-        if (img && !img.isEmpty()) {
-          const { width, height } = img.getSize();
-          return width > 256 || height > 256 ? img.resize(width >= height ? { width: 256 } : { height: 256 }) : img;
+        } else if (buf) {
+          this.ctx.log.debug('notify: page icon too large or not an image; using the app icon');
         }
       } catch (err) {
-        this.ctx.log.debug(`notify: page icon unavailable (${errorMessage(err)})`);
+        this.ctx.log.debug(`notify: page icon unavailable (${logSafe(errorMessage(err), 120)})`);
       }
     }
     return this.appIcon();
+  }
+
+  /** Show the held-back notification once the rate limit allows (one timer at a time). */
+  private scheduleRelease(ms: number): void {
+    if (this.releaseTimer) return;
+    this.releaseTimer = setTimeout(() => {
+      this.releaseTimer = undefined;
+      const r = this.throttle.release();
+      if (!r) return;
+      if ('retryInMs' in r) {
+        this.scheduleRelease(r.retryInMs);
+        return;
+      }
+      const { wc, p } = r.item;
+      if (wc.isDestroyed()) return;
+      const more = r.count - 1;
+      const body = more > 0 ? `${p.body}${p.body ? '\n' : ''}(+${more} more)`.slice(0, NOTIFY_LIMITS.body + 20) : p.body;
+      void this.display(wc, { ...p, body }).catch((err) => this.ctx.log.warn('notify: failed', err));
+    }, Math.max(1, ms));
+    this.releaseTimer.unref?.();
   }
 
   private async showWeb(wc: WebContents, p: NotifyPayload): Promise<void> {
@@ -216,6 +306,22 @@ export class Notifications {
       return;
     }
 
+    // Rate limit: past the limit, hold the newest back (the one it replaces closes now).
+    const admit = this.throttle.offer({ wc, p });
+    if (!admit.show) {
+      ctx.notificationCounts.throttled++;
+      if (admit.dropped) this.send({ wc: admit.dropped.wc, id: admit.dropped.p.id }, 'close');
+      if (ctx.notificationCounts.throttled === 1 || ctx.notificationCounts.throttled % 50 === 0) {
+        ctx.log.info(`notify: rate limit reached (${NOTIFY_LIMITS.rateMax} per ${NOTIFY_LIMITS.rateWindowMs / 1000} s); coalescing`);
+      }
+      this.scheduleRelease(admit.retryInMs);
+      return;
+    }
+    await this.display(wc, p);
+  }
+
+  private async display(wc: WebContents, p: NotifyPayload): Promise<void> {
+    const ctx = this.ctx;
     // Same tag from the same page replaces the previous notification (Notifications API).
     if (p.tag !== undefined) {
       for (const e of this.live.values()) {
@@ -254,7 +360,7 @@ export class Notifications {
     });
     n.on('close', () => this.forget(entry, true));
     n.on('failed', (_e, error) => {
-      ctx.log.warn(`notify: failed to show (${error})`);
+      ctx.log.warn(`notify: failed to show (${logSafe(error, 200)})`);
       this.send(entry, 'error');
       this.forget(entry, false);
     });
@@ -292,6 +398,8 @@ export class Notifications {
 
   /** Drop our references on quit. Visible notifications stay in the daemon's history. */
   dispose(): void {
+    if (this.releaseTimer) clearTimeout(this.releaseTimer);
+    this.releaseTimer = undefined;
     this.live.clear();
     this.system.clear();
   }

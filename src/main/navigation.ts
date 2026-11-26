@@ -12,14 +12,21 @@
  *
  * Child popups get the same treatment recursively. A popup opened blank whose first real
  * navigation is external (the `w = open(''); w.location = url` pattern) is closed after the
- * link is handed to the browser, so no empty window is left behind.
+ * link is handed to the browser, so no empty window is left behind. An about:blank or blob:
+ * popup takes its opener's origin, so it is closed at once unless the opener frame is on one
+ * of the app's origins (a third-party iframe can't promote itself to a top-level window).
+ * Popups show the host of the page they are on in their title, since they have no URL bar.
+ *
+ * External launches ({@link openExternal}) are the one path to xdg-open, for main frames,
+ * popups, sub-frames (via the session's permission handler) and Vitrine's own pages alike:
+ * isSafeExternal(), then a user gesture for anything but http(s), then a shared rate limit.
  */
-import { ipcMain, shell, type BrowserWindow, type BrowserWindowConstructorOptions, type WebContents } from 'electron';
+import { BrowserWindow, ipcMain, shell, type BrowserWindowConstructorOptions, type WebContents } from 'electron';
 import { isSafeExternal } from '../core/links';
 import type { AppContext } from './context';
 import { windowIconPath } from './icons';
-import { AuthFlowTracker, decideNavigation } from './navpolicy';
-import { rateLimiter, redactUrl } from './util';
+import { ACTIVATING_INPUT, ActivationTracker, AuthFlowTracker, decideNavigation, launchNeedsGesture, popupOpenerAllowed } from './navpolicy';
+import { logSafe, rateLimiter, redactUrl } from './util';
 
 export type WindowRole = 'main' | 'popup' | 'aux';
 
@@ -32,12 +39,66 @@ export interface NavigationHooks {
 
 /** At most 6 external opens per 10 s, so a redirect loop can't spawn a hundred browser tabs. */
 const externalBudget = rateLimiter(6, 10_000);
+/** Browser tabs opened without any recent user input: at most 2 a minute. */
+const quietBudget = rateLimiter(2, 60_000);
 
-/** Hand a URL to the default browser / handler, if it is safe to. */
-export function openExternal(ctx: AppContext, url: string, why: string): boolean {
+/** Recent user input per web contents (keyed by id), from `input-event`. */
+const activations = new ActivationTracker<number>();
+/** Popups we created and kept (for the permission handler: popups get less than the main window). */
+const popups = new WeakSet<WebContents>();
+
+/** Has the user clicked, typed or tapped in this web contents recently? */
+export function hasRecentActivation(wc: WebContents | null | undefined): boolean {
+  return !!wc && activations.recent(wc.id);
+}
+
+/** Is this one of the popups created (and kept) by window.open in our windows? */
+export function isPopup(wc: WebContents | null | undefined): boolean {
+  return !!wc && popups.has(wc);
+}
+
+/** Start tracking user input in a web contents (each window, once). */
+export function trackActivation(wc: WebContents): void {
+  wc.on('input-event', (_event, input) => {
+    if (ACTIVATING_INPUT.has(input.type)) activations.note(wc.id);
+  });
+  const id = wc.id;
+  wc.once('destroyed', () => activations.forget(id));
+}
+
+export interface ExternalOpenOptions {
+  /**
+   * The web contents whose page asked (a link, redirect, window.open, frame). Its user
+   * activation is what a non-web scheme needs. Omitted for Vitrine's own UI (shortcuts,
+   * context menu, tray), where the user's click is the gesture.
+   */
+  wc?: WebContents | null;
+}
+
+/**
+ * Hand a URL to the default browser / handler, if it is safe to:
+ *  1. isSafeExternal(): http(s) with a host, or an allow-listed scheme (mailto:, msteams:…);
+ *  2. anything but http(s) launches another application, so it needs a user gesture in the
+ *     asking window within the last few seconds, and uses it up (one click, one launch);
+ *  3. a shared budget of 6 per 10 s, and 2 a minute for http(s) opens without a gesture.
+ */
+export function openExternal(ctx: AppContext, url: string, why: string, opts: ExternalOpenOptions = {}): boolean {
   if (!isSafeExternal(url)) {
     ctx.log.warn(`not opening ${redactUrl(url)} externally (${why}): scheme not allowed`);
     return false;
+  }
+  if (opts.wc !== undefined) {
+    // A page asked. Launching another application needs a click or key press first.
+    const wc = opts.wc;
+    if (launchNeedsGesture(url)) {
+      if (!wc || !activations.consume(wc.id)) {
+        ctx.log.warn(`not opening ${redactUrl(url)} externally (${why}): no recent click or key press in the window`);
+        return false;
+      }
+    } else if (!hasRecentActivation(wc) && !quietBudget()) {
+      ctx.log.warn(`not opening ${redactUrl(url)} externally (${why}): too many links opened without a click`);
+      return false;
+    }
   }
   if (!externalBudget()) {
     ctx.log.warn(`not opening ${redactUrl(url)} externally (${why}): too many external links at once`);
@@ -72,7 +133,7 @@ export function installExternalBridge(ctx: AppContext): void {
       ctx.log.warn('bridge: refused openExternal from a page that is not one of Vitrine\'s own');
       return;
     }
-    openExternal(ctx, url, 'vitrine page');
+    openExternal(ctx, url, 'vitrine page', { wc: e.sender });
   });
 }
 
@@ -99,6 +160,45 @@ function isBlank(url: string): boolean {
   return url === '' || url === 'about:blank';
 }
 
+function hostOf(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.host : '';
+  } catch {
+    return '';
+  }
+}
+
+function originOf(frameOrigin: () => string | undefined): string | undefined {
+  try {
+    const o = frameOrigin();
+    return o && o !== 'null' ? o : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A popup has no URL bar, so its title says where it is: `<host> — <page title>`. A sign-in
+ * popup that an identity provider redirected somewhere else shows that somewhere else.
+ */
+function showOriginInTitle(wc: WebContents): void {
+  const update = (title?: string): void => {
+    try {
+      const win = BrowserWindow.fromWebContents(wc);
+      if (!win || win.isDestroyed()) return;
+      const host = hostOf(wc.getURL());
+      const page = logSafe(title ?? wc.getTitle(), 200);
+      win.setTitle(host ? (page && page !== host ? `${host} — ${page}` : host) : page);
+    } catch {
+      /* window going away */
+    }
+  };
+  // Electron's own listener sets the page title first; this one runs after it.
+  wc.on('page-title-updated', (_event, title) => update(title));
+  wc.on('did-navigate', () => update());
+}
+
 export function attachNavigation(ctx: AppContext, wc: WebContents, role: WindowRole, hooks: NavigationHooks): void {
   const auth = new AuthFlowTracker(() => ctx.spec);
   const currentUrl = (): string => {
@@ -111,6 +211,9 @@ export function attachNavigation(ctx: AppContext, wc: WebContents, role: WindowR
   const decide = (url: string, kind: 'navigate' | 'window-open') =>
     decideNavigation({ url, kind, app: ctx.spec, currentUrl: currentUrl(), inAuthFlow: auth.active });
 
+  trackActivation(wc);
+  if (role === 'popup') showOriginInTitle(wc);
+
   wc.setWindowOpenHandler((details) => {
     let decision;
     try {
@@ -120,14 +223,22 @@ export function attachNavigation(ctx: AppContext, wc: WebContents, role: WindowR
       return { action: 'deny' };
     }
     switch (decision) {
-      case 'popup':
+      case 'popup': {
+        // about:blank / blob: popups inherit the opener's origin. The referrer (when the page
+        // sends one) names the opener; did-create-window checks the opener frame itself.
+        const referrer = details.referrer?.url ?? '';
+        if (referrer !== '' && !popupOpenerAllowed(details.url, originOf(() => new URL(referrer).origin), ctx.spec)) {
+          ctx.log.info(`window.open blocked: ${redactUrl(details.url)} from ${redactUrl(referrer)} (not one of the app's origins)`);
+          return { action: 'deny' };
+        }
         ctx.log.info(`popup allowed: ${redactUrl(details.url)}`);
         return { action: 'allow', overrideBrowserWindowOptions: popupOptions(ctx) };
+      }
       case 'internal':
         hooks.loadInMain(details.url);
         return { action: 'deny' };
       case 'external':
-        openExternal(ctx, details.url, 'window.open');
+        openExternal(ctx, details.url, 'window.open', { wc });
         return { action: 'deny' };
       default:
         ctx.log.info(`window.open blocked: ${redactUrl(details.url)}`);
@@ -135,8 +246,15 @@ export function attachNavigation(ctx: AppContext, wc: WebContents, role: WindowR
     }
   });
 
-  wc.on('did-create-window', (child) => {
+  wc.on('did-create-window', (child, details) => {
     try {
+      const opener = originOf(() => child.webContents.opener?.origin);
+      if (!popupOpenerAllowed(details.url, opener, ctx.spec)) {
+        ctx.log.warn(`popup closed: ${redactUrl(details.url)} opened by ${opener ? redactUrl(opener) : 'an unknown frame'}, not one of the app's origins`);
+        child.destroy();
+        return;
+      }
+      popups.add(child.webContents);
       hooks.onPopup(child);
     } catch (err) {
       ctx.log.error('popup setup failed', err);
@@ -158,7 +276,7 @@ export function attachNavigation(ctx: AppContext, wc: WebContents, role: WindowR
     }
     event.preventDefault();
     if (decision === 'external') {
-      openExternal(ctx, url, phase === 'redirect' ? 'redirect' : 'link');
+      openExternal(ctx, url, phase === 'redirect' ? 'redirect' : 'link', { wc });
       if (role !== 'main' && isBlank(currentUrl())) {
         // Nothing was ever shown in this window: don't leave an empty popup behind.
         setTimeout(() => {

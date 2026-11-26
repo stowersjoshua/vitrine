@@ -11,6 +11,11 @@
  *   auto     matugen → wallust → pywal → portal → builtin (missing sources are skipped quietly)
  *
  * {@link loadPalette} never throws: every failure becomes a warning and the built-in fallback.
+ *
+ * The portal has a time budget ({@link PORTAL_BUDGET_MS} for all its calls together): a
+ * missing or broken portal backend makes D-Bus calls hang for 25 s, and the first window must
+ * not wait for that. A call that times out stops the portal reads altogether, and the result
+ * says `timedOut` so the caller can retry later and not cache the fallback (src/main/theming.ts).
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -35,6 +40,7 @@ export {
   resolveCandidate,
 } from './parse';
 export type { PaletteCandidate } from './parse';
+export { readCachedPalette, writeCachedPalette, paletteCacheFile, paletteCacheKey } from './cache';
 export { PALETTE_ROLES, roleFromName, kebabRole, isCompletePalette } from './roles';
 export type { PaletteRole, PartialPalette } from './roles';
 
@@ -45,16 +51,30 @@ export interface PaletteDeps {
   readFile?: (p: string) => Promise<string>;
   /**
    * Runs a command for the portal source. Resolves with stdout and the exit code even when the
-   * command fails; rejects only when it cannot run at all (ENOENT).
+   * command fails (`timedOut` when it was killed for taking longer than `timeoutMs`); rejects
+   * only when it cannot run at all (ENOENT).
    */
-  exec?: (cmd: string, args: string[]) => Promise<{ stdout: string; code: number }>;
+  exec?: (cmd: string, args: string[], opts?: { timeoutMs?: number }) => Promise<ExecOutcome>;
+  /** Time budget for every portal call together, ms. Default {@link PORTAL_BUDGET_MS}. */
+  portalBudgetMs?: number;
 }
+
+export interface ExecOutcome {
+  stdout: string;
+  code: number;
+  timedOut?: boolean;
+}
+
+/** Default time budget for reading the portal (accent colour and colour scheme together). */
+export const PORTAL_BUDGET_MS = 800;
 
 export interface PaletteResult {
   palette: Palette;
   warnings: string[];
   /** absolute files to watch for live re-theming */
   watch: string[];
+  /** The portal didn't answer within its budget: the palette is a stand-in; try again later. */
+  timedOut?: boolean;
 }
 
 /** Where each file-based source lives, for this environment. */
@@ -101,12 +121,17 @@ function pathOptions(deps: PaletteDeps): PathOptions {
 
 const defaultReadFile = (p: string): Promise<string> => fs.promises.readFile(p, 'utf8');
 
-/** execFile wrapper: resolves with stdout + exit code; rejects only when the command can't start. */
-export function defaultExec(cmd: string, args: string[]): Promise<{ stdout: string; code: number }> {
+/** execFile wrapper: resolves with stdout + exit code (+ timedOut); rejects only when the command can't start. */
+export function defaultExec(cmd: string, args: string[], opts: { timeoutMs?: number } = {}): Promise<ExecOutcome> {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { timeout: 2500, encoding: 'utf8', windowsHide: true }, (err, stdout) => {
+    const timeout = Math.max(1, Math.round(opts.timeoutMs ?? 2500));
+    execFile(cmd, args, { timeout, encoding: 'utf8', windowsHide: true }, (err, stdout) => {
       if (err && typeof (err as NodeJS.ErrnoException).code === 'string') {
         reject(err);
+        return;
+      }
+      if (err && (err as { killed?: boolean }).killed) {
+        resolve({ stdout: String(stdout ?? ''), code: 1, timedOut: true });
         return;
       }
       const code = err ? (typeof (err as { code?: unknown }).code === 'number' ? ((err as { code: number }).code) : 1) : 0;
@@ -165,6 +190,8 @@ export interface PortalAppearance {
   scheme?: Scheme;
   /** False when neither busctl nor gdbus could reach the portal. */
   reachable: boolean;
+  /** A call hung (killed after its timeout) or the budget ran out: the portal is not answering. */
+  timedOut?: boolean;
 }
 
 const PORTAL_DEST = 'org.freedesktop.portal.Desktop';
@@ -191,24 +218,54 @@ function portalCommands(key: string): { tool: string; cmd: string; args: string[
   return out;
 }
 
+const TIMED_OUT = Symbol('timed out');
+
 /**
  * Read the portal's accent colour and colour scheme through busctl, falling back to gdbus
  * and to the deprecated `Read` method. Never throws.
+ *
+ * All calls together get `budgetMs` (default {@link PORTAL_BUDGET_MS}); each call's timeout is
+ * what is left of it. The first call that times out ends the reads (a hanging portal would
+ * hang every other call too) and sets `timedOut`.
  */
-export async function readPortalAppearance(exec: NonNullable<PaletteDeps['exec']>): Promise<PortalAppearance> {
+export async function readPortalAppearance(
+  exec: NonNullable<PaletteDeps['exec']>,
+  opts: { budgetMs?: number; now?: () => number } = {},
+): Promise<PortalAppearance> {
+  const now = opts.now ?? Date.now;
+  const deadline = now() + Math.max(0, opts.budgetMs ?? PORTAL_BUDGET_MS);
   const missingTools = new Set<string>();
   let reachable = false;
+  let timedOut = false;
   const read = async (key: string): Promise<string | undefined> => {
     for (const c of portalCommands(key)) {
+      if (timedOut) return undefined;
       if (missingTools.has(c.tool)) continue;
+      const left = deadline - now();
+      if (left <= 0) {
+        timedOut = true;
+        return undefined;
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        const r = await exec(c.cmd, c.args);
+        const r = await Promise.race([
+          Promise.resolve().then(() => exec(c.cmd, c.args, { timeoutMs: left })),
+          new Promise<typeof TIMED_OUT>((resolve) => {
+            timer = setTimeout(() => resolve(TIMED_OUT), left + 50);
+          }),
+        ]);
+        if (r === TIMED_OUT || r.timedOut) {
+          timedOut = true;
+          return undefined;
+        }
         if (r.code === 0 && r.stdout.trim() !== '') {
           reachable = true;
           return r.stdout;
         }
       } catch {
         missingTools.add(c.tool);
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
     return undefined;
@@ -217,7 +274,11 @@ export async function readPortalAppearance(exec: NonNullable<PaletteDeps['exec']
   const schemeOut = await read('color-scheme');
   const accent = accentOut === undefined ? undefined : parsePortalAccent(accentOut);
   const scheme = schemeOut === undefined ? undefined : parsePortalScheme(schemeOut);
-  return { ...(accent ? { accent } : {}), ...(scheme ? { scheme } : {}), reachable };
+  return { ...(accent ? { accent } : {}), ...(scheme ? { scheme } : {}), reachable, ...(timedOut ? { timedOut: true } : {}) };
+}
+
+function portalTimeoutWarning(budgetMs: number): string {
+  return `portal: xdg-desktop-portal did not answer within ${Math.round(budgetMs / 100) / 10} s (a missing or broken portal backend?); using the built-in palette for now`;
 }
 
 function fromPortal(p: PortalAppearance, requested: Requested, fallbackScheme: Scheme): Palette | undefined {
@@ -271,11 +332,13 @@ const DOCS_HINT: Record<string, string> = {
 export async function loadPalette(settings: ThemeSettings, deps: PaletteDeps = {}): Promise<PaletteResult> {
   const warnings: string[] = [];
   let watch: string[] = [];
+  const state = { timedOut: false };
   const fallbackName = typeof settings?.fallback === 'string' && settings.fallback ? settings.fallback : DEFAULT_BUILTIN;
+  const flag = () => (state.timedOut ? { timedOut: true } : {});
   try {
     watch = paletteWatchList(settings, deps);
-    const palette: Palette | undefined = await resolvePalette(settings, deps, warnings);
-    if (palette && isCompletePalette(palette)) return { palette, warnings, watch };
+    const palette: Palette | undefined = await resolvePalette(settings, deps, warnings, state);
+    if (palette && isCompletePalette(palette)) return { palette, warnings, watch, ...flag() };
     if (palette) warnings.push(`palette from ${String((palette as { source?: unknown }).source)} is incomplete; using the built-in palette`);
   } catch (e) {
     warnings.push(`palette: ${errMessage(e)}`);
@@ -286,12 +349,26 @@ export async function loadPalette(settings: ThemeSettings, deps: PaletteDeps = {
   } catch {
     // keep auto
   }
-  return { palette: builtinPalette(fallbackName, requested, warnings), warnings, watch };
+  return { palette: builtinPalette(fallbackName, requested, warnings), warnings, watch, ...flag() };
 }
 
-async function resolvePalette(settings: ThemeSettings, deps: PaletteDeps, warnings: string[]): Promise<Palette | undefined> {
+async function resolvePalette(
+  settings: ThemeSettings,
+  deps: PaletteDeps,
+  warnings: string[],
+  state: { timedOut: boolean },
+): Promise<Palette | undefined> {
   const read = deps.readFile ?? defaultReadFile;
   const exec = deps.exec ?? defaultExec;
+  const budgetMs = deps.portalBudgetMs ?? PORTAL_BUDGET_MS;
+  const portal = async (): Promise<PortalAppearance> => {
+    const p = await readPortalAppearance(exec, { budgetMs });
+    if (p.timedOut) {
+      state.timedOut = true;
+      warnings.push(portalTimeoutWarning(budgetMs));
+    }
+    return p;
+  };
   const requested = requestedScheme(settings);
   const fallbackName = settings.fallback || DEFAULT_BUILTIN;
   const paths = palettePaths(deps);
@@ -325,14 +402,16 @@ async function resolvePalette(settings: ThemeSettings, deps: PaletteDeps, warnin
       return builtinPalette(fallbackName, requested, warnings);
     }
     case 'portal': {
-      const p = await readPortalAppearance(exec);
+      const p = await portal();
       const palette = fromPortal(p, requested, fallbackScheme);
       if (palette) return palette;
-      warnings.push(
-        p.reachable
-          ? 'portal: the desktop sets no accent colour; using the built-in palette'
-          : 'portal: xdg-desktop-portal is not reachable (busctl/gdbus missing or no portal running); using the built-in palette',
-      );
+      if (!p.timedOut) {
+        warnings.push(
+          p.reachable
+            ? 'portal: the desktop sets no accent colour; using the built-in palette'
+            : 'portal: xdg-desktop-portal is not reachable (busctl/gdbus missing or no portal running); using the built-in palette',
+        );
+      }
       return builtinPalette(fallbackName, requested, warnings, p.scheme);
     }
     case 'builtin':
@@ -345,7 +424,7 @@ async function resolvePalette(settings: ThemeSettings, deps: PaletteDeps, warnin
         warnings.push(...r.warnings);
         if (r.palette) return r.palette;
       }
-      const p = await readPortalAppearance(exec);
+      const p = await portal();
       const palette = fromPortal(p, requested, fallbackScheme);
       if (palette) return palette;
       return builtinPalette(fallbackName, requested, warnings, p.scheme);

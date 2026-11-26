@@ -146,11 +146,15 @@ describe('decideLink: other schemes', () => {
     }
   });
 
-  it('data: and blob: are internal for navigation, popups for window.open', () => {
-    expect(decideLink('data:application/pdf;base64,AAAA', outlook, 'navigate')).toBe('internal');
-    expect(decideLink('data:image/png;base64,AAAA', outlook, 'window-open')).toBe('popup');
+  it("blob: URLs of the app's origins are in-app; other blob: and every data: URL are blocked (security review M1)", () => {
+    expect(decideLink('data:application/pdf;base64,AAAA', outlook, 'navigate')).toBe('block');
+    expect(decideLink('data:image/png;base64,AAAA', outlook, 'window-open')).toBe('block');
     expect(decideLink('blob:https://outlook.office.com/0b0f2c0e-1d1d', outlook, 'navigate')).toBe('internal');
     expect(decideLink('blob:https://outlook.office.com/0b0f2c0e-1d1d', outlook, 'window-open')).toBe('popup');
+    expect(decideLink('blob:https://evil.example/0b0f2c0e-1d1d', outlook, 'window-open')).toBe('block');
+    expect(decideLink('blob:https://evil.example/0b0f2c0e-1d1d', outlook, 'navigate')).toBe('block');
+    expect(decideLink('blob:https://login.microsoftonline.com/0b0f', outlook, 'window-open')).toBe('block');
+    expect(decideLink('blob:null/0b0f', outlook, 'window-open')).toBe('block');
   });
 
   it('about:blank window.open is a popup (print and auth flows)', () => {

@@ -3,8 +3,11 @@
  * controlSocketPath(id), one newline-delimited JSON request → one response, then close
  * (protocol in src/core/control.ts).
  *
- * A leftover socket from a crashed run is removed on start, but only if nothing answers on
- * it. The socket is chmod 600 (and its directory 700), and removed on quit.
+ * The socket's directory must be private (ensurePrivateDir: a real directory owned by us,
+ * mode 0700), or the server doesn't start: the `/tmp/vitrine-<uid>` fallback is predictable,
+ * and another user could pre-create it to hijack or block the socket. The socket is created
+ * under umask 077 and chmod 600. A leftover socket from a crashed run is removed on start, but
+ * only if nothing answers on it; the socket is removed on quit.
  *
  * Commands: status, focus, reload, reload-theme, toggle-glass, set-opacity, devtools,
  * inspect, navigate, dnd ({ on?: boolean }, toggles when omitted), screenshot
@@ -15,7 +18,7 @@ import * as net from 'node:net';
 import * as path from 'node:path';
 import { controlSocketPath, type ControlResponse, type ControlStatus } from '../core/control';
 import { decideLink } from '../core/links';
-import { homeDir } from '../core/paths';
+import { ensurePrivateDir, homeDir } from '../core/paths';
 import type { AppContext } from './context';
 import { clampOpacity, errorMessage, parseControlRequest, screenshotTarget, type ServerControlRequest } from './util';
 
@@ -120,6 +123,22 @@ export async function dispatchControl(ctx: AppContext, actions: ControlActions, 
   }
 }
 
+/** Set the process umask; returns a function that restores it. No-op where umask can't be set (worker threads). */
+function setUmask(mask: number): () => void {
+  try {
+    const old = process.umask(mask);
+    return () => {
+      try {
+        process.umask(old);
+      } catch {
+        /* ignore */
+      }
+    };
+  } catch {
+    return () => undefined;
+  }
+}
+
 /** Does something answer on this socket? (A live socket must not be removed.) */
 function socketAnswers(p: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -144,10 +163,9 @@ export interface ControlServer {
 export async function startControlServer(ctx: AppContext, actions: ControlActions): Promise<ControlServer | null> {
   const log = ctx.log;
   const sockPath = controlSocketPath(ctx.id);
-  try {
-    fs.mkdirSync(path.dirname(sockPath), { recursive: true, mode: 0o700 });
-  } catch (err) {
-    log.warn(`control: cannot create ${path.dirname(sockPath)}; the CLI won't reach this app`, err);
+  const dir = ensurePrivateDir(path.dirname(sockPath));
+  if (!dir.ok) {
+    log.error(`control: ${dir.error} The CLI won't reach this app.`);
     return null;
   }
 
@@ -214,7 +232,14 @@ export async function startControlServer(ctx: AppContext, actions: ControlAction
       log.warn(`control: cannot listen on ${sockPath}`, err);
       resolve(false);
     });
-    server.listen(sockPath, () => resolve(true));
+    // bind() happens synchronously inside listen(): with umask 077 the socket is never
+    // wider than 0600, not even before the chmod below.
+    const restore = setUmask(0o077);
+    try {
+      server.listen(sockPath, () => resolve(true));
+    } finally {
+      restore();
+    }
   });
   if (!listening) return null;
   try {

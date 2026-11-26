@@ -8,7 +8,7 @@ import { applicationsDir } from '../../core/paths';
 import { getPreset } from '../../presets';
 import { UsageError, type CliContext } from '../context';
 import { runningState, type RunningState } from '../running';
-import { makeStyle, table, truncate } from '../style';
+import { makeStyle, safeText, table, truncate } from '../style';
 
 export type { RunningState };
 
@@ -74,9 +74,9 @@ export async function run(args: string[], ctx: CliContext): Promise<number> {
   for (const e of entries) {
     rows.push([
       s.bold(e.id),
-      truncate(e.name, 28),
+      truncate(safeText(e.name), 28),
       s.dim(e.adapters.length > 0 ? e.adapters.join(',') : 'none'),
-      truncate(e.host, 34),
+      truncate(safeText(e.host), 34),
       e.installed ? s.green('✓') : s.dim('–'),
       e.running === 'window'
         ? s.green(e.windows > 1 ? `● ${e.windows} windows` : '● window')

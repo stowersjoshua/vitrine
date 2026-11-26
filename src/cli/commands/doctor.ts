@@ -13,7 +13,8 @@ import { generateFor } from './niri';
 async function paletteProbe(ctx: CliContext, theme: ThemeSettings): Promise<PaletteProbe> {
   try {
     const { loadPalette } = await import('../../core/palette/index.js');
-    const { palette, warnings } = await loadPalette(theme, { env: ctx.env, ...(ctx.env.HOME ? { home: ctx.env.HOME } : {}) });
+    // A longer portal budget than the app's 0.8 s: doctor is where a slow portal should show up.
+    const { palette, warnings } = await loadPalette(theme, { env: ctx.env, ...(ctx.env.HOME ? { home: ctx.env.HOME } : {}), portalBudgetMs: 5000 });
     return { source: palette.source, warnings };
   } catch (e) {
     return { error: (e as Error).message };
@@ -48,6 +49,7 @@ export async function run(args: string[], ctx: CliContext): Promise<number> {
     },
     palette: (theme) => paletteProbe(ctx, theme),
     niriRules: (cfg, version) => generateFor(ctx, cfg, version).text,
+    ...(ctx.mode === 'node' ? { nodeVersion: process.version } : {}),
   });
   const checks = await runDoctor(probe, { config, configWarnings: warnings, configFile: configFile({ env }) });
   const failed = checks.some((c) => c.level === 'fail');

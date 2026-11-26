@@ -1,12 +1,15 @@
 /**
  * `vitrine focus <id>`: what niri keybinds run, so it stays light. It loads only the niri
- * IPC client and the app-id convention; config, TOML and Electron lookup are loaded only
- * when the app has to be launched.
+ * IPC client, the control-socket client and the app-id convention; config, TOML and Electron
+ * lookup are loaded only when the app has to be launched.
  *
- * 1. niri IPC: focus a mapped window with app-id `vitrine-<id>` (a compositor action, so it
- *    works regardless of xdg-activation policy).
- * 2. Otherwise (no niri, not running, or hidden in the tray): `run <id>`. A running app's
- *    single-instance lock forwards that to the existing process, which shows its window.
+ * 1. The app's control socket: a running app (including one hidden in the tray, which niri
+ *    has no window for) shows its window and focuses it through niri IPC itself. One local
+ *    socket round trip; no socket file means not running, at no cost.
+ * 2. niri IPC: focus a mapped window with app-id `vitrine-<id>` (a compositor action, so it
+ *    works regardless of xdg-activation policy), for an app whose control server is down.
+ * 3. Otherwise: `run <id>`. If that fails (no terminal to report to from a keybind), a
+ *    desktop notification says so, when notify-send is installed.
  *
  * `vitrine focus --unread [--apps a,b]` (a Waybar on-click) asks the running apps for their
  * unread counts and focuses the one with the most; with nothing unread it does nothing.
@@ -15,6 +18,7 @@ import { parseArgs } from 'node:util';
 import { focusApp, niriSocketPath } from '../../core/niri-ipc';
 import { wmClass } from '../../core/desktop';
 import { UsageError, type CliContext } from '../context';
+import { focusRunningApp, notifyDesktop, stdioLogFile } from '../launcher';
 
 /** Same as APP_ID_RE in core/config.ts (not imported: that module pulls in the TOML parser). */
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
@@ -34,11 +38,22 @@ function debug(ctx: CliContext, message: string): void {
   if (ctx.env.VITRINE_DEBUG) ctx.stderr.write(`vitrine focus: ${message}\n`);
 }
 
+/** Report a failed launch from a keybind (no terminal) as a desktop notification. */
+function notifyLaunchFailure(ctx: CliContext, id: string, message: string): void {
+  if (ctx.stderr.isTTY) return;
+  notifyDesktop(ctx, `Vitrine: ${id} did not start`, message);
+}
+
 /**
- * Focus app `id`: through niri IPC when it has a window; else, with `control`, through its
- * control socket (a running app hidden in the tray); else by running it.
+ * Focus app `id`: through its control socket when it is running (shown or hidden in the
+ * tray); else through niri IPC when niri has its window; else by running it.
  */
-export async function focusOrLaunch(ctx: CliContext, id: string, opts: { control?: boolean } = {}): Promise<number> {
+export async function focusOrLaunch(ctx: CliContext, id: string, _opts: { control?: boolean } = {}): Promise<number> {
+  const viaControl = await focusRunningApp(ctx, id);
+  if (viaControl !== 'not-running') {
+    debug(ctx, `${id}: control socket ${viaControl}`);
+    return 0;
+  }
   if (niriSocketPath(ctx.env)) {
     try {
       if (await focusApp({ appId: wmClass(id) }, { env: ctx.env, timeoutMs: 1000 })) return 0;
@@ -46,16 +61,16 @@ export async function focusOrLaunch(ctx: CliContext, id: string, opts: { control
       debug(ctx, `niri IPC failed (${(e as Error).message}); launching`);
     }
   }
-  if (opts.control) {
-    const { sendControl } = await import('../control-client.js');
-    try {
-      if ((await sendControl(id, { cmd: 'focus' }, { env: ctx.env, timeoutMs: 2000 })).ok) return 0;
-    } catch (e) {
-      debug(ctx, `control socket of ${id}: ${(e as Error).message}`);
-    }
-  }
   const { startApp } = await import('./run.js');
-  return startApp(ctx, id, { quiet: true });
+  let code: number;
+  try {
+    code = await startApp(ctx, id, { quiet: true, skipControl: true });
+  } catch (e) {
+    notifyLaunchFailure(ctx, id, (e as Error).message);
+    throw e;
+  }
+  if (code !== 0) notifyLaunchFailure(ctx, id, `It exited during start-up (code ${code}). See ${stdioLogFile(ctx.env, id)}, or run \`vitrine doctor\`.`);
+  return code;
 }
 
 /** Focus the running app with the most unread (among `only`, if given). Nothing unread: do nothing. */

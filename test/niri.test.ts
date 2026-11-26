@@ -224,13 +224,15 @@ bind = "Mod+Shift+O"
 bind = "Shift+Mod+o"
 
 [apps.gmail.niri]
-bind = "Mod+Shift+O;spawn"
+bind = "Mod+Shift+G"
 `);
+    // Config load already rejects malformed binds; inject one to test the KDL layer's own guard.
+    c.apps.gmail!.niri.bind = "Mod+Shift+O;spawn";
     const r = generateNiriKdl(only(c, 'outlook', 'teams', 'gmail'));
     expect(r.binds.map((b) => b.appId)).toEqual(['outlook']);
     expect(r.warnings).toHaveLength(2);
     expect(r.warnings[0]).toMatch(/already bound to "outlook"/);
-    expect(r.warnings[1]).toMatch(/not a key combination/);
+    expect(r.warnings[1]).toMatch(/should look like "Mod\+Shift\+M"/);
   });
 
   it('ends with a commented-out spawn-at-startup line per profile, using the launcher', () => {

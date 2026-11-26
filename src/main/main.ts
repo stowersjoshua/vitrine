@@ -201,7 +201,7 @@ async function bootstrap(run: RunArgs, log: Logger, spec: AppSpec, config: AppCo
     inspect: () => void inspectAndNotify(ctx, notifications),
     screenshot: () => void screenshotAndNotify(ctx, notifications),
   };
-  const win = createMainWindow(ctx, hooks);
+  const win = createMainWindow(ctx, hooks, { themeReady: theming.firstCss });
   ctx.win = win;
   win.on('closed', () => {
     if (ctx.win === win) ctx.win = null;
@@ -226,7 +226,15 @@ async function bootstrap(run: RunArgs, log: Logger, spec: AppSpec, config: AppCo
       about: () => openAboutWindow(ctx, hooks),
       quit: () => app.quit(),
     });
-    ctx.hasTray = tray.create();
+    // hasTray only while a StatusNotifier host (Waybar's tray module…) is on the bus: Tray
+    // creation succeeds without one, and keep-alive must not hide into a tray nobody shows.
+    ctx.hasTray = false;
+    if (tray.create()) {
+      tray.watchHost((present) => {
+        if (present !== ctx.hasTray) log.info(`tray host ${present ? 'present: closing hides to the tray' : 'absent: closing quits'}`);
+        ctx.hasTray = present;
+      });
+    }
   }
 
   let control: ControlServer | null = null;
@@ -281,6 +289,10 @@ function startApp(run: RunArgs, args: string[]): void {
     return;
   }
   for (const w of warnings) log.warn(`config: ${w}`);
+  // In a terminal (`vitrine run --foreground`, `electron dist/main/main.js run …`) say so there too.
+  if (warnings.length > 0 && process.stderr.isTTY && !log.debugEnabled) {
+    process.stderr.write(`vitrine: ${warnings.length} config warning(s); the affected settings use their defaults:\n${warnings.map((w) => `  - ${w}\n`).join('')}`);
+  }
 
   // App identity. Must precede `ready` and the first BrowserWindow.
   app.setDesktopName(desktopFileName(run.id));

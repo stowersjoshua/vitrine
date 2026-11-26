@@ -1,9 +1,10 @@
 /**
  * XDG-aware filesystem locations for Vitrine.
  *
- * Everything here is pure path arithmetic: nothing touches the filesystem. Every function
- * takes an optional {@link PathOptions} so tests (and `vitrine doctor`) can inject an
- * environment and home directory instead of reading `process.env`.
+ * Everything here is pure path arithmetic, except {@link ensurePrivateDir}, which creates and
+ * checks the runtime directory (through an injectable fs). Every function takes an optional
+ * {@link PathOptions} so tests (and `vitrine doctor`) can inject an environment and home
+ * directory instead of reading `process.env`.
  *
  * Environment:
  *   VITRINE_HOME    when set, *everything* lives under this root (config/, data/, state/,
@@ -14,6 +15,7 @@
  *                   per the XDG Base Directory spec; relative values are ignored, as the
  *                   spec requires.
  */
+import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
@@ -117,7 +119,8 @@ export function cacheDir(o?: PathOptions): string {
 
 /**
  * `$XDG_RUNTIME_DIR/vitrine` (or `$VITRINE_HOME/run`): sockets and pid files.
- * Without a runtime dir, falls back to `<tmpdir>/vitrine-<uid>`.
+ * Without a runtime dir, falls back to `<tmpdir>/vitrine-<uid>`. That name is predictable and
+ * lives in a shared directory, so never use it without {@link ensurePrivateDir}.
  */
 export function runtimeDir(o?: PathOptions): string {
   const vh = vitrineHome(o);
@@ -160,4 +163,58 @@ export function allPaths(o?: PathOptions): Record<string, string> {
     iconsDir: iconsDir(o),
     niriConfigDir: niriConfigDir(o),
   };
+}
+
+// ---------------------------------------------------------------------------------------
+// Private directories
+// ---------------------------------------------------------------------------------------
+
+/** The parts of `node:fs` that {@link ensurePrivateDir} uses (injectable for tests). */
+export interface PrivateDirFs {
+  mkdirSync(p: string, opts: { mode: number; recursive?: boolean }): unknown;
+  lstatSync(p: string): { isDirectory(): boolean; isSymbolicLink(): boolean; uid: number; mode: number };
+}
+
+export type PrivateDirResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Make sure `dir` exists and is private: a real directory (not a symlink), owned by `uid`
+ * (default: this process's user), with no group or other access bits (mode 0700).
+ *
+ * A missing directory is created with mode 0700 (its parent recursively, if needed). An
+ * existing one that fails a check is refused, never chmod'ed or adopted: in a shared
+ * directory such as /tmp, another user may have created it first to intercept or block the
+ * control socket. `lstat` is used so a planted symlink is refused too; once the directory is
+ * verified, the sticky bit on /tmp stops anyone else from renaming or replacing it.
+ */
+export function ensurePrivateDir(dir: string, opts: { fs?: PrivateDirFs; uid?: number } = {}): PrivateDirResult {
+  const fsx: PrivateDirFs = opts.fs ?? fs;
+  const uid = opts.uid ?? (typeof process.getuid === 'function' ? process.getuid() : undefined);
+  const fail = (error: string): PrivateDirResult => ({ ok: false, error });
+  try {
+    fsx.mkdirSync(path.dirname(dir), { recursive: true, mode: 0o700 });
+  } catch {
+    /* the parent exists or can't be made; the mkdir below says which */
+  }
+  try {
+    fsx.mkdirSync(dir, { mode: 0o700 });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') return fail(`cannot create ${dir}: ${(err as Error).message}`);
+  }
+  let st: ReturnType<PrivateDirFs['lstatSync']>;
+  try {
+    st = fsx.lstatSync(dir);
+  } catch (err) {
+    return fail(`cannot check ${dir}: ${(err as Error).message}`);
+  }
+  const fix = 'Remove it, or set XDG_RUNTIME_DIR to your private runtime directory (normally /run/user/<uid>).';
+  if (st.isSymbolicLink()) return fail(`${dir} is a symbolic link, not a directory; refusing to use it. ${fix}`);
+  if (!st.isDirectory()) return fail(`${dir} is not a directory; refusing to use it. ${fix}`);
+  if (uid !== undefined && st.uid !== uid) {
+    return fail(`${dir} belongs to another user (uid ${st.uid}, you are ${uid}); refusing to use it. ${fix}`);
+  }
+  if ((st.mode & 0o077) !== 0) {
+    return fail(`${dir} is accessible to other users (mode ${(st.mode & 0o777).toString(8).padStart(3, '0')}); refusing to use it. Run \`chmod 700 ${dir}\` if it is yours, or remove it.`);
+  }
+  return { ok: true };
 }

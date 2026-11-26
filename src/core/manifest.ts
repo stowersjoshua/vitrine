@@ -12,6 +12,16 @@
  */
 import type { AdapterId, AppPreset } from './types';
 import { isAuthHost } from './links';
+import { singleLine } from './text';
+
+/**
+ * Length caps for text taken from a remote page or manifest. Everything also goes through
+ * {@link singleLine}: control characters (C0, C1, DEL), Unicode line and paragraph separators
+ * and terminal escape sequences become spaces or disappear, and bidi overrides are removed,
+ * so a manifest can't smuggle a newline into the niri config, an escape sequence into the
+ * terminal, or a right-to-left override into a file name.
+ */
+export const MANIFEST_TEXT_LIMITS = Object.freeze({ name: 64, shortName: 32, description: 300, title: 120, display: 32, category: 40, categories: 20, message: 160 });
 
 // ---------------------------------------------------------------------------------------
 // Types
@@ -178,7 +188,7 @@ export function parseHtmlHead(html: string, documentUrl: string): HtmlHead {
 
   const title = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(src);
   if (title) {
-    const t = decodeEntities(title[1]!).replace(/\s+/g, ' ').trim();
+    const t = singleLine(decodeEntities(title[1]!), MANIFEST_TEXT_LIMITS.title);
     if (t) head.title = t;
   }
 
@@ -191,11 +201,9 @@ export function parseHtmlHead(html: string, documentUrl: string): HtmlHead {
       // Prefer the un-media'd or dark-agnostic one: first wins.
       head.themeColor = content;
     } else if ((name === 'description' || name === 'og:description') && head.description === undefined) {
-      head.description = content;
-    } else if ((name === 'application-name' || name === 'apple-mobile-web-app-title') && head.applicationName === undefined) {
-      head.applicationName = content;
-    } else if (name === 'og:site_name' && head.applicationName === undefined) {
-      head.applicationName = content;
+      head.description = singleLine(content, MANIFEST_TEXT_LIMITS.description) || undefined;
+    } else if ((name === 'application-name' || name === 'apple-mobile-web-app-title' || name === 'og:site_name') && head.applicationName === undefined) {
+      head.applicationName = singleLine(content, MANIFEST_TEXT_LIMITS.name) || undefined;
     }
   }
 
@@ -247,10 +255,16 @@ function within(url: string, scope: string): boolean {
   }
 }
 
-function text(v: unknown): string | undefined {
+/** A manifest text member as one clean line of at most `max` characters, or undefined. */
+function text(v: unknown, max: number): string | undefined {
   if (typeof v !== 'string') return undefined;
-  const t = v.replace(/\s+/g, ' ').trim();
+  const t = singleLine(v, max);
   return t === '' ? undefined : t;
+}
+
+/** A remote value for a warning message: one clean, short, quoted line. */
+function quoted(v: unknown): string {
+  return JSON.stringify(singleLine(String(v), MANIFEST_TEXT_LIMITS.message));
 }
 
 /**
@@ -268,7 +282,7 @@ export function parseManifest(
     try {
       raw = JSON.parse(input.replace(/^﻿/, ''));
     } catch (err) {
-      warnings.push(`manifest ${manifestUrl} is not valid JSON (${(err as Error).message})`);
+      warnings.push(`manifest ${manifestUrl} is not valid JSON (${singleLine((err as Error).message, MANIFEST_TEXT_LIMITS.message)})`);
       return undefined;
     }
   }
@@ -282,7 +296,7 @@ export function parseManifest(
   if (typeof m.start_url === 'string' && m.start_url.trim() !== '') {
     const s = resolveUrl(m.start_url, manifestUrl);
     if (s && sameOrigin(s, documentUrl)) startUrl = s;
-    else warnings.push(`manifest start_url ${JSON.stringify(m.start_url)} is not same-origin with the page; using the page URL`);
+    else warnings.push(`manifest start_url ${quoted(m.start_url)} is not same-origin with the page; using the page URL`);
   }
 
   // Default scope: start URL with its last path segment removed.
@@ -291,7 +305,7 @@ export function parseManifest(
   if (typeof m.scope === 'string' && m.scope.trim() !== '') {
     const s = resolveUrl(m.scope, manifestUrl);
     if (s && within(startUrl, s)) scope = s;
-    else warnings.push(`manifest scope ${JSON.stringify(m.scope)} does not contain the start URL; ignoring it`);
+    else warnings.push(`manifest scope ${quoted(m.scope)} does not contain the start URL; ignoring it`);
   }
 
   const icons: IconCandidate[] = [];
@@ -314,18 +328,24 @@ export function parseManifest(
     url: manifestUrl,
     startUrl,
     scope,
-    categories: Array.isArray(m.categories) ? m.categories.filter((c): c is string => typeof c === 'string') : [],
+    categories: Array.isArray(m.categories)
+      ? m.categories
+          .filter((c): c is string => typeof c === 'string')
+          .slice(0, MANIFEST_TEXT_LIMITS.categories)
+          .map((c) => singleLine(c, MANIFEST_TEXT_LIMITS.category))
+          .filter(Boolean)
+      : [],
     icons,
   };
   const id = typeof m.id === 'string' ? resolveUrl(m.id, startUrl) : undefined;
   if (id) out.id = id;
-  const name = text(m.name);
+  const name = text(m.name, MANIFEST_TEXT_LIMITS.name);
   if (name) out.name = name;
-  const shortName = text(m.short_name);
+  const shortName = text(m.short_name, MANIFEST_TEXT_LIMITS.shortName);
   if (shortName) out.shortName = shortName;
-  const description = text(m.description);
+  const description = text(m.description, MANIFEST_TEXT_LIMITS.description);
   if (description) out.description = description;
-  const display = text(m.display);
+  const display = text(m.display, MANIFEST_TEXT_LIMITS.display);
   if (display) out.display = display;
   const themeColor = normalizeHexColor(m.theme_color);
   if (themeColor) out.themeColor = themeColor;
@@ -566,11 +586,14 @@ export function buildDraft(input: DraftInput): DraftResult {
   const url = cleanStartUrl(manifest && !onAuthPage ? manifest.startUrl : pageUrl);
   const startHost = hostOf(url);
 
-  let name = input.overrides?.name?.trim();
+  let name = singleLine(input.overrides?.name ?? '', MANIFEST_TEXT_LIMITS.name) || undefined;
   if (!name && manifest) {
     name = manifest.name && manifest.name.length <= 32 ? manifest.name : (manifest.shortName ?? manifest.name);
   }
   if (!name && head && !onAuthPage) name = head.applicationName ?? (head.title ? cleanTitle(head.title) : undefined);
+  // Whatever the source (manifest, meta tag, title, a parsed object handed in directly), the
+  // name ends up in TOML, .desktop files, niri comments and terminal output: one clean line.
+  name = name === undefined ? undefined : singleLine(name, MANIFEST_TEXT_LIMITS.name) || undefined;
   const nameFromHost = !name;
   if (!name) name = startHost ?? 'My App';
 
@@ -597,8 +620,8 @@ export function buildDraft(input: DraftInput): DraftResult {
   const icons = rankIcons([...(manifest?.icons ?? []), ...(onAuthPage ? [] : (head?.icons ?? []))]);
   // 'generic' is the default adapter: leave it out so the TOML stays minimal.
   const draft: AppPreset = { id, name, url, domains, ...(adapter !== 'generic' ? { adapters: [adapter] } : {}) };
-  const description = manifest?.description ?? (onAuthPage ? undefined : head?.description);
-  if (description) draft.description = description.length > 200 ? `${description.slice(0, 197)}…` : description;
+  const description = singleLine(manifest?.description ?? (onAuthPage ? undefined : head?.description) ?? '', 200);
+  if (description) draft.description = description;
   const themeColor = manifest?.themeColor ?? (onAuthPage ? undefined : normalizeHexColor(head?.themeColor));
   if (themeColor) draft.themeColor = themeColor;
   const categories = guessCategories(name, manifest?.categories);

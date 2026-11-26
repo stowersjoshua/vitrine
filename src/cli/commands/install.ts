@@ -4,11 +4,16 @@
  * install writes `applicationsDir()/vitrine-<id>.desktop` (Exec = launcherCommand() + run <id>)
  * and the app icon, fetched from the site at install time (third-party logos are never
  * bundled):
- *   1. `icon` from the config: a URL, a file, or a bundled brand name ("lab");
+ *   1. `icon` from the config: a URL (PNG, SVG or ICO), a file, or a bundled brand name ("lab");
  *   2. the site's manifest icons, then its <link rel=icon / apple-touch-icon>;
- *   3. Vitrine's own icon, with a warning.
+ *   3. the site's public favicon.ico (its <link rel=icon> .ico, then `favicon.ico` next to
+ *      the start URL and at the origin), converted to PNG. Responses that are a sign-in
+ *      page or HTML instead of an image are rejected;
+ *   4. Vitrine's own icon, with a warning that says why (e.g. the page redirected to sign-in).
  * Square PNGs of a standard size go to `iconsDir()/<n>x<n>/apps/vitrine-<id>.png`, SVGs to
  * `scalable/apps/`, and anything else to `dataDir()/icons/` with an absolute Icon= path.
+ * Electron can't load SVG, so when the best icon is an SVG a PNG is installed next to it
+ * when the site has one (the tray, window and notifications use that; src/main/icons.ts).
  * Re-running is idempotent: files are rewritten in place and stale sizes removed.
  */
 import * as fs from 'node:fs';
@@ -16,7 +21,19 @@ import * as path from 'node:path';
 import { parseArgs } from 'node:util';
 import { isValidAppId, loadConfig, resolveApp } from '../../core/config';
 import { desktopEntry, desktopFileAppId, desktopFileName, wmClass } from '../../core/desktop';
-import { discoverIcons, downloadIcon, sniffImage, type DownloadedIcon, type ImageInfo } from '../../core/manifest';
+import { isIco, largestIcoPng } from '../../core/ico';
+import { isAuthHost } from '../../core/links';
+import {
+  discoverIcons,
+  downloadIcon,
+  fetchResource,
+  parseHtmlHead,
+  sniffImage,
+  type DownloadedIcon,
+  type FetchOptions,
+  type IconCandidate,
+  type ImageInfo,
+} from '../../core/manifest';
 import { appDataDir, applicationsDir, dataDir, iconsDir, type Env } from '../../core/paths';
 import type { AppSpec } from '../../core/types';
 import { probeStatus } from '../control-client';
@@ -24,6 +41,7 @@ import { CliError, UsageError, type CliContext } from '../context';
 import { readFileOr, writeFileAtomic } from '../fsutil';
 import { launcherCommand } from '../launcher';
 import { makeStyle, tildify } from '../style';
+import { reportConfigWarnings } from './run';
 
 /** hicolor sizes present in every hicolor-icon-theme index.theme. */
 export const HICOLOR_SIZES: readonly number[] = [16, 22, 24, 32, 36, 48, 64, 72, 96, 128, 192, 256, 512];
@@ -40,6 +58,8 @@ export interface PlacedIcon {
   iconValue: string;
   file: string;
   description: string;
+  /** The PNG installed next to an SVG icon, for Electron (tray, window, notifications). */
+  raster?: { file: string; description: string };
 }
 
 function brandAsset(root: string, name: string): string | undefined {
@@ -54,7 +74,9 @@ function readIconFile(file: string): IconBytes | undefined {
   try {
     const bytes = new Uint8Array(fs.readFileSync(file));
     const info = sniffImage(bytes);
-    return info ? { bytes, info, from: file } : undefined;
+    if (info) return { bytes, info, from: file };
+    const ico = isIco(bytes) ? largestIcoPng(bytes) : undefined;
+    return ico ? { bytes: ico.png, info: { kind: 'png', width: ico.width, height: ico.height }, from: `${file} (ICO)` } : undefined;
   } catch {
     return undefined;
   }
@@ -64,46 +86,194 @@ function fromDownload(d: DownloadedIcon): IconBytes {
   return { bytes: d.bytes, info: d.info, from: d.url };
 }
 
-/** Find icon bytes for an app (see the module comment for the order). */
-export async function resolveIcon(
-  ctx: CliContext,
-  app: AppSpec,
-  opts: { offline?: boolean } = {},
-): Promise<{ icon?: IconBytes; warnings: string[]; fallback: boolean }> {
-  const warnings: string[] = [];
-  const net = { fetch: ctx.fetch, timeoutMs: 10_000 };
-  const configured = app.icon?.trim();
-  if (configured) {
-    if (/^(https?|data):/i.test(configured)) {
-      if (!opts.offline || configured.startsWith('data:')) {
-        const { icon, errors } = await downloadIcon([configured], net);
-        if (icon) return { icon: fromDownload(icon), warnings, fallback: false };
-        warnings.push(`configured icon ${configured} failed: ${errors.join('; ')}`);
-      }
-    } else if (path.isAbsolute(configured)) {
-      const icon = readIconFile(configured);
-      if (icon) return { icon, warnings, fallback: false };
-      warnings.push(`configured icon ${configured} is missing or not a PNG/SVG`);
-    } else {
-      const asset = brandAsset(ctx.root, configured);
-      const icon = asset ? readIconFile(asset) : undefined;
-      if (icon) return { icon, warnings, fallback: false };
-      warnings.push(`configured icon "${configured}" is not a URL, an absolute path or a bundled icon name`);
+function hostOf(url: string | undefined): string | undefined {
+  try {
+    return url ? new URL(url).hostname.toLowerCase() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The response landed on an identity provider's page instead of the app's (a sign-in redirect). */
+function signInHost(requested: string, final: string, app: Pick<AppSpec, 'authDomains'>): string | undefined {
+  const host = hostOf(final);
+  return host && host !== hostOf(requested) && isAuthHost(host, app) ? host : undefined;
+}
+
+/**
+ * Fetch one icon URL without credentials: PNG and SVG as they are, an ICO converted to PNG.
+ * Sign-in redirects and HTML responses (a login or error page served with status 200) are
+ * rejected with a message that says so.
+ */
+export async function fetchIconUrl(
+  src: string,
+  app: Pick<AppSpec, 'authDomains'>,
+  net: FetchOptions,
+  opts: { allowSvg?: boolean } = {},
+): Promise<{ icon?: IconBytes; error?: string }> {
+  let res;
+  try {
+    res = await fetchResource(src, { ...net, maxBytes: 2 * 1024 * 1024, accept: 'image/png,image/svg+xml,image/x-icon,image/*;q=0.8' });
+  } catch (err) {
+    return { error: `${src}: ${(err as Error).message}` };
+  }
+  const idp = signInHost(src, res.url, app);
+  if (idp) return { error: `${src}: redirected to sign-in (${idp})` };
+  const info = sniffImage(res.body);
+  if (info && (info.kind === 'png' || opts.allowSvg !== false)) return { icon: { bytes: res.body, info, from: res.url } };
+  if (isIco(res.body)) {
+    const img = largestIcoPng(res.body);
+    if (img) return { icon: { bytes: img.png, info: { kind: 'png', width: img.width, height: img.height }, from: `${res.url} (ICO)` } };
+    return { error: `${src}: an ICO with no usable image` };
+  }
+  if (/html|xml/.test(res.contentType) && !info) return { error: `${src}: got a web page (${res.contentType.split(';')[0]}), not an image` };
+  return { error: `${src}: not a PNG, SVG or ICO image` };
+}
+
+interface PageDiagnosis {
+  /** Final URL after redirects, when the page could be fetched. */
+  finalUrl?: string;
+  /** The identity provider the page redirected to. */
+  signIn?: string;
+  /** Set when the page was not HTML. */
+  contentType?: string;
+  error?: string;
+  /** The page's .ico icon links. */
+  icoLinks: string[];
+}
+
+/** Why the page gave no icon, plus its .ico links (one unauthenticated GET). */
+async function diagnosePage(app: AppSpec, net: FetchOptions): Promise<PageDiagnosis> {
+  try {
+    const page = await fetchResource(app.url, { ...net, accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' });
+    const idp = signInHost(app.url, page.url, app);
+    if (idp) return { finalUrl: page.url, signIn: idp, icoLinks: [] };
+    if (page.contentType !== '' && !/html|xml/.test(page.contentType)) return { finalUrl: page.url, contentType: page.contentType.split(';')[0]!, icoLinks: [] };
+    const head = parseHtmlHead(new TextDecoder('utf-8', { fatal: false }).decode(page.body), page.url);
+    const icoLinks = head.icons.filter((c) => c.type === 'image/x-icon' || c.type === 'image/vnd.microsoft.icon').map((c) => c.src);
+    return { finalUrl: page.url, icoLinks };
+  } catch (err) {
+    return { error: (err as Error).message, icoLinks: [] };
+  }
+}
+
+/** The public favicon locations to try for an app, best first. */
+export function faviconUrls(appUrl: string, finalUrl: string | undefined, icoLinks: readonly string[]): string[] {
+  const out: string[] = [];
+  const add = (u: string | undefined) => {
+    if (u && /^https?:/i.test(u) && !out.includes(u)) out.push(u);
+  };
+  for (const l of icoLinks) add(l);
+  for (const base of [finalUrl, appUrl]) {
+    if (!base) continue;
+    try {
+      add(new URL('favicon.ico', base).href); // next to the start page: /mail/favicon.ico
+      add(new URL('/favicon.ico', base).href);
+    } catch {
+      /* not a URL */
     }
   }
+  return out.slice(0, 5);
+}
+
+function isPngCandidate(c: IconCandidate): boolean {
+  return c.type === 'image/png' || (c.type === undefined && /\.png(\?|$)/i.test(c.src));
+}
+
+export interface ResolvedIcon {
+  icon?: IconBytes;
+  /** A PNG for Electron when `icon` is an SVG. */
+  raster?: IconBytes;
+  warnings: string[];
+  fallback: boolean;
+}
+
+const SVG_ONLY_WARNING =
+  'only an SVG icon was found: launchers use it, but the tray, window and notifications show the Vitrine icon ' +
+  '(Electron cannot load SVG); set `icon = "<PNG URL or path>"` for this app to choose a PNG';
+
+/** Find icon bytes for an app (see the module comment for the order). */
+export async function resolveIcon(ctx: CliContext, app: AppSpec, opts: { offline?: boolean } = {}): Promise<ResolvedIcon> {
+  const warnings: string[] = [];
+  const net: FetchOptions = { fetch: ctx.fetch, timeoutMs: 10_000 };
+  const configured = app.icon?.trim();
+  if (configured) {
+    let icon: IconBytes | undefined;
+    if (/^data:/i.test(configured)) {
+      const r = await downloadIcon([configured], net);
+      if (r.icon) icon = fromDownload(r.icon);
+      else warnings.push(`configured icon ${configured.slice(0, 40)}… failed: ${r.errors.join('; ')}`);
+    } else if (/^https?:/i.test(configured)) {
+      if (!opts.offline) {
+        const r = await fetchIconUrl(configured, app, net);
+        if (r.icon) icon = r.icon;
+        else warnings.push(`configured icon failed: ${r.error}`);
+      }
+    } else if (path.isAbsolute(configured)) {
+      icon = readIconFile(configured);
+      if (!icon) warnings.push(`configured icon ${configured} is missing or not a PNG, SVG or ICO`);
+    } else {
+      const asset = brandAsset(ctx.root, configured);
+      icon = asset ? readIconFile(asset) : undefined;
+      if (!icon) warnings.push(`configured icon "${configured}" is not a URL, an absolute path or a bundled icon name`);
+    }
+    if (icon) {
+      if (icon.info.kind === 'svg') warnings.push(SVG_ONLY_WARNING);
+      return { icon, warnings, fallback: false };
+    }
+  }
+
+  let why: string | undefined;
   if (!opts.offline && /^https?:/i.test(app.url)) {
     const candidates = await discoverIcons(app.url, net);
+    const errors: string[] = [];
+    let picked: IconBytes | undefined;
     if (candidates.length > 0) {
-      const { icon, errors } = await downloadIcon(candidates, net);
-      if (icon) return { icon: fromDownload(icon), warnings, fallback: false };
-      warnings.push(`no icon could be downloaded (${errors.join('; ')})`);
-    } else {
-      warnings.push(`no PNG or SVG icon found at ${app.url}`);
+      const r = await downloadIcon(candidates, net);
+      errors.push(...r.errors);
+      if (r.icon) picked = fromDownload(r.icon);
     }
+    if (picked?.info.kind === 'png') return { icon: picked, warnings, fallback: false };
+
+    // An SVG (Electron needs a PNG next to it) or nothing: look for a raster icon.
+    let raster: IconBytes | undefined;
+    if (picked) {
+      const pngs = candidates.filter((c) => isPngCandidate(c) && c.src !== picked!.from);
+      if (pngs.length > 0) {
+        const r = await downloadIcon(pngs, { ...net, limit: 3 });
+        if (r.icon?.info.kind === 'png') raster = fromDownload(r.icon);
+      }
+    }
+    let diag: PageDiagnosis | undefined;
+    if (!raster) {
+      diag = await diagnosePage(app, net);
+      const favErrors: string[] = [];
+      for (const url of faviconUrls(app.url, diag.signIn ? undefined : diag.finalUrl, diag.icoLinks)) {
+        const r = await fetchIconUrl(url, app, net, { allowSvg: false });
+        if (r.icon) {
+          raster = r.icon;
+          break;
+        }
+        if (r.error) favErrors.push(r.error);
+      }
+      errors.push(...favErrors);
+    }
+    if (picked) {
+      if (!raster) warnings.push(SVG_ONLY_WARNING);
+      return { icon: picked, ...(raster ? { raster } : {}), warnings, fallback: false };
+    }
+    if (raster) return { icon: raster, warnings, fallback: false };
+
+    if (diag?.signIn) why = `${app.url} redirects to sign-in (${diag.signIn}) and no public favicon was found`;
+    else if (diag?.error) why = `could not fetch ${app.url}: ${diag.error}`;
+    else if (diag?.contentType) why = `${app.url} is ${diag.contentType}, not a web page`;
+    else if (candidates.length > 0) why = `no icon could be downloaded (${errors.slice(0, 4).join('; ')})`;
+    else why = `no PNG, SVG or ICO icon found at ${app.url}`;
   }
   const own = brandAsset(ctx.root, 'icon');
   const icon = own ? readIconFile(own) : undefined;
-  if (icon) warnings.push('using the Vitrine icon; set `icon = "<url or path>"` for this app to choose one');
+  if (icon) warnings.push(`${why ? `${why}; ` : ''}using the Vitrine icon; set \`icon = "<url or path>"\` for this app to choose one`);
+  else if (why) warnings.push(why);
   return { ...(icon ? { icon } : {}), warnings, fallback: true };
 }
 
@@ -131,35 +301,40 @@ export function existingIconFiles(env: Env, id: string): string[] {
   return out;
 }
 
-/** Write icon bytes to the right place, removing other sizes. */
-export function placeIcon(env: Env, id: string, icon: IconBytes): PlacedIcon {
+/** Where an icon goes: [file, Icon= value, description]. */
+export function iconTarget(env: Env, id: string, info: ImageInfo): { file: string; iconValue: string; description: string } {
   const name = wmClass(id);
-  let file: string;
-  let iconValue = name;
-  let description: string;
-  if (icon.info.kind === 'svg') {
-    file = path.join(iconsDir({ env }), 'scalable', 'apps', `${name}.svg`);
-    description = 'SVG';
-  } else {
-    const { width = 0, height = 0 } = icon.info;
-    description = `${width}×${height} PNG`;
-    if (width === height && HICOLOR_SIZES.includes(width)) {
-      file = path.join(iconsDir({ env }), `${width}x${width}`, 'apps', `${name}.png`);
-    } else {
-      file = path.join(dataDir({ env }), 'icons', `${name}.png`);
-      iconValue = file;
-    }
+  if (info.kind === 'svg') return { file: path.join(iconsDir({ env }), 'scalable', 'apps', `${name}.svg`), iconValue: name, description: 'SVG' };
+  const { width = 0, height = 0 } = info;
+  const description = `${width}×${height} PNG`;
+  if (width === height && HICOLOR_SIZES.includes(width)) {
+    return { file: path.join(iconsDir({ env }), `${width}x${width}`, 'apps', `${name}.png`), iconValue: name, description };
   }
-  for (const old of existingIconFiles(env, id)) if (old !== file) fs.rmSync(old, { force: true });
-  writeFileAtomic(file, icon.bytes, 0o644);
-  return { iconValue, file, description };
+  const file = path.join(dataDir({ env }), 'icons', `${name}.png`);
+  return { file, iconValue: file, description };
+}
+
+/** Write icon bytes (and a PNG companion for an SVG) to the right places, removing other sizes. */
+export function placeIcon(env: Env, id: string, icon: IconBytes, raster?: IconBytes): PlacedIcon {
+  const main = iconTarget(env, id, icon.info);
+  const extra = raster && icon.info.kind === 'svg' && raster.info.kind === 'png' ? iconTarget(env, id, raster.info) : undefined;
+  // An odd-size PNG next to an SVG keeps the theme name for Icon=: the SVG serves launchers.
+  for (const old of existingIconFiles(env, id)) if (old !== main.file && old !== extra?.file) fs.rmSync(old, { force: true });
+  writeFileAtomic(main.file, icon.bytes, 0o644);
+  if (extra) writeFileAtomic(extra.file, raster!.bytes, 0o644);
+  return {
+    iconValue: main.iconValue,
+    file: main.file,
+    description: main.description,
+    ...(extra ? { raster: { file: extra.file, description: extra.description } } : {}),
+  };
 }
 
 export interface InstallResult {
   id: string;
   desktopFile: string;
   status: 'written' | 'unchanged';
-  icon?: PlacedIcon & { from: string; fallback: boolean };
+  icon?: PlacedIcon & { from: string; fallback: boolean; rasterFrom?: string };
   warnings: string[];
 }
 
@@ -171,10 +346,10 @@ export async function installApp(ctx: CliContext, app: AppSpec, opts: { offline?
     throw new CliError(`${desktopFile} exists and was not written by Vitrine; use --force to overwrite it.`);
   }
   const warnings: string[] = [];
-  const { icon, warnings: iconWarnings, fallback } = await resolveIcon(ctx, app, opts);
+  const { icon, raster, warnings: iconWarnings, fallback } = await resolveIcon(ctx, app, opts);
   warnings.push(...iconWarnings);
   let placed: InstallResult['icon'];
-  if (icon) placed = { ...placeIcon(env, app.id, icon), from: icon.from, fallback };
+  if (icon) placed = { ...placeIcon(env, app.id, icon, raster), from: icon.from, fallback, ...(raster ? { rasterFrom: raster.from } : {}) };
   else warnings.push('no icon installed');
 
   const launcher = launcherCommand(ctx);
@@ -210,13 +385,14 @@ export async function runInstall(args: string[], ctx: CliContext): Promise<numbe
   });
   if (values.all && positionals.length > 0) throw new UsageError('give app ids or --all, not both');
   if (!values.all && positionals.length === 0) throw new UsageError('which apps? Give one or more ids, or --all');
-  const { config } = loadConfig({ env: ctx.env });
+  const { config, warnings: configWarnings } = loadConfig({ env: ctx.env });
   let apps: AppSpec[];
   try {
     apps = values.all ? Object.values(config.apps) : [...new Set(positionals)].map((id) => resolveApp(config, id));
   } catch (e) {
     throw new CliError((e as Error).message);
   }
+  reportConfigWarnings(ctx, configWarnings);
   const s = makeStyle(ctx.stdout, ctx.env);
   const home = ctx.env.HOME;
   const launcher = launcherCommand(ctx);
@@ -228,8 +404,13 @@ export async function runInstall(args: string[], ctx: CliContext): Promise<numbe
       const mark = r.warnings.length > 0 && r.icon?.fallback ? s.warn : s.ok;
       ctx.stdout.write(`${mark} ${s.bold(app.id)}  ${tildify(r.desktopFile, home)}${r.status === 'unchanged' ? s.dim(' (unchanged)') : ''}\n`);
       if (r.icon) {
-        const from = r.icon.from.startsWith(ctx.root) ? path.relative(ctx.root, r.icon.from) : r.icon.from;
-        ctx.stdout.write(s.dim(`    icon ${r.icon.description} from ${from}\n         → ${tildify(r.icon.file, home)}\n`));
+        const rel = (f: string) => (f.startsWith(ctx.root) ? path.relative(ctx.root, f) : f);
+        ctx.stdout.write(s.dim(`    icon ${r.icon.description} from ${rel(r.icon.from)}\n         → ${tildify(r.icon.file, home)}\n`));
+        if (r.icon.raster && r.icon.rasterFrom) {
+          ctx.stdout.write(
+            s.dim(`    + ${r.icon.raster.description} from ${rel(r.icon.rasterFrom)} (for the tray and window)\n         → ${tildify(r.icon.raster.file, home)}\n`),
+          );
+        }
       }
       for (const w of r.warnings) ctx.stdout.write(`    ${s.warn} ${w}\n`);
     } catch (e) {

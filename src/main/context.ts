@@ -56,8 +56,11 @@ export class AppContext extends EventEmitter {
   quitting = false;
   /** When the user last activated us from outside (notification click, tray click), ms. */
   lastActivation = 0;
-  /** How pages raised notifications, for the inspector (research §13: unknown per site). */
-  readonly notificationCounts = { window: 0, serviceWorker: 0, suppressed: 0 };
+  /**
+   * How pages raised notifications, for the inspector (research §13: unknown per site).
+   * `suppressed`: hidden by do-not-disturb; `throttled`: held back by the rate limit.
+   */
+  readonly notificationCounts = { window: 0, serviceWorker: 0, suppressed: 0, throttled: 0 };
 
   theming: ThemingService | null = null;
   inspector: InspectService | null = null;

@@ -3,7 +3,21 @@
  * TERM=dumb; FORCE_COLOR forces it), status marks, aligned tables.
  */
 import type { Env } from '../core/paths';
+import { terminalSafe } from '../core/text';
 import type { Out } from './context';
+
+/**
+ * Untrusted text made safe to print: terminal escape sequences (CSI, OSC, DCS…, 7-bit and
+ * 8-bit) removed; other control characters, the Unicode line separators and bidi controls
+ * replaced by U+FFFD (tab, and line feed with `multiline`, kept); clipped to `max`.
+ *
+ * Use it on everything a remote page, manifest, config file or control-socket peer
+ * controls before it reaches the terminal: a page's `\x1b[8m` (conceal) would otherwise hide
+ * the `vitrine add` preview and prompt, and OSC 52 could write the clipboard.
+ */
+export function safeText(s: unknown, opts: { multiline?: boolean; max?: number } = {}): string {
+  return terminalSafe(typeof s === 'string' ? s : String(s ?? ''), opts);
+}
 
 export interface Style {
   enabled: boolean;
@@ -89,7 +103,7 @@ export function padEnd(s: string, width: number): string {
   return s + ' '.repeat(Math.max(0, width - visibleWidth(s)));
 }
 
-/** Truncate to a display width with an ellipsis (ANSI-free input only). */
+/** Truncate to a display width with an ellipsis (ANSI-free input only: pass untrusted text through {@link safeText} first). */
 export function truncate(s: string, width: number): string {
   if (visibleWidth(s) <= width) return s;
   let out = '';

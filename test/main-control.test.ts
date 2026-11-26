@@ -77,7 +77,7 @@ beforeAll(async () => {
   process.env.VITRINE_HOME = home;
   sockPath = controlSocketPath('demo');
   // A stale socket file from a "crashed" run: a socket nobody listens on.
-  fs.mkdirSync(path.dirname(sockPath), { recursive: true });
+  fs.mkdirSync(path.dirname(sockPath), { recursive: true, mode: 0o700 });
   const stale = net.createServer();
   await new Promise<void>((r) => stale.listen(sockPath, r));
   await new Promise<void>((r) => {
@@ -163,5 +163,24 @@ describe('control server', () => {
   it('does not take over a socket that something answers on', async () => {
     const other = await startControlServer({ ...ctx, id: 'demo' } as unknown as AppContext, actions);
     expect(other).toBeNull();
+  });
+
+  it('refuses a runtime directory other users can write to (security review L1)', async () => {
+    const wide = fs.mkdtempSync(path.join(os.tmpdir(), 'vt-ctl-wide-'));
+    const run = path.join(wide, 'run');
+    fs.mkdirSync(run);
+    fs.chmodSync(run, 0o777);
+    const errors: string[] = [];
+    const prev = process.env.VITRINE_HOME;
+    process.env.VITRINE_HOME = wide;
+    try {
+      const s = await startControlServer({ ...ctx, id: 'wide', log: { ...ctx.log, error: (m: string) => errors.push(m) } } as unknown as AppContext, actions);
+      expect(s).toBeNull();
+      expect(fs.existsSync(path.join(run, 'control-wide.sock'))).toBe(false);
+      expect(errors.join('\n')).toMatch(/accessible to other users \(mode 777\)/);
+    } finally {
+      process.env.VITRINE_HOME = prev;
+      fs.rmSync(wide, { recursive: true, force: true });
+    }
   });
 });

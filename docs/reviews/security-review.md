@@ -419,3 +419,63 @@ least ask for "automatic downloads".
 - **Second instance and `--url`.** Both go through `decideLink(...) === 'internal'`. The
   `.desktop` Exec has no `%u` and no scheme handler is registered, so there is no external
   route to `--url`.
+
+---
+
+## Resolution
+
+Fixed on 2026-11-26 in the working tree (uncommitted). Regression tests are in
+`test/security-review.test.ts` (one block per finding) and `test/main-external.test.ts` (the
+Electron wiring, with `electron` mocked); `test/main-control.test.ts` and
+`test/main-util.test.ts` gained cases. `docs/security-model.md` and `docs/apps.md` describe the
+new behaviour.
+
+| # | Fix | Where |
+|---|-----|-------|
+| H1 | Every grant is origin- and window-aware (`decidePermission`): the permission must be listed **and** the requesting origin must be an `https` app origin (`domains`, or `http://localhost`) with the window's top-level document on an app origin too, **in the main window**. App-origin pop-outs get only `fullscreen` and `clipboard-sanitized-write`; cross-origin iframes in the app get only those two (Permissions-Policy delegated); workers need an app origin; IdP pages, leniency pages, other origins, the About window get nothing. The requesting origin is derived from `securityOrigin`, else the frame URL, else (for `about:blank`/`srcdoc` frames) the frames' own `WebFrameMain.origin`. The check handler uses the same function. `setDisplayMediaRequestHandler` applies it with `request.securityOrigin` and the frame's owning `webContents` (`webContents.fromFrame`). | `src/main/navpolicy.ts`, `src/main/session.ts`, `src/main/screenshare.ts` |
+| H2 | One helper (`kdlComment` → `singleLine`) turns every control character (all KDL v1 newlines: CR, LF, FF, NEL, LS, PS, and VT) into a space, removes bidi controls and escape sequences, and clips; used for the app-name comment and the hotkey title. At the source, `manifest.ts` runs every manifest, `<title>` and meta value through the same cleaner with caps (name 64, short_name 32, description 300, categories 20 × 40). Warnings quote remote values cleaned. | `src/core/text.ts`, `src/core/niri.ts`, `src/core/manifest.ts` |
+| Bind | `validateBindKey` (new `src/core/bindkey.ts`, re-exported from `niri.ts`): modifiers must be niri's (`Mod`, `Super`/`Win`, `Ctrl`/`Control`, `Alt`, `Shift`, `ISO_Level3_Shift`/`Mod5`, `ISO_Level5_Shift`; `Hyper`/`Meta` rejected with a hint), the key must be a known keysym (letters, digits, F1–F35, named keys, keypad, Latin-1/2 letters, `XF86*`, `U+hex`), typos get a suggestion (`Shft` → `Shift`, `Enter` → `Return`), and a bare key is allowed only for `XF86*`/F13–F35. A failing bind is a generator warning and never reaches the KDL. | `src/core/bindkey.ts`, `src/core/niri.ts` |
+| M1 | Leniency bounded: a flow ends on an app-domain commit, after 6 off-list pages (IdP bounces don't refill), or 10 minutes after it began. Off-list commits during a redirect chain now count as in-flow (keeps federated chains working). `data:` is blocked; `blob:` is in-app only when its inner origin is an app origin; `about:blank`/`blob:` popups are denied when the referrer is a non-app origin and destroyed in `did-create-window` unless `child.webContents.opener.origin` is an app origin. Self-service IdPs moved from `*.okta.com`-style wildcards to `TENANT_AUTH_SUFFIXES` (exactly `<tenant>.<suffix>`, plus `<org>.kerberos.okta.com` and regional `<tenant>.<region>.auth0.com`); `*.pingidentity.com` narrowed to `*.connect.pingidentity.com`. The bridge exists only when the top-level document is on an app domain or `vitrine:` (preload matches its location against the list main returns on `vitrine:bridge-policy`), and main re-checks `senderFrame.origin` on every bridge message. Popups show their host in the window title (I5). | `src/main/navpolicy.ts`, `src/main/navigation.ts`, `src/core/links.ts`, `src/preload/preload.ts`, `src/main/notifications.ts` |
+| M2 | One gate (`openExternal`) for every path: allow-list, then a user gesture for any non-http(s) scheme (from `input-event` mouse/key/touch in that `webContents`, within 10 s, consumed: one gesture, one launch), then 6/10 s overall and 2/min for http(s) opens without a gesture. The session's `openExternal` permission is always answered `false`; the handler opens the URL itself through the same gate, only when the window's top-level page and the requesting frame are app origins. `permissions = ["openExternal"]` no longer bypasses `isSafeExternal`. Vitrine's own UI (context menu, shortcuts, tray) passes no `webContents` and needs no page gesture. | `src/main/navigation.ts`, `src/main/session.ts`, `src/main/navpolicy.ts` |
+| L1 | `ensurePrivateDir` (injectable fs): `mkdir` 0700, then `lstat` must show a real directory, owned by our uid, `mode & 077 == 0`; otherwise the control server doesn't start and logs a clear error with the fix. Never chmods or adopts a foreign directory. The socket is bound under umask 077 (bind is synchronous inside `listen()`), then chmod 600. | `src/core/paths.ts`, `src/main/control.ts` |
+| L2 | `safeText` in `src/cli/style.ts` (on `terminalSafe` in `src/core/text.ts`): removes CSI/OSC/DCS/SOS/PM/APC and two-byte escapes in 7-bit and 8-bit form, shows other controls, separators and bidi controls as U+FFFD. Applied to every untrusted string in `add` (name, description, URLs, warnings, the TOML preview, fetch errors), `list` (name, host), `inspect` (everything in the report; malformed entries dropped) and `ctl` (errors and results). The census uses `CSS.escape` for attribute selectors and `sanitizeCensus` type-checks and cleans the page's result in main. | `src/core/text.ts`, `src/cli/style.ts`, `src/cli/commands/{add,list,inspect}.ts`, `src/main/inspect.ts` |
+| L3 | Rate limit 10 per 10 s per app with coalescing (`CoalescingThrottle`: the newest held-back notification is shown when there is room, with "(+N more)"; replaced ones are closed for the page). Icons: `data:` ≤ 1 MB of base64 and ≤ 512 KB decoded; fetched bodies streamed with a hard 512 KB cap (`readCapped`); dimensions read from the header (`imageSize`: PNG, GIF, JPEG, WebP, BMP, ICO) and refused above 1024 px per side or for unknown formats, before `nativeImage` decodes anything; fetches only to public `https` hosts or the app's own domains (`isPrivateHost` refuses loopback, RFC 1918, CGNAT, link-local, ULA, `.local`/`.lan`/single-label names). Title (one line, 200) and body (1000, line breaks kept) are cleaned of controls, escapes and bidi. | `src/main/notifications.ts`, `src/main/util.ts`, `src/preload/preload.ts` |
+| L4 | `sanitizeFilename` strips bidi controls, all `\p{Cc}`/`\p{Cf}` and U+2028/9. Names are reserved with an `O_EXCL` placeholder (`reserveUniqueFile`), so nothing is overwritten, even across Vitrine processes; unfilled placeholders are removed. At most 4 concurrent and 20 per minute (more are cancelled, with one notification per 30 s); a download without a recent gesture is announced when it starts. Setup failures cancel instead of falling back to a save dialog. | `src/main/session.ts`, `src/main/util.ts` |
+| I1 | `redactUrl` keeps scheme and host only (`https://outlook.office.com/…`); `logSafe` for page-derived text in my files. The `console-message`/`sourceId` part is in `window.ts` (not changed here; see below). | `src/main/util.ts` |
+| I2 | Not changed: the CSS is served by `theming.ts`. Recommended: serve sub-frames whose `senderFrame.origin` is not `isAppOrigin()` the CSS without `--vitrine-*` custom properties. Documented under "Known limits". | — |
+| I3 | Temp file written with `flag: 'wx'`. | `src/main/capture.ts` |
+| I4 | Documented in `docs/security-model.md` (control socket, "Same user, same trust"). | — |
+| I5 | Popup titles are `<host> — <page title>`. | `src/main/navigation.ts` |
+
+**Trade-offs.**
+- Pop-out windows on the app's own domain no longer get camera, microphone, screen sharing,
+  clipboard-read or notifications (only full screen and clipboard writes). Teams, Meet,
+  Discord and Slack calls run in the main window and are unaffected; a call started inside a
+  pop-out would be denied.
+- Cross-origin iframes inside an app can no longer use camera or microphone even when the
+  app delegates them (third-party Teams apps, for example); embedded video full screen and
+  copy buttons still work.
+- Identity-provider pages get no permissions. Passkey/WebAuthn prompts are not routed
+  through the permission handler, so sign-in is unaffected.
+- The leniency's 6-page / 10-minute budget could cut off an unusually long federated chain;
+  listing the hosts in `auth-domains` removes the limit for them. An attacker page reached
+  through an IdP redirect can still render (phishing), for at most those 6 pages, but gets no
+  bridge, notifications or permissions, and a popup's title names its host.
+- Self-service IdP tenants (`<tenant>.okta.com`, Auth0, B2C) stay sign-in hosts in their
+  tenant shape, since removing them would break Okta/Auth0 SSO for every user who hasn't
+  listed their tenant. Deeper subdomains and marketing hosts no longer match.
+- External app links need a click in the last 10 s. A page that launches `msteams:`/`zoommtg:`
+  after a long asynchronous step following the click will be refused (logged). Links inside
+  iframes work only when the frame is on the app's domains (or is an `about:blank`/`srcdoc`
+  frame of the app's own origin, such as an HTML email body).
+- `data:` top-level documents are blocked outright (Chromium already refuses most).
+- Downloads stay silent (no dialog), as requested; the caps are generous for normal use.
+- A runtime directory with group/other bits set is refused rather than repaired, so a user
+  who chmod'ed it gets a logged error and no control socket until they `chmod 700` it.
+
+**Not done here (other files).** `src/core/config.ts`: call `validateBindKey` in the `bind`
+case (config warning) and clean `name` with `singleLine(name, 64)`. `src/main/window.ts`:
+decide "our page" by `details.frame?.url`, not `sourceId`, and log `logSafe(details.message)`.
+`src/main/theming.ts`: I2 above. `src/cli/control-client.ts`: check the runtime directory
+(owner, mode, not a symlink) before connecting, so the CLI never talks to a socket in a
+directory someone else created.

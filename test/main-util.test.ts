@@ -9,6 +9,7 @@ import {
   errorPageUrl,
   matchShortcut,
   mimeTypeFor,
+  NOTIFY_LIMITS,
   nextZoom,
   parseControlRequest,
   parseRunArgs,
@@ -78,12 +79,15 @@ describe('parseRunArgs', () => {
 });
 
 describe('redactUrl', () => {
-  it('drops query, fragment and credentials', () => {
-    expect(redactUrl('https://user:pw@outlook.office.com/mail/inbox?token=abc#x')).toBe('https://outlook.office.com/mail/inbox?…');
+  it('keeps only scheme and host: no path, query, fragment or credentials (security review I1)', () => {
+    expect(redactUrl('https://user:pw@outlook.office.com/mail/inbox?token=abc#x')).toBe('https://outlook.office.com/…');
+    expect(redactUrl('https://outlook.office.com/mail/id/AAMkAGI2THVSAAA%3D')).toBe('https://outlook.office.com/…');
     expect(redactUrl('https://teams.microsoft.com/')).toBe('https://teams.microsoft.com/');
+    expect(redactUrl('https://teams.microsoft.com/?tenant=x')).toBe('https://teams.microsoft.com/…');
   });
-  it('truncates long paths and hides opaque schemes', () => {
-    expect(redactUrl(`https://a.example/${'x'.repeat(100)}`)).toMatch(/^https:\/\/a\.example\/x{39}…$/);
+  it('hides long paths and opaque schemes', () => {
+    expect(redactUrl(`https://a.example/${'x'.repeat(100)}`)).toBe('https://a.example/…');
+    expect(redactUrl('https://a.example/%0Afake%20entry')).toBe('https://a.example/…');
     expect(redactUrl('data:text/html,<b>secret</b>')).toBe('data:…');
     expect(redactUrl('mailto:someone@example.com')).toBe('mailto:…');
     expect(redactUrl('nope')).toBe('<invalid url>');
@@ -152,8 +156,8 @@ describe('validateNotifyPayload', () => {
     expect(validateNotifyPayload({ ...base, icon: 'file:///etc/passwd' })?.icon).toBeUndefined();
     expect(validateNotifyPayload({ ...base, icon: 'javascript:alert(1)' })?.icon).toBeUndefined();
     expect(validateNotifyPayload({ ...base, icon: 'data:text/html;base64,AAAA' })?.icon).toBeUndefined();
-    expect(validateNotifyPayload({ ...base, title: 'x'.repeat(1000) })?.title.length).toBe(256);
-    expect(validateNotifyPayload({ ...base, body: 'x'.repeat(5000) })?.body.length).toBe(2000);
+    expect(validateNotifyPayload({ ...base, title: 'x'.repeat(1000) })?.title.length).toBe(NOTIFY_LIMITS.title);
+    expect(validateNotifyPayload({ ...base, body: 'x'.repeat(5000) })?.body.length).toBe(NOTIFY_LIMITS.body);
   });
   it.each([null, 'x', [], { title: 'x' }, { id: 'n1' }, { id: 'bad id!', title: 'x' }, { id: 'n1', title: 3 }])('rejects %j', (raw) => {
     expect(validateNotifyPayload(raw)).toBeNull();

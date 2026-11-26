@@ -10,6 +10,10 @@
  *                           so the app loads into the BrowserWindow's own webContents.
  *
  * With theming off the window stays transparent; the page simply paints itself opaque.
+ *
+ * The main window is shown once it has painted (`ready-to-show`) *and* its main frame has the
+ * theme CSS (`themeReady`, from theming.ts), so the first thing on screen is already glass
+ * rather than the page's opaque white; after 1.5 s it is shown regardless.
  */
 import * as path from 'node:path';
 import { app, BrowserWindow } from 'electron';
@@ -18,9 +22,31 @@ import type { AppContext } from './context';
 import { attachErrorPage } from './errorpage';
 import { windowIconPath } from './icons';
 import { attachNavigation, type WindowRole } from './navigation';
+import { sanitizeLogText } from './log';
 import { notificationsAllowed } from './notifications';
 import { attachContextMenu, attachShortcuts } from './shortcuts';
 import { errorPageUrl } from './util';
+
+/** After `ready-to-show`, how long the main window waits for its theme CSS before showing anyway. */
+export const THEME_SHOW_WAIT_MS = 1500;
+
+/** Is this URL one of Vitrine's own pages (vitrine://)? */
+export function isVitrinePage(url: string | undefined): boolean {
+  return typeof url === 'string' && url.toLowerCase().startsWith('vitrine:');
+}
+
+/**
+ * The log line for a console error from one of our own pages, or undefined for anything else.
+ * Whether it is ours is decided by the frame's URL, which the page can't fake (a remote page
+ * can set any `sourceId` with `//# sourceURL=vitrine://…`). Every page-controlled part is
+ * stripped of newlines and control characters and clipped, so it can't forge log lines.
+ */
+export function consoleLogLine(details: { level?: string; message?: string; sourceId?: string; lineNumber?: number }, frameUrl: string | undefined): string | undefined {
+  if (details.level !== 'error' || !isVitrinePage(frameUrl)) return undefined;
+  const where = sanitizeLogText((details.sourceId || frameUrl || '').split(/[?#]/)[0] ?? '', 120);
+  const line = Number.isFinite(details.lineNumber) ? details.lineNumber : 0;
+  return `page error (${where}:${line}): ${sanitizeLogText(details.message ?? '', 300)}`;
+}
 
 /** dist/preload/preload.js, next to dist/main. */
 export const PRELOAD_PATH = path.join(__dirname, '../preload/preload.js');
@@ -55,16 +81,20 @@ export function decorateWindow(ctx: AppContext, win: BrowserWindow, role: Window
   wc.on('console-message', (details) => {
     try {
       if (details.level !== 'error') return;
-      const source = details.sourceId || details.frame?.url || '';
-      if (!source.toLowerCase().startsWith('vitrine:')) return;
-      ctx.log.warn(`page error (${source.split(/[?#]/)[0]}:${details.lineNumber}): ${details.message.slice(0, 300)}`);
+      const line = consoleLogLine(details, details.frame?.url);
+      if (line) ctx.log.warn(line);
     } catch {
       /* frame gone */
     }
   });
 }
 
-export function createMainWindow(ctx: AppContext, hooks: WindowHooks): BrowserWindow {
+export interface MainWindowOptions {
+  /** Resolves when the main frame has its first theme CSS (Theming.firstCss). */
+  themeReady?: Promise<unknown>;
+}
+
+export function createMainWindow(ctx: AppContext, hooks: WindowHooks, opts: MainWindowOptions = {}): BrowserWindow {
   const spec = ctx.spec;
   const win = new BrowserWindow({
     frame: false,
@@ -96,15 +126,37 @@ export function createMainWindow(ctx: AppContext, hooks: WindowHooks): BrowserWi
   const wc = win.webContents;
 
   let shown = false;
+  const timers: NodeJS.Timeout[] = [];
   const show = (why: string) => {
     if (shown || win.isDestroyed()) return;
     shown = true;
+    for (const t of timers) clearTimeout(t);
     ctx.log.debug(`window shown (${why})`);
     win.show();
   };
-  win.once('ready-to-show', () => show('ready-to-show'));
-  const fallback = setTimeout(() => show('3 s fallback'), 3000);
-  win.once('closed', () => clearTimeout(fallback));
+  // Show once painted and themed (see the header), whichever comes last.
+  let painted = false;
+  let themed = opts.themeReady === undefined;
+  win.once('ready-to-show', () => {
+    painted = true;
+    if (themed) show('ready-to-show, theme CSS in place');
+    else timers.push(setTimeout(() => show(`theme CSS not confirmed ${THEME_SHOW_WAIT_MS} ms after ready-to-show`), THEME_SHOW_WAIT_MS));
+  });
+  opts.themeReady?.then(
+    (how) => {
+      themed = true;
+      ctx.log.debug(`theme CSS reached the main frame (${String(how)})`);
+      if (painted) show('theme CSS in place after ready-to-show');
+    },
+    () => {
+      themed = true;
+      if (painted) show('theme wait failed');
+    },
+  );
+  timers.push(setTimeout(() => show('3 s fallback'), 3000));
+  win.once('closed', () => {
+    for (const t of timers) clearTimeout(t);
+  });
 
   // Title: the page title without its unread decoration; the decoration feeds the badge.
   win.on('page-title-updated', (event, title) => {
@@ -117,9 +169,11 @@ export function createMainWindow(ctx: AppContext, hooks: WindowHooks): BrowserWi
     }
   });
 
-  // Keep-alive apps hide instead of closing (a tray click or `vitrine focus` brings them back).
+  // Keep-alive apps hide instead of closing, but only while a tray icon is really showing
+  // (ctx.hasTray: our Tray exists *and* a StatusNotifier host is on the bus, see tray.ts).
+  // Without one, a hidden window would have no visible way back, so close quits instead.
   win.on('close', (event) => {
-    if (ctx.quitting || !ctx.spec.keepAlive) return;
+    if (!shouldHideOnClose(ctx)) return;
     event.preventDefault();
     win.hide();
     ctx.log.info('window hidden (keep-alive)');
@@ -149,6 +203,11 @@ export function createMainWindow(ctx: AppContext, hooks: WindowHooks): BrowserWi
   wc.on('unresponsive', () => ctx.log.warn('page unresponsive'));
   wc.on('responsive', () => ctx.log.info('page responsive again'));
   return win;
+}
+
+/** Close hides (keep-alive) only with a working tray to bring the window back from. */
+export function shouldHideOnClose(ctx: Pick<AppContext, 'quitting' | 'hasTray'> & { spec: Pick<AppContext['spec'], 'keepAlive'> }): boolean {
+  return !ctx.quitting && ctx.spec.keepAlive && ctx.hasTray;
 }
 
 /** A small About window showing vitrine://app/about.html (frameless, glass like the app). */

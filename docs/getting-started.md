@@ -1,22 +1,35 @@
 # Getting started
 
 This guide takes you from nothing to themed, blurred app windows on niri: install Vitrine,
-check the environment, add launchers, include the niri rules and connect a palette.
+check the environment, include the niri rules, open a first window, add launchers and connect
+a palette.
 
 ## 1. Install
 
 ### From source
 
-You need Node.js 20 or newer (24 recommended), npm and git.
+You need Node.js 22.12 or newer (24 recommended), npm and git. Electron 45's installer
+refuses older versions.
 
 ```sh
 git clone https://github.com/stowersjoshua/vitrine.git
 cd vitrine
-npm ci            # dependencies, plus the Electron 45 binary (about 100 MB)
+npm ci            # dependencies, then the Electron 45 binary (about 100 MB, via postinstall)
 npm run build     # TypeScript → dist/
 npm link          # optional: puts `vitrine` on your PATH
 vitrine version
 ```
+
+Electron 45's npm package no longer downloads its binary when it is installed; Vitrine's
+`postinstall` script does it instead. If you install with `ELECTRON_SKIP_BINARY_DOWNLOAD=1`
+(or `--ignore-scripts`), download it yourself before the first run:
+
+```sh
+npx install-electron --no     # in the checkout
+```
+
+`vitrine doctor` reports a missing binary. From a niri keybind or a launcher, where there is no
+terminal to show a 100 MB download in, `vitrine` refuses to download it and says what to run.
 
 Without `npm link`, run `./bin/vitrine.js` from the checkout instead of `vitrine`. If
 `npm link` fails with a permissions error, your npm prefix is system-owned: set
@@ -51,75 +64,28 @@ vitrine doctor
 ```
 
 `doctor` checks the Wayland session, niri and its version, the generated rules and the
-include line, Electron, xdg-desktop-portal and its screencast backend, PipeWire, the
-notification daemon, the tray host, the palette, your config and the installed launchers.
-Every warning or failure comes with a fix. On a fresh install, expect warnings for the rules
-file, the include and the launchers: the next steps fix them.
+include line, Node, Electron (the binary, the shared libraries it links and the Chromium
+sandbox), xdg-desktop-portal and its screencast backend, PipeWire, the notification daemon and
+libnotify, the tray host, the palette, your config and the installed launchers. Every warning
+or failure comes with a fix. On a fresh install, expect warnings for the rules file, the
+include and the launchers: the next steps fix them. Fix any **✗** before the first run.
 [troubleshooting.md](troubleshooting.md#vitrine-doctor-explained) explains each check.
 
-## 3. First run
+## 3. Include the niri rules
 
-```sh
-vitrine run lab
-```
-
-The **Theme Lab** is a local page with Fluent 2 and Material 3 mock-ups (a mail client and a
-messaging app) plus Palette and Glass views. It needs no account, so it is the quickest way to
-see the glass and your palette.
-
-Then open a real app and sign in as usual:
-
-```sh
-vitrine run outlook
-```
-
-`vitrine run` starts the app in the background and prints where it logs
-(`~/.local/state/vitrine/logs/outlook.log`; what Electron itself prints goes to
-`outlook.stdio.log` next to it). Running it again for an app that is already open brings that
-window forward. Each app keeps its own browser profile, so you sign in once per
-app.
-
-Closing a mail or chat window (Outlook, Teams, Google Messages, Gmail, Google Chat, WhatsApp,
-Discord, Slack) hides it to the tray instead of quitting. Bring it back with a tray click,
-`vitrine focus <id>` or `vitrine run <id>`; quit it from the tray menu or with
-`vitrine ctl <id> quit`.
-
-`vitrine list` shows every configured app, whether it has a launcher and whether it is
-running. The 15 presets are in [apps.md](apps.md#presets).
-
-## 4. Desktop entries
-
-```sh
-vitrine install outlook teams google-messages
-vitrine install --all          # or every configured app
-```
-
-For each app this writes `~/.local/share/applications/vitrine-<id>.desktop` and an icon in
-`~/.local/share/icons/hicolor/`. Icons are fetched from the site at install time; Vitrine
-never bundles third-party logos. Use `--offline` to skip the download (you get the configured
-icon, or Vitrine's own).
-
-The launcher matters for more than your app menu. The `.desktop` file name has to match the
-window's Wayland app-id, `vitrine-<id>`. xdg-desktop-portal uses that file to identify the app
-for screen sharing, and docks use it for badges. Install a launcher for every app you share
-your screen from.
-
-The `Exec=` line uses absolute paths (`<node> <checkout>/bin/vitrine.js run outlook`), because
-launchers and niri run without your shell's PATH additions (nvm, volta, `~/.npm-global/bin`).
-If you move the checkout or switch Node versions, run `vitrine install --all` and
-`vitrine niri --write` again; `vitrine doctor` flags launchers whose program is gone. To write
-a plain `vitrine` instead, set `VITRINE_LAUNCHER=vitrine` while installing.
-
-## 5. Include the niri rules
+Do this before the first run: without the rules, niri paints its focus ring as a solid slab
+behind the transparent window, with no blur and square corners, and the glass looks broken.
 
 ```sh
 vitrine niri --write --check
 ```
 
-This writes `~/.config/niri/vitrine.kdl`, validates it with `niri validate` (`--check`), and
-prints the line to add to your niri config. Put it near the **end** of
-`~/.config/niri/config.kdl`, after your own window rules, so Vitrine's rules win for Vitrine
-windows:
+This writes `~/.config/niri/vitrine.kdl` and prints the line to add to your niri config. The
+file is checked with `niri validate` *before* it replaces the old one (niri reloads included
+files at once, and a file it can't parse would cost you your whole niri config at the next
+login), and `--check` then validates your full config with it included. Put the line near the
+**end** of `~/.config/niri/config.kdl`, after your own window rules, so Vitrine's rules win for
+Vitrine windows:
 
 ```kdl
 include optional=true "vitrine.kdl"
@@ -140,6 +106,70 @@ bind = "Mod+Shift+O"
 [apps.google-messages.niri]
 bind = "Mod+Shift+M"
 ```
+
+A bind niri might not accept (an unknown modifier or key name, a key bound twice) is reported,
+and `--write` refuses to write until it is fixed (`--force` writes the rules without it).
+
+## 4. First run
+
+```sh
+vitrine run lab
+```
+
+The **Theme Lab** is a local page with Fluent 2 and Material 3 mock-ups (a mail client and a
+messaging app) plus Palette and Glass views. It needs no account, so it is the quickest way to
+see the glass and your palette. Under niri, `vitrine run` warns when the rules from step 3
+aren't included yet.
+
+Then open a real app and sign in as usual:
+
+```sh
+vitrine run outlook
+```
+
+`vitrine run` starts the app in the background, watches it for a moment, and prints where it
+logs (`~/.local/state/vitrine/logs/outlook.log`; what Electron itself prints goes to
+`outlook.stdio.log` next to it). If Electron dies during start-up (a missing library, a
+refused sandbox, a GPU error), it prints the last lines of that output and exits non-zero
+instead. Running it again for an app that is already open brings that window forward. Each
+app keeps its own browser profile, so you sign in once per app.
+
+Closing a mail or chat window (Outlook, Teams, Google Messages, Gmail, Google Chat, WhatsApp,
+Discord, Slack) hides it to the tray instead of quitting, as long as your bar shows tray icons
+(Waybar's `tray` module). Without a tray host, closing quits, so a window never disappears
+with no way back. Bring a hidden window back with a tray click, `vitrine focus <id>` or
+`vitrine run <id>`; quit it from the tray menu or with `vitrine ctl <id> quit`.
+
+`vitrine list` shows every configured app, whether it has a launcher and whether it is
+running. The 15 presets are in [apps.md](apps.md#presets).
+
+## 5. Desktop entries
+
+```sh
+vitrine install outlook teams google-messages
+vitrine install --all          # or every configured app
+```
+
+For each app this writes `~/.local/share/applications/vitrine-<id>.desktop` and an icon in
+`~/.local/share/icons/hicolor/`. Icons are fetched from the site at install time; Vitrine
+never bundles third-party logos. When the start page redirects to a sign-in page (Outlook,
+often) or offers no PNG or SVG, the site's public `favicon.ico` is converted to PNG instead;
+failing that you get Vitrine's own icon and a warning that says why. Set `icon = "<url or
+path>"` for the app to choose one. The tray, window and notification icons use the same
+installed PNG (Electron can't load SVG, so an SVG-only site gets a PNG installed next to it
+when it has one). Use `--offline` to skip the download (you get the configured icon, or
+Vitrine's own).
+
+The launcher matters for more than your app menu. The `.desktop` file name has to match the
+window's Wayland app-id, `vitrine-<id>`. xdg-desktop-portal uses that file to identify the app
+for screen sharing, and docks use it for badges. Install a launcher for every app you share
+your screen from.
+
+The `Exec=` line uses absolute paths (`<node> <checkout>/bin/vitrine.js run outlook`), because
+launchers and niri run without your shell's PATH additions (nvm, volta, `~/.npm-global/bin`).
+If you move the checkout or switch Node versions, run `vitrine install --all` and
+`vitrine niri --write` again; `vitrine doctor` flags launchers whose program is gone. To write
+a plain `vitrine` instead, set `VITRINE_LAUNCHER=vitrine` while installing.
 
 ## 6. Connect a palette
 
@@ -181,8 +211,12 @@ vitrine config            # where it is, and whether it has problems
 
 The starter is identical to [config.example.toml](config.example.toml), which documents
 every key. Its first line, `#:schema …`, gives editors with Taplo or Even Better TOML
-completion and inline docs. A mistake never stops an app from starting: the bad value falls
-back to its default and `vitrine config` or `vitrine doctor` tells you which key it was.
+completion and inline docs. Its `[theme]`, `[niri]` and `[waybar]` headers are active, so
+uncommenting a single key such as `# opacity = 0.78` just works; the `[profiles.…]` and
+`[apps.…]` examples are blocks to uncomment together with their header. A mistake never stops
+an app from starting: the bad value falls back to its default, `vitrine run` and
+`vitrine install` print a one-line warning, and `vitrine config` or `vitrine doctor` tells you
+which key it was (and, for a key in the wrong table, which table it belongs in).
 
 ## 8. Profiles and autostart
 

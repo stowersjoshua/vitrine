@@ -104,8 +104,9 @@ More detail: [docs/theming.md](docs/theming.md), [docs/niri.md](docs/niri.md) an
 - Linux with a **Wayland** session. **niri 26.04** or newer for blur; niri 25.11 works without
   blur. On other compositors the windows are still transparent, but there are no generated
   rules and focus falls back to Electron's own.
-- **Node.js 20 or newer** (24 recommended) and npm, to build from source. `npm ci` downloads
-  Electron 45.
+- **Node.js 22.12 or newer** (24 recommended) and npm, to build from source. `npm ci` downloads
+  Electron 45 (through Vitrine's `postinstall`; with `ELECTRON_SKIP_BINARY_DOWNLOAD=1`, run
+  `npx install-electron --no` afterwards).
 - For screen sharing: **PipeWire** and **xdg-desktop-portal-gnome**. For notifications: a
   notification daemon (mako, swaync, dunst). For tray icons: a tray host, such as Waybar's
   `tray` module.
@@ -119,17 +120,19 @@ PKGBUILD lives in [packaging/aur](packaging/aur) (untested). See
 ```sh
 git clone https://github.com/stowersjoshua/vitrine.git
 cd vitrine
-npm ci                    # installs dependencies and downloads Electron 45
+npm ci                    # installs dependencies; postinstall downloads Electron 45
 npm run build
 npm link                  # puts `vitrine` on your PATH; or run ./bin/vitrine.js directly
 
-vitrine doctor                                  # check Wayland, niri, portals, palette…
+vitrine doctor                                  # check Wayland, niri, Electron, portals, palette…
+vitrine niri --write --check                    # window rules → ~/.config/niri/vitrine.kdl
 vitrine install outlook teams google-messages   # launchers and icons (also portal identity)
-vitrine niri --write                            # window rules → ~/.config/niri/vitrine.kdl
 ```
 
-`vitrine niri --write` prints one line to add near the **end** of
-`~/.config/niri/config.kdl`, after your own window rules:
+`vitrine niri --write` validates the rules with `niri validate` before writing them, and
+prints one line to add near the **end** of `~/.config/niri/config.kdl`, after your own window
+rules. Add it before the first run: without the rules the transparent window gets a solid
+border slab behind it and no blur.
 
 ```kdl
 include optional=true "vitrine.kdl"

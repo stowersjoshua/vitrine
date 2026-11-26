@@ -958,6 +958,28 @@ describe('starter config and docs/config.example.toml', () => {
     expect(config.profiles.work).toEqual({ name: 'work', apps: ['outlook', 'teams', 'google-messages'], delayMs: 400, focus: 'outlook' });
   });
 
+  /** Uncomment exactly the lines matching `re` (first-run review #8: one key at a time). */
+  function uncommentOnly(text: string, re: RegExp): string {
+    return text
+      .split('\n')
+      .map((l) => (re.test(l) ? l.replace(/^# /, '') : l))
+      .join('\n');
+  }
+
+  it('uncommenting a single key lands it in its table (live [theme], [niri] and [waybar] headers)', () => {
+    const opacity = parse(uncommentOnly(example, /^# opacity = 0\.78$/));
+    expect(opacity.warnings).toEqual([]);
+    expect(opacity.config.theme.opacity).toBe(0.78);
+    const radius = parse(uncommentOnly(example, /^# corner-radius = 14$/));
+    expect(radius.warnings).toEqual([]);
+    expect(radius.config.niri.cornerRadius).toBe(14);
+    const format = parse(uncommentOnly(example, /^# format = "\{apps\}"$/));
+    expect(format.warnings).toEqual([]);
+    // A profile key without its header lands in [waybar]: the warning says where it belongs.
+    const stray = parse(uncommentOnly(example, /^# delay-ms = 400$/));
+    expect(stray.warnings).toEqual(['waybar.delay-ms: unknown key here; "delay-ms" belongs under [profiles.<name>]']);
+  });
+
   it('shows the include line that `vitrine niri --write` prints', () => {
     expect(example).toContain('include optional=true "vitrine.kdl"');
     expect(example).not.toMatch(/include "vitrine\.kdl"/);
@@ -965,6 +987,18 @@ describe('starter config and docs/config.example.toml', () => {
 
   it('lists every preset id', () => {
     for (const id of PRESET_IDS) expect(example).toMatch(new RegExp(`\\s${id}(\\s|$)`));
+  });
+});
+
+describe('misplaced keys (first-run review #8)', () => {
+  it('names the table a key belongs to instead of a misleading "did you mean"', () => {
+    expect(parse('opacity = 0.5\n').warnings).toEqual(['opacity: unknown key here; "opacity" belongs under [theme] or [apps.<id>]']);
+    expect(parse('[theme]\ncorner-radius = 20\n').warnings).toEqual(['theme.corner-radius: unknown key here; "corner-radius" belongs under [niri]']);
+    expect(parse('[niri]\nradius = 20\n').warnings).toEqual(['niri.radius: unknown key here; "radius" belongs under [theme]']);
+    expect(parse('[apps.outlook]\nbind = "Mod+O"\n').warnings).toEqual(['apps.outlook.bind: unknown key here; "bind" belongs under [apps.outlook.niri]']);
+    expect(parse('[theme]\nblur = true\n').warnings).toEqual(['theme.blur: unknown key here; "blur" belongs under [niri] or [apps.<id>.niri]']);
+    // Typos still get a suggestion.
+    expect(parse('[theme]\nopacty = 0.5\n').warnings).toEqual(['theme.opacty: unknown key (did you mean "opacity"?)']);
   });
 });
 

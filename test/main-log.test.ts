@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createLogger, isDebugEnv } from '../src/main/log';
+import { createLogger, isDebugEnv, sanitizeLogText } from '../src/main/log';
 
 const dirs: string[] = [];
 function tmp(): string {
@@ -70,5 +70,60 @@ describe('createLogger', () => {
     expect(isDebugEnv({ VITRINE_DEBUG: '1' })).toBe(true);
     expect(isDebugEnv({ VITRINE_DEBUG: '0' })).toBe(false);
     expect(isDebugEnv({})).toBe(false);
+  });
+});
+
+describe('first-run review #12 and security I1', () => {
+  it('does not mirror into stderr when stderr is the log file (VITRINE_DEBUG=1 wrote every line twice)', () => {
+    const dir = tmp();
+    const file = path.join(dir, 'app.log');
+    fs.writeFileSync(file, '');
+    const fd = fs.openSync(file, 'a');
+    try {
+      const stream = { write: (line: string) => fs.writeSync(fd, line) };
+      const log = createLogger({ dir, name: 'app', stderr: true, debug: true, now: fixed, stderrFd: fd, stderrStream: stream });
+      log.info('once');
+      log.debug('twice?');
+      const text = fs.readFileSync(file, 'utf8');
+      expect(text.match(/once/g)).toHaveLength(1);
+      expect(text.match(/twice\?/g)).toHaveLength(1);
+    } finally {
+      fs.closeSync(fd);
+    }
+  });
+
+  it('still mirrors when stderr is another file (the launcher\'s <id>.stdio.log)', () => {
+    const dir = tmp();
+    const other = path.join(dir, 'app.stdio.log');
+    const fd = fs.openSync(other, 'a');
+    try {
+      const stream = { write: (line: string) => fs.writeSync(fd, line) };
+      const log = createLogger({ dir, name: 'app', stderr: true, debug: false, now: fixed, stderrFd: fd, stderrStream: stream });
+      log.warn('hello');
+      expect(fs.readFileSync(other, 'utf8')).toContain('WARN  [app] hello');
+      expect(fs.readFileSync(path.join(dir, 'app.log'), 'utf8')).toContain('WARN  [app] hello');
+    } finally {
+      fs.closeSync(fd);
+    }
+  });
+
+  it('neutralises newlines, control and bidi characters in page-controlled text', () => {
+    expect(sanitizeLogText('a\nb\r\nc')).toBe('a\\nb\\r\\nc');
+    expect(sanitizeLogText('x\u001b[31my\u202ez\u2028')).toBe('x\\u001b[31my\\u202ez\\u2028');
+    expect(sanitizeLogText('tab\there')).toBe('tab here');
+    expect(sanitizeLogText('é ✓ 日本')).toBe('é ✓ 日本');
+    expect(sanitizeLogText('x'.repeat(10), 4)).toBe('xxxx…');
+    const dir = tmp();
+    const log = createLogger({ dir, name: 'z', stderr: false, debug: false, now: fixed });
+    log.warn(`page error: ${sanitizeLogText('boom\n2026-11-26T03:00:00.000Z ERROR [z] forged')}`);
+    const lines = fs.readFileSync(path.join(dir, 'z.log'), 'utf8').trimEnd().split('\n');
+    expect(lines).toHaveLength(1);
+  });
+
+  it('never lets a carriage return rewrite the start of a line', () => {
+    const dir = tmp();
+    const log = createLogger({ dir, name: 'cr', stderr: false, debug: false, now: fixed });
+    log.info('ok\rERROR fake');
+    expect(fs.readFileSync(path.join(dir, 'cr.log'), 'utf8')).toBe('2026-11-26T03:00:00.000Z INFO  [cr] ok\\rERROR fake\n');
   });
 });

@@ -50,7 +50,8 @@ function testCtx(over: Partial<CliContext> = {}) {
   const stdout = sink();
   const stderr = sink();
   const ctx = makeContext({
-    env: { HOME: path.join(tmp, 'home'), VITRINE_HOME: path.join(tmp, 'vh'), PATH: '', NO_COLOR: '1' },
+    // No start-up watch by default (the fake child never exits); the launch tests set their own.
+    env: { HOME: path.join(tmp, 'home'), VITRINE_HOME: path.join(tmp, 'vh'), PATH: '', NO_COLOR: '1', VITRINE_LAUNCH_WAIT_MS: '0' },
     stdout,
     stderr,
     stdinIsTTY: false,
@@ -238,6 +239,181 @@ describe('run', () => {
     const t = testCtx({ root: path.join(tmp, 'empty-root') });
     expect(await runCli(['run', 'outlook'], t.ctx)).toBe(1);
     expect(t.stderr.text).toContain('npm run build');
+  });
+});
+
+/** A detached child that writes `output` to its stdio log and exits with `code` after `afterMs`. */
+function dyingSpawn(calls: Spawned[], code: number | null, output: string, afterMs = 20, signal: NodeJS.Signals | null = null): SpawnFn {
+  return ((cmd: string, args: readonly string[], opts: Record<string, unknown>) => {
+    calls.push({ cmd, args, opts });
+    const fd = (opts.stdio as unknown[])[2] as number;
+    if (output) fs.writeSync(fd, output); // before the launcher closes its copy of the fd
+    const child = Object.assign(new EventEmitter(), { pid: 4343, unref() {} });
+    setImmediate(() => child.emit('spawn'));
+    setTimeout(() => child.emit('exit', code, signal), afterMs);
+    return child;
+  }) as unknown as SpawnFn;
+}
+
+/** A fake running app: a control socket that records requests and answers ok. */
+async function fakeRunningApp(vhDir: string, id: string, seen: unknown[]): Promise<net.Server> {
+  const { controlSocketPath } = await import('../src/core/control');
+  const sock = controlSocketPath(id, { VITRINE_HOME: vhDir } as NodeJS.ProcessEnv);
+  fs.mkdirSync(path.dirname(sock), { recursive: true });
+  const server = net.createServer((c) => {
+    let buf = '';
+    c.setEncoding('utf8');
+    c.on('data', (d: string) => {
+      buf += d;
+      if (!buf.includes('\n')) return;
+      seen.push(JSON.parse(buf.split('\n')[0]!));
+      c.end(`${JSON.stringify({ ok: true })}\n`);
+    });
+    c.on('error', () => {});
+  });
+  await new Promise<void>((r) => server.listen(sock, r));
+  return server;
+}
+
+describe('run: start-up watch, running apps and hints', () => {
+  it('reports an Electron that dies during start-up, with the tail of its output and its exit code', async () => {
+    const { root, electron } = fakeRoot();
+    const calls: Spawned[] = [];
+    const out = 'line 1\n[123:FATAL:setuid_sandbox_host.cc(163)] The SUID sandbox helper binary was found, but is not configured correctly.\n';
+    const { ctx, stdout, stderr } = testCtx({ root, spawn: dyingSpawn(calls, 133, out) });
+    ctx.env = { ...ctx.env, VITRINE_ELECTRON: electron, VITRINE_LAUNCH_WAIT_MS: '2000' };
+    expect(await runCli(['run', 'outlook'], ctx)).toBe(133);
+    expect(stdout.text).not.toContain('Started');
+    expect(stderr.text).toContain('outlook exited with code 133 during start-up');
+    expect(stderr.text).toContain('    [123:FATAL:setuid_sandbox_host.cc(163)] The SUID sandbox helper binary');
+    expect(stderr.text).toContain('vitrine doctor');
+    // Only this launch's lines: the marker line of an earlier run is not repeated.
+    const again = testCtx({ root, spawn: dyingSpawn([], null, '', 10, 'SIGABRT') });
+    again.ctx.env = { ...ctx.env };
+    expect(await runCli(['run', 'outlook'], again.ctx)).toBe(128 + 6);
+    expect(again.stderr.text).toContain('was killed by SIGABRT');
+    expect(again.stderr.text).not.toContain('FATAL');
+  });
+
+  it('says so when the new process handed over to an already-running instance (exit 0)', async () => {
+    const { root, electron } = fakeRoot();
+    const { ctx, stdout } = testCtx({ root, spawn: dyingSpawn([], 0, '', 10) });
+    ctx.env = { ...ctx.env, VITRINE_ELECTRON: electron, VITRINE_LAUNCH_WAIT_MS: '2000' };
+    expect(await runCli(['run', 'teams'], ctx)).toBe(0);
+    expect(stdout.text).toBe('teams is already running; brought it forward\n');
+  });
+
+  it('reports "Started" once the control socket appears, without waiting out the settle time', async () => {
+    const { root, electron } = fakeRoot();
+    const vhDir = path.join(tmp, 'vh');
+    let server: net.Server | undefined;
+    const spawn = ((cmd: string, args: readonly string[]) => {
+      const child = Object.assign(new EventEmitter(), { pid: 4545, unref() {} });
+      setImmediate(() => child.emit('spawn'));
+      setTimeout(() => void fakeRunningApp(vhDir, 'gmail', []).then((s) => (server = s)), 30);
+      return child;
+    }) as unknown as SpawnFn;
+    const { ctx, stdout } = testCtx({ root, spawn });
+    ctx.env = { ...ctx.env, VITRINE_ELECTRON: electron, VITRINE_LAUNCH_WAIT_MS: '5000' };
+    const t0 = Date.now();
+    try {
+      expect(await runCli(['run', 'gmail'], ctx)).toBe(0);
+      expect(Date.now() - t0).toBeLessThan(2000);
+      expect(stdout.text).toContain('Started gmail (pid 4545)');
+    } finally {
+      await new Promise<void>((r) => (server ? server.close(() => r()) : r()));
+    }
+  });
+
+  it('focuses an app that is already running (even hidden) over its control socket instead of launching', async () => {
+    const { root, electron } = fakeRoot();
+    const seen: unknown[] = [];
+    const server = await fakeRunningApp(path.join(tmp, 'vh'), 'outlook', seen);
+    try {
+      const calls: Spawned[] = [];
+      const { ctx, stdout } = testCtx({ root, spawn: fakeSpawn(calls) });
+      ctx.env = { ...ctx.env, VITRINE_ELECTRON: electron };
+      expect(await runCli(['run', 'outlook'], ctx)).toBe(0);
+      expect(stdout.text).toBe('outlook is already running; focused it\n');
+      expect(calls).toEqual([]);
+      expect(seen).toEqual([{ cmd: 'focus' }]);
+
+      // focus (a keybind): the control socket comes first, no niri needed.
+      const f = testCtx({ root, spawn: fakeSpawn(calls) });
+      f.ctx.env = { ...f.ctx.env, VITRINE_ELECTRON: electron };
+      expect(await runCli(['focus', 'outlook'], f.ctx)).toBe(0);
+      expect(calls).toEqual([]);
+      expect(seen).toHaveLength(2);
+      expect(f.stdout.text).toBe('');
+
+      // --url still goes through a new process (single-instance hand-over carries the URL).
+      const u = testCtx({ root, spawn: fakeSpawn(calls) });
+      u.ctx.env = { ...u.ctx.env, VITRINE_ELECTRON: electron };
+      expect(await runCli(['run', 'outlook', '--url', 'https://outlook.office.com/calendar/'], u.ctx)).toBe(0);
+      expect(calls).toHaveLength(1);
+    } finally {
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+
+  it('refuses to download Electron without a terminal, with the command to run', async () => {
+    const root = path.join(tmp, 'pkg-no-electron');
+    fs.mkdirSync(path.join(root, 'dist', 'main'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'dist', 'main', 'main.js'), '');
+    const pkg = path.join(root, 'node_modules', 'electron');
+    fs.mkdirSync(pkg, { recursive: true });
+    fs.writeFileSync(path.join(pkg, 'package.json'), '{"name":"electron","version":"45.5.0","main":"index.js"}');
+    fs.writeFileSync(path.join(pkg, 'index.js'), 'throw new Error("must not be required: it would download")');
+    const calls: Spawned[] = [];
+    const { ctx, stderr } = testCtx({ root, spawn: fakeSpawn(calls) });
+    expect(await runCli(['run', 'outlook'], ctx)).toBe(1);
+    expect(stderr.text).toContain('the Electron 45.5.0 binary has not been downloaded');
+    expect(stderr.text).toContain('npx install-electron --no');
+    expect(calls).toEqual([]);
+  });
+
+  it('notifies when a keybind launch fails (no terminal)', async () => {
+    const { root, electron } = fakeRoot();
+    const calls: Spawned[] = [];
+    const notify = path.join(tmp, 'notify-send');
+    const dying = dyingSpawn(calls, 1, 'boom\n') as unknown as (cmd: string, args: readonly string[], opts: Record<string, unknown>) => unknown;
+    const spawn = ((cmd: string, args: readonly string[], opts: Record<string, unknown>) => {
+      if (cmd !== notify) return dying(cmd, args, opts);
+      calls.push({ cmd, args, opts });
+      return Object.assign(new EventEmitter(), { unref() {} });
+    }) as unknown as SpawnFn;
+    const { ctx } = testCtx({ root, spawn, which: (c) => (c === 'notify-send' ? notify : undefined) });
+    ctx.env = { ...ctx.env, VITRINE_ELECTRON: electron, VITRINE_LAUNCH_WAIT_MS: '2000' };
+    expect(await runCli(['focus', 'teams'], ctx)).toBe(1);
+    const sent = calls.find((c) => c.cmd === notify)!;
+    expect(sent.args).toContain('Vitrine: teams did not start');
+    expect(sent.args.at(-1)).toMatch(/exited during start-up \(code 1\)/);
+  });
+
+  it('prints config warnings and, under niri, a hint when the rules are not included', async () => {
+    const { root, electron } = fakeRoot();
+    const vhDir = path.join(tmp, 'vh');
+    fs.mkdirSync(path.join(vhDir, 'config'), { recursive: true });
+    fs.writeFileSync(path.join(vhDir, 'config', 'config.toml'), 'opacity = 0.5\n');
+    const { ctx, stderr } = testCtx({ root, spawn: fakeSpawn([]) });
+    ctx.env = { ...ctx.env, VITRINE_ELECTRON: electron, NIRI_SOCKET: path.join(tmp, 'no-niri.sock') };
+    try {
+      expect(await runCli(['run', 'lab'], ctx)).toBe(0);
+      expect(stderr.text).toContain('1 config warning (the affected settings use their defaults); run `vitrine config` for details');
+      expect(stderr.text).toContain("niri doesn't load Vitrine's window rules yet");
+
+      // Included: no hint. (focus is quiet: neither line, it runs from keybinds.)
+      fs.mkdirSync(path.join(vhDir, 'niri'), { recursive: true });
+      fs.writeFileSync(path.join(vhDir, 'niri', 'vitrine.kdl'), '// Generated by vitrine\n');
+      fs.writeFileSync(path.join(vhDir, 'niri', 'config.kdl'), 'include "vitrine.kdl"\n');
+      const again = testCtx({ root, spawn: fakeSpawn([]) });
+      again.ctx.env = { ...ctx.env };
+      expect(await runCli(['run', 'lab'], again.ctx)).toBe(0);
+      expect(again.stderr.text).not.toContain('window rules');
+    } finally {
+      fs.rmSync(path.join(vhDir, 'niri'), { recursive: true, force: true });
+      fs.rmSync(path.join(vhDir, 'config'), { recursive: true, force: true });
+    }
   });
 });
 

@@ -10,6 +10,26 @@ It checks the whole stack and suggests a fix for every problem. Each check is ex
 [at the end of this page](#vitrine-doctor-explained). For a bug report, attach
 `vitrine doctor --json`.
 
+## Nothing appears after `vitrine run`, a launcher or a keybind
+
+`vitrine run` watches a new Electron for 1.5 s. If it dies in that time, `run` prints the last
+lines of `~/.local/state/vitrine/logs/<id>.stdio.log` and exits with Electron's code, and
+`vitrine focus` (a keybind, with no terminal) sends a desktop notification through
+`notify-send` saying so. The usual causes, all checked by `vitrine doctor`:
+
+- **A missing shared library** (`error while loading shared libraries: libgtk-3.so.0`):
+  the **Electron libraries** check lists every library `ldd` can't find.
+- **The Chromium sandbox** (`FATAL:setuid_sandbox_host.cc … The SUID sandbox helper binary was
+  found, but is not configured correctly`): the **Chromium sandbox** check says whether user
+  namespaces are off and how to make `chrome-sandbox` setuid instead.
+- **The Electron binary was never downloaded**: `npx install-electron --no` in the checkout.
+  A keybind or launcher won't download it (there's no terminal to show 100 MB of progress
+  in); `vitrine run` in a terminal will.
+- **A GPU or EGL abort**: try `VITRINE_DISABLE_GPU=1`.
+
+To test by hand, `VITRINE_LAUNCH_WAIT_MS` changes the 1.5 s, and `vitrine run <id>
+--foreground` keeps Electron attached to your terminal.
+
 ## App-id is wrong, or rules don't apply
 
 Every app runs with the Wayland app-id `vitrine-<id>`, and the niri rules match on it. Check
@@ -69,6 +89,7 @@ Other launch-time variables:
 | `VITRINE_ELECTRON=/path/to/electron` | Use this Electron binary instead of the one in `node_modules` |
 | `VITRINE_DISABLE_GPU=1` | Turn off hardware acceleration (for black or blank windows on some GPU drivers) |
 | `VITRINE_LAUNCHER="vitrine"` | What `vitrine install` and `vitrine niri` write into launchers and binds, instead of absolute paths |
+| `VITRINE_LAUNCH_WAIT_MS=1500` | How long `vitrine run` watches a new Electron for an early exit (0 turns the watch off) |
 
 ## A tinted or solid background behind the window
 
@@ -111,10 +132,12 @@ Work down this list:
 ## Logs
 
 Each app logs to `~/.local/state/vitrine/logs/<id>.log` (`$XDG_STATE_HOME/vitrine/logs/`).
-Past 1 MB the app rotates it to `<id>.log.1`. When the app was started in the background
-(`vitrine run`, a launcher, a niri bind, `vitrine up`), whatever Electron and Chromium print
-themselves (GPU, Wayland and crash messages) goes to `<id>.stdio.log` next to it, rotated to
-`<id>.stdio.log.1` past 5 MB. The app's own log has the Electron and Chrome versions, Wayland
+Past 1 MB the app rotates it to `<id>.log.1`; it is the only writer of that file. When the
+app was started in the background (`vitrine run`, a launcher, a niri bind, `vitrine up`),
+whatever Electron and Chromium print themselves (GPU, Wayland and crash messages) goes to
+`<id>.stdio.log` next to it, which each launch rotates to `<id>.stdio.log.1` past 5 MB, so a
+long-running app never loses its Chromium output to a rotation. The app's own log has the
+Electron and Chrome versions, Wayland
 and niri detection, the palette source, permission denials, link decisions and errors. URLs
 are logged there without query strings and page titles only by length; the stdio log is not
 filtered. Read a log before you post it.
@@ -125,7 +148,9 @@ For more detail:
 VITRINE_DEBUG=1 vitrine run outlook --foreground
 ```
 
-`VITRINE_DEBUG=1` adds debug lines and mirrors the log to the terminal. `--foreground` keeps
+`VITRINE_DEBUG=1` adds debug lines and mirrors the log to stderr (the terminal, or the stdio
+log for a background launch; never into the app log itself, so no line appears twice). Page
+text in log lines has its newlines and control characters escaped. `--foreground` keeps
 the app attached to your terminal until it exits. If the app is already running, quit it
 first (`vitrine ctl outlook quit`), or the new process just hands over to the running one.
 In the CLI, `VITRINE_DEBUG` also prints stack traces for unexpected errors, and makes
@@ -155,7 +180,8 @@ See [niri.md](niri.md#screencasting) for the full setup.
 ## Notifications
 
 - **None at all.** Check, in order: a notification daemon is running (mako, swaync, dunst;
-  `doctor` checks the session bus); libnotify is installed (the log says
+  `doctor` checks the session bus); libnotify is installed (`libnotify.so.4`, which Electron
+  loads at run time and no daemon pulls in: `doctor` checks it, and the log says
   `notifications are not supported here` otherwise); the app has the `notifications`
   permission; the site itself has notifications enabled in its settings; do-not-disturb is off
   (`vitrine ctl <id> status` shows `"dnd"`; Ctrl+Alt+D toggles it).
@@ -166,15 +192,34 @@ See [niri.md](niri.md#screencasting) for the full setup.
   the click. For notifications a page shows through its service worker, the worker's
   `notificationclick` handler can't be reached; Vitrine can only focus the window.
 
-## The tray icon is missing
+## The tray icon is missing, or closing quits the app
 
 Tray icons need a StatusNotifierItem host, such as Waybar's `tray` module. `doctor` warns when
-apps use the tray and no host is running. A keep-alive app that you closed is still running
-without its icon: `vitrine focus <id>` or `vitrine run <id>` brings it back, and
+apps use the tray and no host is running. Each app asks the session bus for a host at start-up
+and every 30 seconds: while there is none, closing a keep-alive app's window quits it (a
+hidden window would have no way back); once a bar with a tray appears, closing hides to the
+tray again. A hidden app is brought back by a tray click, `vitrine focus <id>` or
+`vitrine run <id>` (over its control socket, without starting a second Electron), and
 `vitrine ctl <id> quit` quits it.
+
+## The tray, window or notification icon is Vitrine's, not the app's
+
+They use the PNG that `vitrine install` put in `~/.local/share/icons/hicolor/<size>/apps/`
+(or `~/.local/share/vitrine/icons/` for odd sizes). Re-run `vitrine install <id>` and read
+its warnings:
+
+- **"redirects to sign-in … and no public favicon was found"**: the site shows its icon only
+  after you sign in. Set `icon = "<url or path>"` for the app (a PNG, SVG or ICO URL, or a
+  local file), then install again.
+- **"only an SVG icon was found"**: launchers use the SVG, but Electron can't load SVG, so the
+  tray and window fall back to Vitrine's icon. Point `icon` at a PNG.
+
+The app picks up a new icon when it restarts.
 
 ## A keybind does nothing
 
+- If the app failed to start, a notification says so (with `notify-send` installed); see
+  [above](#nothing-appears-after-vitrine-run-a-launcher-or-a-keybind).
 - Run the bind's command in a terminal, exactly as it appears in the generated
   `~/.config/niri/vitrine.kdl`. If the program path no longer exists, the checkout or Node
   moved: run `vitrine niri --write` (and `vitrine install --all`) again.
@@ -207,11 +252,15 @@ would work, but it turns off the renderer sandbox for pages that hold your mail 
 | **niri** | `NIRI_SOCKET` is set, niri answers over IPC, and its version. Warns when not under niri, on an unrecognised version, or below 26.04 (no blur). | Upgrade niri, then `vitrine niri --write`. A stale `NIRI_SOCKET` in an old terminal also trips this. |
 | **niri rules file** | The rules file exists, was generated by Vitrine, and matches what your current config would generate. | `vitrine niri --write`. |
 | **niri include** | Your niri config (following nested includes) has an `include` for the rules file. Prints the exact line to add. | Add the line near the end of `config.kdl`. |
+| **Node.js** | Source checkouts only: Node is 22.12 or newer (Electron 45's installer needs it). | Install Node 22.12+ (24 recommended), then `npm ci` and `vitrine install --all`. |
 | **Electron** | The Electron binary is found (`node_modules`, `VITRINE_ELECTRON`, or the packaged binary) and `dist/` is built. | `npm ci`; `npm run build`; if the binary wasn't downloaded, `npx install-electron --no` in the checkout. |
+| **Electron libraries** | `ldd` on the Electron binary: every shared library it links is installed. A missing one kills Electron at start-up. | Install the packages that provide the listed libraries (usually gtk3, nss, alsa-lib, cups-libs, libxkbcommon, mesa). |
+| **Chromium sandbox** | Unprivileged user namespaces are available (`kernel.unprivileged_userns_clone`, `user.max_user_namespaces`, Ubuntu's `kernel.apparmor_restrict_unprivileged_userns`), or `chrome-sandbox` next to Electron is setuid root. Otherwise Electron aborts at start-up. | `sudo chown root:root …/chrome-sandbox && sudo chmod 4755 …/chrome-sandbox` (again after `npm ci`), or allow user namespaces. |
 | **xdg-desktop-portal** | The portal is running or D-Bus-activatable. | Install `xdg-desktop-portal`. |
 | **Screencast portal backend** | xdg-desktop-portal-gnome is running or installed. Warns when only the gtk backend exists. | Install `xdg-desktop-portal-gnome`. |
 | **PipeWire** | A PipeWire process or socket. | `systemctl --user enable --now pipewire` |
 | **Notifications** | `org.freedesktop.Notifications` on the session bus, or activatable. | Run mako, swaync or dunst. |
+| **libnotify** | `libnotify.so.4` is installed (`ldconfig -p`, then the usual library directories). Electron drops every web notification without it. | Install `libnotify` (Debian/Ubuntu: `libnotify4`). |
 | **Tray (StatusNotifierWatcher)** | A tray host, when any app uses the tray. | Add a tray to your bar (Waybar's `tray` module). |
 | **Palette** | Which source the palette came from, and any warnings while loading it. | Run matugen, wallust or pywal, or set `[theme] source` / `file`. |
 | **Config** | The config file, the number of apps, and every problem in it. | `vitrine config --edit`; bad values fall back to defaults meanwhile. |

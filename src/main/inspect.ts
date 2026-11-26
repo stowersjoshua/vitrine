@@ -14,12 +14,18 @@
  *
  * The report goes to stateDir()/inspect/<id>-<timestamp>.json, with per-frame details and
  * which notification path the page used (window vs service worker; research §13).
+ *
+ * The census runs in the page's main world, so the page can return anything (it can patch
+ * getComputedStyle, CSS.supports…). Its result is treated as untrusted: {@link sanitizeCensus}
+ * checks every type, clips every string and strips control characters and escape sequences
+ * before anything reaches the report file or the CLI's terminal.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { WebFrameMain } from 'electron';
 import type { InspectReport, InspectSurface, InspectToken } from '../core/control';
 import { stateDir } from '../core/paths';
+import { singleLine } from '../core/text';
 import type { AppContext } from './context';
 import { errorMessage, withTimeout } from './util';
 
@@ -85,7 +91,7 @@ function census(): FrameCensus {
     }
     for (const a of ['data-tid', 'data-app-section', 'role']) {
       const v = el.getAttribute(a);
-      if (v && v.length <= 60) s += `[${a}="${v.replace(/["\\]/g, '\\$&')}"]`;
+      if (v && v.length <= 60) s += `[${a}="${CSS.escape(v)}"]`;
     }
     return s;
   };
@@ -252,6 +258,51 @@ function census(): FrameCensus {
 
 const CENSUS_SOURCE = `(${census.toString()})()`;
 
+const CENSUS_LIMITS = Object.freeze({ tokens: 4000, surfaces: 120, notes: 20, name: 200, value: 200, scope: 200, selector: 300, background: 120, note: 300, url: 2048 });
+
+function finite(v: unknown, min: number, max: number): number {
+  const n = typeof v === 'number' && Number.isFinite(v) ? v : 0;
+  return Math.min(max, Math.max(min, n));
+}
+
+/**
+ * A frame's census result as the page returned it → a well-formed FrameCensus: types
+ * checked, counts and strings clipped, control characters and escape sequences removed.
+ * Null when the result isn't an object at all.
+ */
+export function sanitizeCensus(raw: unknown): FrameCensus | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? singleLine(v, max) : '');
+  const list = (v: unknown, max: number): Record<string, unknown>[] =>
+    Array.isArray(v) ? v.slice(0, max).filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)) : [];
+  const tokens: InspectToken[] = [];
+  for (const t of list(r.tokens, CENSUS_LIMITS.tokens)) {
+    const name = text(t.name, CENSUS_LIMITS.name);
+    const value = text(t.value, CENSUS_LIMITS.value);
+    if (name.startsWith('--') && value !== '') tokens.push({ name, value, scope: text(t.scope, CENSUS_LIMITS.scope) });
+  }
+  const surfaces: InspectSurface[] = [];
+  for (const x of list(r.surfaces, CENSUS_LIMITS.surfaces)) {
+    const selector = text(x.selector, CENSUS_LIMITS.selector);
+    const background = text(x.background, CENSUS_LIMITS.background);
+    if (selector === '' || background === '') continue;
+    const surface: InspectSurface = { selector, background, areaPct: Math.round(finite(x.areaPct, 0, 100) * 10) / 10 };
+    const token = text(x.token, CENSUS_LIMITS.name);
+    if (token) surface.token = token;
+    surfaces.push(surface);
+  }
+  const vp = r.viewport && typeof r.viewport === 'object' ? (r.viewport as Record<string, unknown>) : {};
+  return {
+    url: text(r.url, CENSUS_LIMITS.url),
+    viewport: { width: Math.round(finite(vp.width, 0, 100_000)), height: Math.round(finite(vp.height, 0, 100_000)) },
+    tokens,
+    surfaces,
+    notes: (Array.isArray(r.notes) ? r.notes.slice(0, CENSUS_LIMITS.notes) : []).map((n) => text(n, CENSUS_LIMITS.note)).filter(Boolean),
+    elements: Math.round(finite(r.elements, 0, 1e9)),
+  };
+}
+
 function frameLabel(frame: WebFrameMain): string {
   let host = '';
   try {
@@ -259,7 +310,8 @@ function frameLabel(frame: WebFrameMain): string {
   } catch {
     /* ignore */
   }
-  return `iframe(${host || frame.name || frame.url.split(/[?#]/)[0] || 'about:blank'})`;
+  // frame.name is set by the page: one clean, short line.
+  return `iframe(${host || singleLine(frame.name, 60) || singleLine(frame.url.split(/[?#]/)[0] ?? '', 80) || 'about:blank'})`;
 }
 
 function stripQuery(url: string): string {
@@ -287,10 +339,11 @@ export async function runInspect(ctx: AppContext): Promise<InspectReport> {
     frames.map(async (frame) => {
       const label = frame === main ? '' : frameLabel(frame);
       try {
-        const result = (await withTimeout(frame.executeJavaScript(CENSUS_SOURCE), 8000, 'the frame did not answer')) as FrameCensus;
+        const result = sanitizeCensus(await withTimeout(frame.executeJavaScript(CENSUS_SOURCE), 8000, 'the frame did not answer'));
+        if (!result) return { frame, label, error: 'the frame returned no census' };
         return { frame, label, result };
       } catch (err) {
-        return { frame, label, error: errorMessage(err) };
+        return { frame, label, error: singleLine(errorMessage(err), 300) };
       }
     }),
   );

@@ -310,7 +310,7 @@
           "type": "string"
         },
         "icon": {
-          "description": "Icon file path or URL. Default: the site's web app manifest icon, fetched by `vitrine install`.",
+          "description": "Icon file path or URL (PNG, SVG or ICO; a PNG also serves the tray and window, which can't use SVG). Default: the site's web app manifest icon, else its public favicon.ico, fetched by `vitrine install`.",
           "type": "string"
         },
         "description": {

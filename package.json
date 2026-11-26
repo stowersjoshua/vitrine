@@ -35,9 +35,10 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "scripts": {
+    "postinstall": "node -e \"const s=process.env.ELECTRON_SKIP_BINARY_DOWNLOAD;if(s&&s!=='0'&&s!=='false')process.exit(0);let p;try{p=require.resolve('electron/install.js')}catch{process.exit(0)}require(p)\"",
     "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",

@@ -10,8 +10,18 @@
  * (nodeIntegrationInSubFrames) and inserts the sheet itself with cssOrigin 'user'.
  *
  * IPC:
- *   vitrine:css         invoke, renderer → main   → { css, version }
- *   vitrine:css-update  main → every frame        { css, version }
+ *   vitrine:css          invoke, renderer → main   → { css, version }
+ *   vitrine:css-update   main → every frame        { css, version }
+ *   vitrine:css-applied  renderer → main           (optional ack after the first insertCSS)
+ *
+ * First paint: the window is shown only once its main frame has the theme CSS
+ * ({@link Theming.firstCss}, waited on in window.ts, at most 1.5 s), and that CSS is never
+ * empty: the constructor builds it synchronously from the palette these settings produced last
+ * time (`cacheDir()/last-palette.json`, src/core/palette/cache.ts) or else the built-in
+ * fallback, so a slow palette source (a portal that hangs) only recolours the page later.
+ * A request is answered at once, or after at most {@link FIRST_CSS_WAIT_MS} while the real
+ * palette is still loading, which avoids a recolour when it is about to arrive. A portal that
+ * times out is retried once after {@link PORTAL_RETRY_MS}; its stand-in palette is not cached.
  *
  * Colour scheme: `nativeTheme.themeSource` follows the palette's scheme, so the page's
  * `prefers-color-scheme` agrees with the glass it is painted on. Sites that follow the system
@@ -26,16 +36,23 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { ipcMain, nativeTheme, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, nativeTheme, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { loadConfig, resolveApp } from '../core/config';
 import { buildCss, themeContext } from '../core/theme';
-import { loadPalette } from '../core/palette';
+import { builtinPalette, loadPalette, readCachedPalette, writeCachedPalette } from '../core/palette';
 import { configFile, expandHome } from '../core/paths';
 import type { Palette } from '../core/types';
 import type { AppContext, ThemingService } from './context';
 import { clampOpacity, debounce, errorMessage, withTimeout, type Debounced } from './util';
 
-export const CSS_CHANNELS = Object.freeze({ get: 'vitrine:css', update: 'vitrine:css-update' });
+export const CSS_CHANNELS = Object.freeze({ get: 'vitrine:css', update: 'vitrine:css-update', applied: 'vitrine:css-applied' });
+
+/** How long a CSS request waits for a palette that is still loading before taking the stand-in. */
+export const FIRST_CSS_WAIT_MS = 250;
+/** After serving the first CSS without an ack from the preload, assume it is painted after this long. */
+export const CSS_PAINT_GRACE_MS = 100;
+/** A portal that timed out at start-up gets one more try after this long. */
+export const PORTAL_RETRY_MS = 5000;
 
 export interface CssPayload {
   css: string;
@@ -97,12 +114,51 @@ export class Theming implements ThemingService {
   private running: Promise<void> | null = null;
   private pending: (() => Promise<void>) | null = null;
   private disposed = false;
+  /** The real palette has loaded (until then `palette` is the cached or built-in stand-in). */
+  private loaded = false;
+  /** The stand-in came from the on-disk cache (better than the built-in on a portal timeout). */
+  private fromCache = false;
+  private portalRetried = false;
+  private retryTimer: NodeJS.Timeout | undefined;
+  private firstCssDone: ((how: 'applied' | 'served') => void) | null = null;
+  private graceTimer: NodeJS.Timeout | undefined;
   /** Resolves when the first palette load finished (successfully or not). */
   readonly ready: Promise<void>;
+  /**
+   * Resolves when the main window's top frame has its first theme CSS: on the preload's ack, or
+   * {@link CSS_PAINT_GRACE_MS} after the CSS was served when no ack comes.
+   */
+  readonly firstCss: Promise<'applied' | 'served'>;
 
   constructor(private readonly ctx: AppContext) {
     this.reloadSoon = debounce(() => void this.reload('file change'), 150);
+    this.firstCss = new Promise((resolve) => {
+      this.firstCssDone = (how) => {
+        this.firstCssDone = null;
+        if (this.graceTimer) clearTimeout(this.graceTimer);
+        resolve(how);
+      };
+    });
+    this.palette = this.standInPalette();
+    this.rebuild();
     this.ready = this.serialize(() => this.load(false)).catch(() => undefined);
+  }
+
+  /** The palette to paint with before the real one has loaded: the cached one, else the built-in. */
+  private standInPalette(): Palette | null {
+    const theme = this.ctx.config.theme;
+    try {
+      const cached = readCachedPalette(theme);
+      if (cached) {
+        this.fromCache = true;
+        this.ctx.log.debug(`theme: starting with the cached palette (${cached.source})`);
+        return cached;
+      }
+      return builtinPalette(theme.fallback, theme.scheme, []);
+    } catch (err) {
+      this.ctx.log.warn('theme: no stand-in palette', err);
+      return null;
+    }
   }
 
   // ---- ThemingService -----------------------------------------------------------------
@@ -116,7 +172,8 @@ export class Theming implements ThemingService {
   }
 
   get paletteSource(): string {
-    return this.palette?.source ?? 'loading';
+    if (!this.palette) return 'loading';
+    return this.loaded ? this.palette.source : `${this.palette.source} (still loading)`;
   }
 
   setGlass(on: boolean): void {
@@ -149,20 +206,40 @@ export class Theming implements ThemingService {
   install(): void {
     ipcMain.handle(CSS_CHANNELS.get, async (e: IpcMainInvokeEvent): Promise<CssPayload> => {
       if (!this.trusted(e)) return { css: '', version: -1 };
-      // Don't hold pages hostage to a slow palette source (e.g. a portal that never answers):
-      // answer with what we have; the finished load is pushed to every frame anyway.
-      await withTimeout(this.ready, 2500).catch(() => this.ctx.log.once('css-slow', 'warn', 'theme: palette still loading after 2.5 s'));
-      let top = true;
-      try {
-        top = e.senderFrame ? e.senderFrame.parent === null : true;
-      } catch {
-        /* frame gone */
+      // Never hold a page for a slow palette source: the stand-in CSS is ready, and the
+      // finished load is pushed to every frame anyway.
+      if (!this.loaded) {
+        await withTimeout(this.ready, FIRST_CSS_WAIT_MS).catch(() =>
+          this.ctx.log.once('css-slow', 'info', `theme: palette still loading after ${FIRST_CSS_WAIT_MS} ms; serving the ${this.fromCache ? 'cached' : 'built-in'} palette meanwhile`),
+        );
       }
-      return this.payload(top);
+      const top = this.isTopFrame(e);
+      const payload = this.payload(top);
+      if (top && this.isMain(e.sender) && this.firstCssDone && !this.graceTimer) {
+        this.graceTimer = setTimeout(() => this.firstCssDone?.('served'), CSS_PAINT_GRACE_MS);
+      }
+      return payload;
+    });
+    // Optional ack from the preload once its first insertCSS ran: show the window right away.
+    ipcMain.on(CSS_CHANNELS.applied, (e: IpcMainEvent) => {
+      if (this.trusted(e) && this.isMain(e.sender) && this.isTopFrame(e)) this.firstCssDone?.('applied');
     });
   }
 
-  private trusted(e: IpcMainInvokeEvent): boolean {
+  private isTopFrame(e: IpcMainEvent | IpcMainInvokeEvent): boolean {
+    try {
+      return e.senderFrame ? e.senderFrame.parent === null : true;
+    } catch {
+      return true; // frame gone
+    }
+  }
+
+  private isMain(sender: WebContents): boolean {
+    const w = this.ctx.liveWindow();
+    return w !== null && w.webContents === sender;
+  }
+
+  private trusted(e: { sender: WebContents }): boolean {
     const wins = [this.ctx.liveWindow(), this.ctx.aboutWin];
     return wins.some((w) => w !== null && !w.isDestroyed() && w.webContents === e.sender);
   }
@@ -231,11 +308,27 @@ export class Theming implements ThemingService {
       }
     }
     try {
-      const result = await loadPalette(this.ctx.config.theme);
-      this.palette = result.palette;
+      const theme = this.ctx.config.theme;
+      const result = await loadPalette(theme);
       this.paletteWatch = Array.isArray(result.watch) ? result.watch : [];
       for (const w of result.warnings ?? []) log.once(`palette:${w}`, 'warn', `palette: ${w}`);
-      log.info(`theme: palette from ${result.palette.source} (${reason})`);
+      if (result.timedOut) {
+        // A hanging portal gave the built-in stand-in. Keep a cached palette instead of
+        // downgrading to it, don't cache it, and try once more a little later.
+        if (!(this.fromCache && !this.loaded)) this.palette = result.palette;
+        log.info(`theme: portal timed out; using ${this.palette?.source ?? 'no palette'} for now (${reason})`);
+        if (!this.portalRetried && !this.disposed) {
+          this.portalRetried = true;
+          this.retryTimer = setTimeout(() => void this.reload('portal retry'), PORTAL_RETRY_MS);
+          this.retryTimer.unref?.();
+        }
+      } else {
+        this.palette = result.palette;
+        this.fromCache = false;
+        writeCachedPalette(theme, result.palette);
+        log.info(`theme: palette from ${result.palette.source} (${reason})`);
+      }
+      this.loaded = true;
     } catch (err) {
       // loadPalette never throws by contract; keep the previous palette if it does anyway.
       log.error('theme: palette load failed', err);
@@ -336,6 +429,8 @@ export class Theming implements ThemingService {
   dispose(): void {
     this.disposed = true;
     this.reloadSoon.cancel();
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    if (this.graceTimer) clearTimeout(this.graceTimer);
     for (const w of this.watchers.values()) {
       try {
         w.close();

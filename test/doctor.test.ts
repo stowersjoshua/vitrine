@@ -10,8 +10,12 @@ import {
   checkPalette,
   checkPortal,
   checkTray,
+  checkLibnotify,
+  checkNode,
+  checkSandbox,
   checkWayland,
   execProgram,
+  parseLddMissing,
   parseBusctlList,
   parseDbusSendNames,
   runDoctor,
@@ -196,6 +200,91 @@ describe('individual checks', () => {
     const leftovers = checkDesktopFiles(fakeProbe({ files: healthyFiles(cfg) }), removed);
     expect(leftovers).toMatchObject({ level: 'warn', fix: 'vitrine uninstall outlook' });
     expect(checkDesktopFiles(fakeProbe({ files: {} }), cfg).detail).toBe('none installed');
+  });
+});
+
+describe('first-run checks: Node, Electron libraries, sandbox, libnotify', () => {
+  const sysFiles = { '/proc/sys/user/max_user_namespaces': '63432\n' };
+  const healthy = (over: Partial<DoctorProbe> = {}, files: Record<string, string> = {}) => {
+    const { config: cfg } = config();
+    return fakeProbe({
+      files: { ...healthyFiles(cfg), ...sysFiles, ...files },
+      nodeVersion: () => 'v24.21.0',
+      which: (c) => (c === 'ldd' || c === 'ldconfig' ? `/usr/bin/${c}` : undefined),
+      run: async (cmd) =>
+        cmd.endsWith('ldd')
+          ? { code: 0, stdout: '\tlibgtk-3.so.0 => /usr/lib/libgtk-3.so.0 (0x7f)\n\tlibnss3.so => /usr/lib/libnss3.so (0x7f)\n', stderr: '' }
+          : { code: 0, stdout: '\tlibnotify.so.4 (libc6,x86-64) => /usr/lib/libnotify.so.4\n', stderr: '' },
+      stat: () => ({ mode: 0o100755, uid: 1000 }),
+      ...over,
+    });
+  };
+
+  it('all pass on a healthy desktop, in order', async () => {
+    const { config: cfg } = config();
+    const checks = await runDoctor(healthy(), { config: cfg, configWarnings: [], configFile: '/home/ada/.config/vitrine/config.toml' });
+    expect(checks.filter((c) => c.level !== 'ok')).toEqual([]);
+    expect(checks.map((c) => c.id)).toEqual([
+      'wayland',
+      'niri',
+      'niri-rules',
+      'niri-include',
+      'node',
+      'electron',
+      'electron-libs',
+      'sandbox',
+      'portal',
+      'portal-backend',
+      'pipewire',
+      'notifications',
+      'libnotify',
+      'tray',
+      'palette',
+      'config',
+      'desktop',
+    ]);
+  });
+
+  it('Node older than 22.12 fails; a packaged build has no Node check', () => {
+    expect(checkNode('v22.12.0')?.level).toBe('ok');
+    expect(checkNode('v24.0.1')?.level).toBe('ok');
+    expect(checkNode('v22.11.0')).toMatchObject({ level: 'fail', detail: expect.stringContaining('22.12') });
+    expect(checkNode('v20.18.1')?.level).toBe('fail');
+    expect(checkNode(undefined)).toBeUndefined();
+  });
+
+  it('reports shared libraries ldd cannot find', async () => {
+    expect(parseLddMissing('\tlibcups.so.2 => not found\n\tlibc.so.6 => /usr/lib/libc.so.6 (0x1)\n\tlibasound.so.2 => not found\n')).toEqual([
+      'libcups.so.2',
+      'libasound.so.2',
+    ]);
+    const { config: cfg } = config();
+    const probe = healthy({ run: async () => ({ code: 0, stdout: '\tlibcups.so.2 => not found\n', stderr: '' }) });
+    const checks = await runDoctor(probe, { config: cfg, configWarnings: [], configFile: '/x' });
+    expect(checks.find((c) => c.id === 'electron-libs')).toMatchObject({ level: 'fail', detail: expect.stringContaining('libcups.so.2') });
+  });
+
+  it('libnotify: ldconfig, then the usual library directories', async () => {
+    const without = healthy({ run: async () => ({ code: 0, stdout: '\tlibc.so.6 (libc6,x86-64) => /usr/lib/libc.so.6\n', stderr: '' }) });
+    expect(await checkLibnotify(without)).toMatchObject({ level: 'warn', fix: expect.stringContaining('libnotify4') });
+    const noLdconfig = healthy({ which: () => undefined }, { '/usr/lib64/libnotify.so.4': '' });
+    expect(await checkLibnotify(noLdconfig)).toMatchObject({ level: 'ok', detail: expect.stringContaining('/usr/lib64/libnotify.so.4') });
+  });
+
+  it('sandbox: user namespaces, AppArmor and a setuid chrome-sandbox', () => {
+    const electron = '/opt/vitrine/node_modules/electron/dist/electron';
+    expect(checkSandbox(healthy(), electron)?.level).toBe('ok');
+    const hardened = healthy({}, { '/proc/sys/kernel/unprivileged_userns_clone': '0\n' });
+    expect(checkSandbox(hardened, electron)).toMatchObject({
+      level: 'fail',
+      detail: expect.stringContaining('kernel.unprivileged_userns_clone = 0'),
+      fix: expect.stringContaining('sudo chmod 4755 /opt/vitrine/node_modules/electron/dist/chrome-sandbox'),
+    });
+    const ubuntu = healthy({}, { '/proc/sys/kernel/apparmor_restrict_unprivileged_userns': '1\n' });
+    expect(checkSandbox(ubuntu, electron)).toMatchObject({ level: 'fail', fix: expect.stringContaining('AppArmor') });
+    const suid = healthy({ stat: () => ({ mode: 0o104755, uid: 0 }) }, { '/proc/sys/kernel/unprivileged_userns_clone': '0\n' });
+    expect(checkSandbox(suid, electron)).toMatchObject({ level: 'ok', detail: expect.stringContaining('setuid root') });
+    expect(checkSandbox(healthy(), undefined)).toBeUndefined();
   });
 });
 

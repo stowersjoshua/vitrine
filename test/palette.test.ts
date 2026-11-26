@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Palette, ThemeSettings } from '../src/core/types';
 import { contrastRatio, hueDistance, rgbToOklch, toneOf } from '../src/core/color';
@@ -15,6 +16,7 @@ import {
   paletteFromAccent,
   paletteFromAnsi,
   palettePaths,
+  paletteCacheFile,
   paletteWatchList,
   parsePaletteCss,
   parsePaletteJson,
@@ -22,8 +24,10 @@ import {
   parsePortalAccent,
   parsePortalScheme,
   portalNumbers,
+  readCachedPalette,
   readPortalAppearance,
   resolveCandidate,
+  writeCachedPalette,
   roleFromName,
   type PaletteDeps,
 } from '../src/core/palette/index';
@@ -750,5 +754,69 @@ describe('loadPalette never throws', () => {
     expect(g.warnings.join('\n')).toMatch(/unknown built-in palette "nope"/);
     const n = await loadPalette(null as unknown as ThemeSettings, deps({}));
     expect(n.palette.source).toBe('builtin:vitrine-dusk');
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// First paint: portal time budget and the last-palette cache (first-run review #6)
+// ---------------------------------------------------------------------------------------
+
+describe('portal time budget', () => {
+  /** An exec whose every call hangs until its timeout, like D-Bus with a broken portal backend. */
+  const hanging = (calls: string[]): NonNullable<PaletteDeps['exec']> => (cmd, _args, opts) => {
+    calls.push(cmd);
+    return new Promise((resolve) => setTimeout(() => resolve({ stdout: '', code: 1, timedOut: true }), opts?.timeoutMs ?? 2500));
+  };
+
+  it('stops at the first call that times out, within the budget', async () => {
+    const calls: string[] = [];
+    const t0 = Date.now();
+    const r = await readPortalAppearance(hanging(calls), { budgetMs: 120 });
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(r).toEqual({ reachable: false, timedOut: true });
+    expect(calls).toEqual(['busctl']); // not 8 calls of 2.5 s each
+  });
+
+  it('enforces the budget even when exec ignores its timeout', async () => {
+    const never: NonNullable<PaletteDeps['exec']> = () => new Promise(() => {});
+    const t0 = Date.now();
+    const r = await readPortalAppearance(never, { budgetMs: 80 });
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(r.timedOut).toBe(true);
+  });
+
+  it('loadPalette falls back to the built-in, says why, and flags the result as timed out', async () => {
+    const r = await loadPalette(settings({ source: 'portal' }), { ...deps({}), exec: hanging([]), portalBudgetMs: 60 });
+    expect(r.timedOut).toBe(true);
+    expect(r.palette.source).toBe('builtin:vitrine-dusk');
+    expect(r.warnings.join('\n')).toMatch(/did not answer within 0\.1 s/);
+    const auto = await loadPalette(settings(), { ...deps({}), exec: hanging([]), portalBudgetMs: 60 });
+    expect(auto.timedOut).toBe(true);
+    const fine = await loadPalette(settings({ source: 'portal' }), deps({}, { tools: ['busctl'], accent: [1, 0, 0] }));
+    expect(fine.timedOut).toBeUndefined();
+  });
+});
+
+describe('last-palette cache', () => {
+  it('round-trips per settings, and ignores other settings and junk', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vt-pcache-'));
+    const o = { env: { VITRINE_HOME: dir } };
+    try {
+      const s = settings({ source: 'portal' });
+      expect(readCachedPalette(s, o)).toBeUndefined();
+      expect(writeCachedPalette(s, DAWN, o)).toBe(true);
+      expect(writeCachedPalette(s, DAWN, o)).toBe(false); // unchanged: no write
+      expect(readCachedPalette(s, o)).toEqual(DAWN);
+      expect(readCachedPalette({ ...s, opacity: 0.5, radius: 3 }, o)).toEqual(DAWN); // look-only settings don't matter
+      expect(readCachedPalette(settings({ source: 'matugen' }), o)).toBeUndefined();
+      expect(readCachedPalette(settings({ source: 'portal', scheme: 'light' }), o)).toBeUndefined();
+      expect(paletteCacheFile(o)).toBe(path.join(dir, 'cache', 'last-palette.json'));
+      fs.writeFileSync(paletteCacheFile(o), '{"version":1,"key":"x","palette":{}}');
+      expect(readCachedPalette(s, o)).toBeUndefined();
+      fs.writeFileSync(paletteCacheFile(o), 'not json');
+      expect(readCachedPalette(s, o)).toBeUndefined();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

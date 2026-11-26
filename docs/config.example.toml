@@ -12,15 +12,19 @@
 #
 # Everything is optional. An empty file gives you every built-in app with sensible defaults.
 # Lines like "# key = value" show a default or an example: delete the "# " to use one.
-# Keys are kebab-case. Unknown keys are reported (with a suggestion) and ignored, and a bad
-# value falls back to its default, so a typo never stops an app from starting.
+# The [theme], [niri] and [waybar] headers below are already active, so a key you uncomment
+# there lands in the right table. The [profiles.…] and [apps.…] examples are whole blocks:
+# uncomment the [table] line together with the keys you want.
+# Keys are kebab-case. Unknown keys are reported (with a suggestion, or the table they belong
+# in) and ignored, and a bad value falls back to its default, so a typo never stops an app
+# from starting. "vitrine config" lists any problems.
 
 
 # =============================================================================
 # Theme: re-colouring pages from your desktop palette
 # =============================================================================
 
-# [theme]
+[theme]
 
 # Where colours come from:
 #   "auto"      matugen, then wallust, then pywal, then the portal accent colour,
@@ -63,7 +67,7 @@
 # niri: the window rules written by "vitrine niri --write"
 # =============================================================================
 
-# [niri]
+[niri]
 
 # geometry-corner-radius for Vitrine windows, in pixels.
 # corner-radius = 14
@@ -86,7 +90,7 @@
 #
 # docs/integrations/waybar/README.md has a module to paste into your Waybar config.
 
-# [waybar]
+[waybar]
 
 # Module text while something is unread. Placeholders: {total} (all unread),
 # {apps} (glyph and count for each app with unread, e.g. "✉3 💬2") and
@@ -111,6 +115,7 @@
 # commented-out spawn-at-startup line from the file "vitrine niri --write" writes
 # into ~/.config/niri/config.kdl.
 
+# Uncomment the [profiles.work] line too, or these keys would land in [waybar].
 # [profiles.work]
 
 # Apps to start, in this order.
@@ -221,8 +226,9 @@
 # The default understands "(3) Inbox", "Inbox (3)", "Chat | 3 new" and a leading bullet.
 # badge-pattern = '^\((\d+)\)'
 
-# Icon: a file path or URL. Default: the site's web app manifest icon, fetched by
-# "vitrine install".
+# Icon: a file path or URL (PNG, SVG or ICO; the tray and window need a PNG, since
+# Electron can't load SVG). Default: the site's web app manifest icon, else its public
+# favicon.ico, fetched by "vitrine install".
 # icon = "~/.local/share/icons/grafana.png"
 
 # Shown as the launcher comment.

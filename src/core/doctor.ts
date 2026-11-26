@@ -45,6 +45,19 @@ export interface ElectronProbe {
 
 export type PaletteProbe = { source: string; warnings: string[] } | { error: string };
 
+export interface RunResult {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+  error?: string;
+}
+
+/** Owner and permission bits of a file. */
+export interface FileStat {
+  mode: number;
+  uid: number;
+}
+
 export interface DoctorProbe {
   env: Env;
   /** niri's version string over IPC; undefined when niri isn't reachable. */
@@ -61,6 +74,12 @@ export interface DoctorProbe {
   palette(theme: ThemeSettings): Promise<PaletteProbe>;
   /** The KDL `vitrine niri --write` would generate now, for the staleness check. */
   niriRules(config: VitrineConfig, version?: NiriVersion): string;
+  /** Node's version when the CLI runs under plain Node (a source checkout); undefined otherwise. */
+  nodeVersion?(): string | undefined;
+  /** Run a program (ldd, ldconfig); undefined when the probe can't run programs. */
+  run?(cmd: string, args: readonly string[]): Promise<RunResult>;
+  /** stat(2) of a path; undefined when it doesn't exist. */
+  stat?(p: string): FileStat | undefined;
 }
 
 export interface DoctorInput {
@@ -184,12 +203,118 @@ export function checkElectron(e: ElectronProbe): CheckResult {
   const title = 'Electron';
   if (!e.path) {
     const fix = e.version
-      ? 'Run `npx install-electron --no` in the Vitrine checkout to download it (or set VITRINE_ELECTRON=/path/to/electron).'
-      : 'Run `npm install` in the Vitrine checkout (or set VITRINE_ELECTRON=/path/to/electron).';
+      ? 'Run `npx install-electron --no` in the Vitrine checkout to download it (about 100 MB; `npm ci` does this unless ELECTRON_SKIP_BINARY_DOWNLOAD is set), or set VITRINE_ELECTRON=/path/to/electron.'
+      : 'Run `npm ci` in the Vitrine checkout (or set VITRINE_ELECTRON=/path/to/electron).';
     return fail('electron', title, e.error ?? 'Electron binary not found', fix);
   }
   if (e.built === false) return fail('electron', title, `Electron ${e.version ?? ''} found, but dist/main/main.js is missing`.replace('  ', ' '), 'Run `npm run build`.');
   return ok('electron', title, `${e.version ? `Electron ${e.version} ` : ''}${e.path}`);
+}
+
+/** Electron 45 (and its downloader, @electron/get) and vitest 5 need Node >= 22.12. */
+export const MIN_NODE: readonly [number, number] = [22, 12];
+
+export function checkNode(version: string | undefined): CheckResult | undefined {
+  if (version === undefined) return undefined; // packaged build: Electron's own Node
+  const m = /^v?(\d+)\.(\d+)/.exec(version.trim());
+  const title = 'Node.js';
+  if (!m) return warn('node', title, `unrecognised version "${version}"`, `Vitrine needs Node ${MIN_NODE.join('.')} or newer.`);
+  const [major, minor] = [Number(m[1]), Number(m[2])];
+  if (major > MIN_NODE[0] || (major === MIN_NODE[0] && minor >= MIN_NODE[1])) return ok('node', title, `Node ${version.replace(/^v/, '')}`);
+  return fail(
+    'node',
+    title,
+    `Node ${version.replace(/^v/, '')} is too old: Electron 45's installer needs ${MIN_NODE.join('.')} or newer`,
+    'Install Node 22.12+ (24 recommended; mise, nvm or your distribution), then `npm ci` and `vitrine install --all` again (launchers record the Node path).',
+  );
+}
+
+/** Library names `ldd` reports as "not found". */
+export function parseLddMissing(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    const m = /^\s*(\S+)\s+=>\s+not found/.exec(line);
+    if (m && !out.includes(m[1]!)) out.push(m[1]!);
+  }
+  return out;
+}
+
+export async function checkElectronLibs(probe: DoctorProbe, electronPath: string | undefined): Promise<CheckResult | undefined> {
+  if (!electronPath || !probe.run) return undefined;
+  const ldd = probe.which('ldd');
+  if (!ldd) return undefined;
+  const title = 'Electron libraries';
+  const r = await probe.run(ldd, [electronPath]);
+  if (r.error || (r.code !== 0 && r.stdout.trim() === '')) {
+    return warn('electron-libs', title, `could not run ldd on ${tilde(electronPath, probe.env)}${r.error ? ` (${r.error})` : ''}`, 'Check that the Electron binary is intact: `npx install-electron --no` re-downloads it.');
+  }
+  const missing = parseLddMissing(r.stdout);
+  if (missing.length === 0) return ok('electron-libs', title, 'every shared library Electron links is installed');
+  return fail(
+    'electron-libs',
+    title,
+    `missing: ${missing.join(', ')} (Electron dies at start-up without them)`,
+    'Install the packages that provide them: Arch `pacman -F <lib>`, Debian/Ubuntu `apt-file search <lib>`, Fedora `dnf provides "*/<lib>"`. ' +
+      'Usually gtk3, nss, alsa-lib (libasound2), cups-libs (libcups2), libxkbcommon, mesa (libgbm).',
+  );
+}
+
+const LIB_DIRS = ['/usr/lib', '/usr/lib64', '/lib', '/lib64', '/usr/lib/x86_64-linux-gnu', '/lib/x86_64-linux-gnu', '/usr/lib/aarch64-linux-gnu'];
+
+/** Electron dlopen()s libnotify.so.4 for notifications; without it every web notification is dropped. */
+export async function checkLibnotify(probe: DoctorProbe): Promise<CheckResult | undefined> {
+  const title = 'libnotify';
+  const fix = 'Install libnotify (Arch and Fedora: libnotify; Debian/Ubuntu: libnotify4). mako, swaync and dunst do not pull it in.';
+  const ldconfig = probe.which('ldconfig') ?? ['/sbin/ldconfig', '/usr/sbin/ldconfig', '/usr/bin/ldconfig'].find((p) => probe.exists(p));
+  if (ldconfig && probe.run) {
+    const r = await probe.run(ldconfig, ['-p']);
+    if (r.code === 0 && r.stdout.trim() !== '') {
+      return /\blibnotify\.so\.4\b/.test(r.stdout)
+        ? ok('libnotify', title, 'libnotify.so.4 is installed (web notifications work)')
+        : warn('libnotify', title, 'libnotify.so.4 is not installed: Electron drops every web notification without it', fix);
+    }
+  }
+  const found = LIB_DIRS.map((d) => path.join(d, 'libnotify.so.4')).find((p) => probe.exists(p));
+  if (found) return ok('libnotify', title, `${found} (web notifications work)`);
+  if (!ldconfig && !probe.run) return undefined;
+  return warn('libnotify', title, 'libnotify.so.4 not found in the library path: Electron drops every web notification without it', fix);
+}
+
+/**
+ * Chromium's sandbox needs either unprivileged user namespaces or a setuid-root chrome-sandbox
+ * next to the Electron binary. node_modules' copy is never setuid, so a source checkout relies
+ * on user namespaces, which linux-hardened, some sysctl setups and Ubuntu's AppArmor policy
+ * (24.04+) take away. Electron then aborts at start-up with a FATAL sandbox error.
+ */
+export function checkSandbox(probe: DoctorProbe, electronPath: string | undefined): CheckResult | undefined {
+  if (!electronPath) return undefined;
+  const title = 'Chromium sandbox';
+  const helper = path.join(path.dirname(electronPath), 'chrome-sandbox');
+  const st = probe.stat?.(helper);
+  const setuid = st !== undefined && st.uid === 0 && (st.mode & 0o4000) !== 0 && (st.mode & 0o111) !== 0;
+  if (setuid) return ok('sandbox', title, `${tilde(helper, probe.env)} is setuid root`);
+
+  const read = (p: string) => probe.readFile(p)?.trim();
+  const clone = read('/proc/sys/kernel/unprivileged_userns_clone');
+  const maxNs = read('/proc/sys/user/max_user_namespaces');
+  const apparmor = read('/proc/sys/kernel/apparmor_restrict_unprivileged_userns');
+  const blocked: string[] = [];
+  if (clone === '0') blocked.push('kernel.unprivileged_userns_clone = 0');
+  if (maxNs === '0') blocked.push('user.max_user_namespaces = 0');
+  if (apparmor === '1') blocked.push('kernel.apparmor_restrict_unprivileged_userns = 1 (AppArmor)');
+  if (blocked.length === 0) {
+    if (clone === undefined && maxNs === undefined) return undefined; // not Linux, or /proc unreadable
+    return ok('sandbox', title, 'unprivileged user namespaces are available');
+  }
+  const h = tilde(helper, probe.env);
+  return fail(
+    'sandbox',
+    title,
+    `unprivileged user namespaces are off (${blocked.join(', ')}) and ${h} is not setuid root: Electron will abort at start-up`,
+    `Either \`sudo chown root:root ${h} && sudo chmod 4755 ${h}\` (again after each \`npm ci\`), or allow user namespaces ` +
+      `(${apparmor === '1' ? 'an AppArmor profile for the Electron binary, or ' : ''}sysctl kernel.unprivileged_userns_clone=1 / user.max_user_namespaces=10000). ` +
+      'VITRINE_ELECTRON_FLAGS=--no-sandbox also works but removes a security layer.',
+  );
 }
 
 function has(list: readonly string[] | undefined, name: string): boolean {
@@ -342,14 +467,21 @@ export async function runDoctor(probe: DoctorProbe, input: DoctorInput): Promise
     probe.palette(input.config.theme),
   ]);
   const niri = checkNiri(probe.env, versionString);
+  const electron = probe.electron();
+  const [libs, libnotify] = await Promise.all([checkElectronLibs(probe, electron.path), checkLibnotify(probe)]);
+  const optional = (c: CheckResult | undefined): CheckResult[] => (c ? [c] : []);
   return [
     checkWayland(probe.env),
     niri.result,
     ...checkNiriRules(probe, input, niri.version),
-    checkElectron(probe.electron()),
+    ...optional(checkNode(probe.nodeVersion?.())),
+    checkElectron(electron),
+    ...optional(libs),
+    ...optional(checkSandbox(probe, electron.path)),
     ...checkPortal(bus, procs),
     checkPipewire(probe.env, procs, (p) => probe.exists(p)),
     checkNotifications(bus),
+    ...optional(libnotify),
     checkTray(bus, input.config),
     checkPalette(palette, input.config.theme),
     checkConfig(input, (p) => probe.exists(p), probe.env),
@@ -417,6 +549,8 @@ export interface SystemProbeOptions {
   electron(): ElectronProbe;
   palette(theme: ThemeSettings): Promise<PaletteProbe>;
   niriRules(config: VitrineConfig, version?: NiriVersion): string;
+  /** Node's version under plain Node; undefined in a packaged build. */
+  nodeVersion?: string;
 }
 
 export function createSystemProbe(o: SystemProbeOptions): DoctorProbe {
@@ -462,5 +596,15 @@ export function createSystemProbe(o: SystemProbeOptions): DoctorProbe {
     electron: o.electron,
     palette: o.palette,
     niriRules: o.niriRules,
+    nodeVersion: () => o.nodeVersion,
+    run: (cmd, args) => o.exec(cmd, args, { timeoutMs: 10_000 }),
+    stat: (p) => {
+      try {
+        const st = fs.statSync(p);
+        return { mode: st.mode, uid: st.uid };
+      } catch {
+        return undefined;
+      }
+    },
   };
 }

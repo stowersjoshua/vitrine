@@ -1,6 +1,6 @@
 /**
- * Navigation policy on top of core/links.ts decideLink(), with the two things a window needs
- * that a single URL can't tell:
+ * Navigation and permission policy on top of core/links.ts decideLink(), with the things a
+ * window needs that a single URL can't tell:
  *
  * 1. **Vitrine's own pages.** decideLink() blocks `vitrine:` for every app except the Theme
  *    Lab, which keeps remote pages away from them. The offline and About pages
@@ -9,14 +9,25 @@
  *
  * 2. **Federated sign-in.** An app's sign-in can bounce through hosts nobody listed: a
  *    company ADFS or PingFederate behind login.microsoftonline.com, for example. Once a window
- *    is on an identity-provider page (auth-domains or COMMON_AUTH_DOMAINS), https navigations
- *    and redirects stay in the window until it lands back on one of the app's own domains.
- *    Without this, a federated tenant's login would be thrown out to the browser.
+ *    is on an identity-provider page (auth-domains, COMMON_AUTH_DOMAINS or a tenant host),
+ *    https navigations and redirects stay in the window until it lands back on one of the
+ *    app's own domains. Without this, a federated tenant's login would be thrown out to the
+ *    browser. Because an IdP will also redirect to whatever `redirect_uri` an OAuth client
+ *    registered (including an attacker's), the leniency is bounded: it ends on the app's
+ *    domains, after {@link AUTH_FLOW_LIMITS}.maxOffListPages pages on unlisted hosts, or
+ *    {@link AUTH_FLOW_LIMITS}.ttlMs after the flow began. Pages reached this way are not app
+ *    origins: they get no bridge and no permissions.
+ *
+ * 3. **Permissions.** {@link decidePermission}: only the app's own origins, only in the main
+ *    window (popups on the app's origins get a few harmless ones), never identity providers.
+ *
+ * 4. **External launches.** {@link externalLaunchPolicy}: non-web schemes need a recent user
+ *    gesture; everything shares one rate limit.
  *
  * Pure (no electron), unit-tested in test/main-navpolicy.test.ts.
  */
 import type { LinkDecision } from '../core/types';
-import { decideLink, hostMatchesAny, isAuthHost, LAB_APP_ID, VITRINE_SCHEME, type LinkKind, type LinkPolicyApp } from '../core/links';
+import { decideLink, hostMatchesAny, isAppOrigin, isAuthHost, LAB_APP_ID, VITRINE_SCHEME, type LinkKind, type LinkPolicyApp } from '../core/links';
 
 function parse(url: string): URL | null {
   try {
@@ -52,21 +63,66 @@ export function decideNavigation(input: NavigationInput): LinkDecision {
   return d;
 }
 
+/** Bounds on the federated sign-in leniency. */
+export const AUTH_FLOW_LIMITS = Object.freeze({
+  /** Pages on hosts that are neither the app's nor an identity provider, per flow. */
+  maxOffListPages: 6,
+  /** A flow ends this long after it began, wherever the window is. */
+  ttlMs: 10 * 60_000,
+});
+
+export interface AuthFlowOptions {
+  maxOffListPages?: number;
+  ttlMs?: number;
+  now?: () => number;
+}
+
 /**
  * Tracks whether a window is in a sign-in flow. Feed it main-frame events:
  * `start` (did-start-navigation, cross-document), `redirect` (will-redirect, after allowing
  * it) and `commit` (did-navigate).
  */
 export class AuthFlowTracker {
-  /** The committed main-frame document is part of a sign-in flow. */
+  /** The committed main-frame document is part of a sign-in flow (an IdP, or a host reached from one). */
   private onIdp = false;
   /** The navigation in progress started on, or redirected through, an identity provider. */
   private chain = false;
+  /** When the current flow began (0: no flow). */
+  private startedAt = 0;
+  /** Pages committed on unlisted hosts during this flow. */
+  private offList = 0;
+  private readonly maxOffList: number;
+  private readonly ttlMs: number;
+  private readonly now: () => number;
 
-  constructor(private readonly app: () => LinkPolicyApp) {}
+  constructor(
+    private readonly app: () => LinkPolicyApp,
+    opts: AuthFlowOptions = {},
+  ) {
+    this.maxOffList = opts.maxOffListPages ?? AUTH_FLOW_LIMITS.maxOffListPages;
+    this.ttlMs = opts.ttlMs ?? AUTH_FLOW_LIMITS.ttlMs;
+    this.now = opts.now ?? (() => Date.now());
+  }
 
+  /** In a flow, and the flow is still within its time and page budget. */
   get active(): boolean {
-    return this.onIdp || this.chain;
+    if (!(this.onIdp || this.chain)) return false;
+    if (this.startedAt !== 0 && this.now() - this.startedAt > this.ttlMs) {
+      this.end();
+      return false;
+    }
+    return this.offList < this.maxOffList;
+  }
+
+  private end(): void {
+    this.onIdp = false;
+    this.chain = false;
+    this.startedAt = 0;
+    this.offList = 0;
+  }
+
+  private enter(): void {
+    if (this.startedAt === 0) this.startedAt = this.now();
   }
 
   private isIdp(url: string): boolean {
@@ -76,18 +132,192 @@ export class AuthFlowTracker {
 
   start(url: string): void {
     this.chain = this.onIdp || this.isIdp(url);
+    if (this.chain) this.enter();
   }
 
   redirect(url: string): void {
-    if (this.isIdp(url)) this.chain = true;
+    if (this.isIdp(url)) {
+      this.chain = true;
+      this.enter();
+    }
   }
 
   commit(url: string): void {
+    const wasInFlow = this.onIdp || this.chain;
     this.chain = false;
     const u = parse(url);
     if (!u || !isHttp(u)) return; // vitrine:, about:, data: pages keep the current state
-    if (hostMatchesAny(u.hostname, this.app().domains)) this.onIdp = false;
-    else if (isAuthHost(u.hostname, this.app())) this.onIdp = true;
-    // Any other host can only have been reached through the sign-in leniency: stay in the flow.
+    if (hostMatchesAny(u.hostname, this.app().domains)) {
+      this.end();
+    } else if (isAuthHost(u.hostname, this.app())) {
+      this.onIdp = true;
+      this.enter();
+    } else if (wasInFlow) {
+      // Reached only through the sign-in leniency (a federated IdP): still in the flow, but
+      // it counts against the flow's budget.
+      this.onIdp = true;
+      this.offList++;
+    }
   }
+}
+
+// ---------------------------------------------------------------------------------------
+// Popups whose content takes the opener's origin
+// ---------------------------------------------------------------------------------------
+
+/**
+ * An about:blank (or blob:) popup runs with its opener's origin. Keep it only when the
+ * opener frame is on one of the app's origins; a third-party iframe must not be able to
+ * promote itself to a top-level app window. `openerOrigin` is WebFrameMain.origin of the
+ * opener (undefined when there is no opener, e.g. `noopener`).
+ */
+export function popupOpenerAllowed(url: string, openerOrigin: string | undefined, app: LinkPolicyApp): boolean {
+  const u = parse(url === '' ? 'about:blank' : url);
+  if (!u) return false;
+  if (u.protocol !== 'about:' && u.protocol !== 'blob:') return true; // decided by its URL
+  return isAppOrigin(openerOrigin, app);
+}
+
+// ---------------------------------------------------------------------------------------
+// Permissions
+// ---------------------------------------------------------------------------------------
+
+/** Where a permission request comes from. */
+export type PermissionWindow = 'main' | 'popup' | 'worker' | 'other';
+
+export interface PermissionQuery {
+  permission: string;
+  app: LinkPolicyApp & { permissions: readonly string[] };
+  /** Which of our windows asked: the main window, a popup, a worker (no web contents), anything else. */
+  window: PermissionWindow;
+  /** Origin (or URL) of the requesting document or worker. */
+  requestingOrigin: string | undefined;
+  /** Origin of the requesting window's top-level document (undefined for workers). */
+  topOrigin: string | undefined;
+  /** The request comes from the window's top-level frame. */
+  isMainFrame: boolean;
+}
+
+/**
+ * Permissions a cross-origin iframe inside the app may use when the app page delegated them
+ * (`<iframe allow="fullscreen; clipboard-write">`, which Chromium enforces before asking):
+ * an embedded video going full screen, a widget's copy button.
+ */
+const DELEGABLE = new Set(['fullscreen', 'clipboard-sanitized-write']);
+
+/** Permissions a pop-out window on the app's own origin may use. Calls stay in the main window. */
+const POPUP_OK = new Set(['fullscreen', 'clipboard-sanitized-write']);
+
+/**
+ * Grant `permission`? Only if the app lists it, and:
+ *  - the main window: the requesting document is on an app origin (https, or the Lab's
+ *    vitrine:), and so is the window's top-level document; cross-origin iframes inside the
+ *    app get only {@link DELEGABLE} ones;
+ *  - a popup on an app origin: only {@link POPUP_OK};
+ *  - a worker (no web contents): an app origin;
+ *  - anything else (About window, unknown web contents): nothing.
+ * Identity providers, pages reached through the sign-in leniency, `about:blank`/`data:`
+ * documents not on an app origin, and every other origin get nothing.
+ *
+ * `openExternal` is never granted here: Vitrine opens those links itself (navigation.ts).
+ */
+export function decidePermission(q: PermissionQuery): boolean {
+  if (q.permission === 'openExternal') return false;
+  if (!q.app.permissions.includes(q.permission)) return false;
+  const app = q.app;
+  const appOrigin = (o: string | undefined) => isAppOrigin(o, app, { allowHttp: false }) || isLoopbackHttpApp(o, app);
+  switch (q.window) {
+    case 'worker':
+      return appOrigin(q.requestingOrigin);
+    case 'main':
+      if (!appOrigin(q.topOrigin)) return false;
+      if (appOrigin(q.requestingOrigin)) return true;
+      return !q.isMainFrame && DELEGABLE.has(q.permission);
+    case 'popup':
+      return POPUP_OK.has(q.permission) && appOrigin(q.topOrigin) && appOrigin(q.requestingOrigin);
+    default:
+      return false;
+  }
+}
+
+/** http://localhost and friends are secure contexts; a local dev app on them may ask. */
+function isLoopbackHttpApp(origin: string | undefined, app: LinkPolicyApp): boolean {
+  const u = origin ? parse(origin) : null;
+  if (!u || u.protocol !== 'http:') return false;
+  const h = u.hostname.toLowerCase();
+  const loopback = h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(h);
+  return loopback && hostMatchesAny(h, app.domains);
+}
+
+/**
+ * The origin a permission request really comes from. Electron gives media requests a
+ * `securityOrigin`; other requests only the frame's last URL, which is `about:blank`,
+ * `about:srcdoc` (or empty) for documents that inherit their creator's origin. For the
+ * top-level frame that origin is the window's own (`topOrigin`, from WebFrameMain.origin).
+ * For an inheriting iframe, `frameOrigins` are the WebFrameMain.origin values of the window's
+ * frames showing that URL: if they all agree, that is the origin; otherwise it is unknown and
+ * the request is treated as coming from a stranger.
+ */
+export function requestOrigin(
+  details: { securityOrigin?: string | undefined; requestingUrl?: string | undefined; isMainFrame?: boolean },
+  topOrigin: string | undefined,
+  frameOrigins: readonly string[] = [],
+): string | undefined {
+  if (details.securityOrigin && details.securityOrigin !== 'null') return details.securityOrigin;
+  const url = details.requestingUrl ?? '';
+  const u = url === '' ? null : parse(url);
+  if (!u || u.protocol === 'about:' || u.protocol === 'data:') {
+    if (details.isMainFrame) return topOrigin;
+    const distinct = [...new Set(frameOrigins)];
+    return distinct.length === 1 && distinct[0] !== 'null' ? distinct[0] : undefined;
+  }
+  if (u.protocol === VITRINE_SCHEME) return `${VITRINE_SCHEME}//${u.host}`;
+  return u.origin === 'null' ? undefined : u.origin;
+}
+
+// ---------------------------------------------------------------------------------------
+// User activation and external launches
+// ---------------------------------------------------------------------------------------
+
+/** A launch of a non-web scheme needs a user gesture this recent (Chrome's is 5 s). */
+export const ACTIVATION_WINDOW_MS = 10_000;
+
+/**
+ * Recent user input per window (mouse down, key down, touch, tap), as seen by the main
+ * process before the page gets it. A page can't fake one.
+ */
+export class ActivationTracker<K> {
+  private readonly last = new Map<K, number>();
+
+  constructor(private readonly now: () => number = () => Date.now()) {}
+
+  note(key: K): void {
+    this.last.set(key, this.now());
+  }
+
+  forget(key: K): void {
+    this.last.delete(key);
+  }
+
+  /** Was there user input in the last `windowMs`? */
+  recent(key: K, windowMs = ACTIVATION_WINDOW_MS): boolean {
+    const t = this.last.get(key);
+    return t !== undefined && this.now() - t <= windowMs;
+  }
+
+  /** Like {@link recent}, and uses the activation up: one gesture, one launch. */
+  consume(key: K, windowMs = ACTIVATION_WINDOW_MS): boolean {
+    if (!this.recent(key, windowMs)) return false;
+    this.last.delete(key);
+    return true;
+  }
+}
+
+/** Input event types that count as a user activation (Electron `input-event` types). */
+export const ACTIVATING_INPUT = new Set(['mouseDown', 'rawKeyDown', 'keyDown', 'touchStart', 'gestureTap', 'pointerDown']);
+
+/** Does opening this URL externally need a user gesture? Everything but http(s) does. */
+export function launchNeedsGesture(url: string): boolean {
+  const u = parse(url);
+  return !u || !isHttp(u);
 }

@@ -183,7 +183,8 @@ Every navigation and every `window.open()` is checked against the app's domains:
 | a sign-in host (`auth-domains`, or the built-in list) | stays in the window | an in-app popup window |
 | any other `http(s)` URL | opens in your browser | opens in your browser |
 | `mailto:`, `tel:`, `msteams:`, `zoommtg:`, `slack:`… | your default handler | your default handler |
-| `data:`, `blob:`, `about:blank` | stays | an in-app popup window |
+| `blob:` created by the app's own pages, `about:blank` | stays | an in-app popup window, if the page that opened it is on one of the app's domains |
+| `data:`, `blob:` of any other origin | blocked | blocked |
 | `javascript:`, `file:`, `chrome:`, `devtools:`, `view-source:`, `ws:`… | blocked | blocked |
 | `vitrine:` (Vitrine's own pages) | the Theme Lab only | the Theme Lab only |
 
@@ -209,17 +210,24 @@ popups: Microsoft Entra ID and Microsoft accounts (including the US government a
 clouds, Azure AD B2C and External ID), Google, Apple, Okta, Duo, OneLogin, Auth0, Ping
 Identity, JumpCloud, CyberArk Identity and RSA SecurID. The list holds only hosts that serve
 nothing but sign-in pages; a general-purpose site there would make ordinary links to it open
-inside the app.
+inside the app. Platforms where anyone can open a tenant (Okta, OneLogin, Auth0, B2C and
+External ID) match only in their tenant shape, such as `acme.okta.com` or `acme.us.auth0.com`.
 
 A company identity provider (ADFS, Keycloak, `sso.example.com`) goes in the app's
 `auth-domains`. Federated sign-in also works without it: once the window is on a sign-in page,
-https redirects stay in the window until they land back on one of the app's domains.
+https redirects stay in the window until they land back on one of the app's domains, for at
+most 6 pages on hosts that are neither the app's nor a known sign-in host, and at most 10
+minutes. If your sign-in needs more, list the hosts in `auth-domains`.
+
+Sign-in pages, and anything they redirect to, are not the app: they get no permissions (no
+camera, microphone, clipboard or screen sharing) and no notifications.
 
 ### Popups
 
 In-app popups (OAuth windows, Teams pop-out chats, file pickers) are ordinary opaque windows
 with a frame. They share the app's session, so you stay signed in, but they get no Vitrine
-preload and no theme. A popup that opens blank and then navigates somewhere external is closed
+preload and no theme. Their title starts with the host of the page they show, since they have
+no address bar. A popup that opens blank and then navigates somewhere external is closed
 once the link has gone to your browser, so no empty window is left behind.
 
 ### Opening things externally
@@ -228,8 +236,10 @@ Only `http(s)` URLs with a host and a fixed list of schemes (`mailto:`, `tel:`, 
 `callto:`, `sip:`, `sips:`, `webcal:`, `webcals:`, `msteams:`, `ms-outlook:`, `ms-word:`,
 `ms-excel:`, `ms-powerpoint:`, `ms-onenote:`, `onenote:`, `zoommtg:`, `zoomus:`, `slack:`,
 `discord:`, `whatsapp:`, `tg:`, `skype:`, `spotify:`, `matrix:`) are ever handed to your
-desktop's default handler. At most 6 links per 10 seconds are opened, so a redirect loop
-can't flood your browser with tabs.
+desktop's default handler. Anything other than an `http(s)` link starts another application,
+so it needs a click or key press in that window within the last 10 seconds, and each click
+opens at most one. At most 6 links per 10 seconds are opened, and at most 2 a minute that no
+click led to, so a redirect loop can't flood your browser with tabs.
 
 `vitrine run <id> --url <url>` and `vitrine ctl <id> navigate '{"url":"…"}'` only accept URLs
 that would stay in the window. Anything else is ignored and logged.
@@ -262,9 +272,17 @@ permissions = ["notifications", "clipboard-sanitized-write", "media", "fullscree
 ```
 
 Unknown names are passed on with a warning. Screen sharing needs `display-capture` (and
-`media` if the call also uses your microphone or camera). External-protocol links from inside
-frames (`msteams:`, `zoommtg:`) are allowed when their scheme is on the safe list above, even
-without `openExternal`.
+`media` if the call also uses your microphone or camera).
+
+Permissions go only to the app's own pages: `https` pages on its `domains` (or `http` on
+`localhost`), in the app's main window. Pop-out windows on the app's domains get only
+`fullscreen` and `clipboard-sanitized-write`, so calls and screen sharing run in the main
+window. An iframe from another site inside the app gets only those two as well, and only when
+the app's page allows it. Sign-in pages and every other site get nothing.
+
+External-protocol links from inside frames (`msteams:`, `zoommtg:`) follow the rules above
+(safe list, a recent click, the rate limit) when the frame is on one of the app's domains.
+`openExternal` in `permissions` has no effect: it never widens the safe list.
 
 ## Tray, unread counts and notifications
 

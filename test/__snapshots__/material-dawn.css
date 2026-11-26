@@ -1,0 +1,676 @@
+/* Vitrine theme for google-messages: builtin:vitrine-dawn, light, opacity 0.78, adapters material */
+:root {
+  --vitrine-primary: #5563e0 !important;
+  --vitrine-on-primary: #ffffff !important;
+  --vitrine-primary-container: #dfe2ff !important;
+  --vitrine-on-primary-container: #1d2152 !important;
+  --vitrine-secondary: #0a7468 !important;
+  --vitrine-on-secondary: #ffffff !important;
+  --vitrine-secondary-container: #c4f3ea !important;
+  --vitrine-on-secondary-container: #00382f !important;
+  --vitrine-tertiary: #a23fd0 !important;
+  --vitrine-on-tertiary: #ffffff !important;
+  --vitrine-error: #ba1a1a !important;
+  --vitrine-on-error: #ffffff !important;
+  --vitrine-background: #f7f8fe !important;
+  --vitrine-on-background: #14162e !important;
+  --vitrine-surface: #f7f8fe !important;
+  --vitrine-on-surface: #14162e !important;
+  --vitrine-surface-variant: #e1e4f5 !important;
+  --vitrine-on-surface-variant: #575d82 !important;
+  --vitrine-surface-container-lowest: #ffffff !important;
+  --vitrine-surface-container-low: #f3f5ff !important;
+  --vitrine-surface-container: #eef1fa !important;
+  --vitrine-surface-container-high: #e8ebf7 !important;
+  --vitrine-surface-container-highest: #e1e5f4 !important;
+  --vitrine-outline: #7a80a6 !important;
+  --vitrine-outline-variant: #c9cde6 !important;
+  --vitrine-inverse-surface: #2a2d45 !important;
+  --vitrine-inverse-on-surface: #f3f5ff !important;
+  --vitrine-shadow: #000000 !important;
+  --vitrine-inverse-primary: #b6c4ff !important;
+  --vitrine-error-container: #ffdad5 !important;
+  --vitrine-on-error-container: #410001 !important;
+  --vitrine-tertiary-container: #f1daff !important;
+  --vitrine-on-tertiary-container: #320046 !important;
+  --vitrine-glass-0: rgba(247, 248, 254, 0.78) !important;
+  --vitrine-glass-1: rgba(238, 241, 250, 0.2) !important;
+  --vitrine-glass-2: rgba(255, 255, 255, 0.55) !important;
+  --vitrine-glass-3: rgba(243, 245, 255, 0.978) !important;
+  --vitrine-state-hover: rgba(20, 22, 46, 0.08) !important;
+  --vitrine-state-pressed: rgba(20, 22, 46, 0.12) !important;
+  --vitrine-opacity: 0.78 !important;
+  --vitrine-radius: 10px !important;
+  --vitrine-font: "Inter", system-ui, sans-serif !important;
+  --vitrine-mono-font: "JetBrains Mono", ui-monospace, monospace !important;
+  --vitrine-scheme: light !important;
+}
+
+:root {
+  color-scheme: light !important;
+  accent-color: #5563e0 !important;
+  scrollbar-color: rgba(87, 93, 130, 0.45) transparent !important;
+  scrollbar-width: thin !important;
+}
+
+html:root {
+  background: rgba(247, 248, 254, 0.78) !important;
+}
+
+html:root[data-vitrine-subframe] {
+  background: transparent !important;
+}
+
+::selection {
+  background-color: #dfe2ff !important;
+  color: #1d2152 !important;
+}
+
+:focus-visible {
+  outline-color: #5563e0 !important;
+}
+
+html,
+body,
+input,
+textarea,
+select,
+button:not([class*="icon" i]):not([class*="symbol" i]) {
+  font-family: "Inter", system-ui, sans-serif !important;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: "JetBrains Mono", ui-monospace, monospace !important;
+}
+
+:root,
+body {
+  --mat-sys-primary: #5563e0 !important;
+  --mat-sys-on-primary: #ffffff !important;
+  --mat-sys-primary-container: #dfe2ff !important;
+  --mat-sys-on-primary-container: #1d2152 !important;
+  --mat-sys-secondary: #0a7468 !important;
+  --mat-sys-on-secondary: #ffffff !important;
+  --mat-sys-secondary-container: #c4f3ea !important;
+  --mat-sys-on-secondary-container: #00382f !important;
+  --mat-sys-tertiary: #a23fd0 !important;
+  --mat-sys-on-tertiary: #ffffff !important;
+  --mat-sys-tertiary-container: #f1daff !important;
+  --mat-sys-on-tertiary-container: #320046 !important;
+  --mat-sys-error: #ba1a1a !important;
+  --mat-sys-on-error: #ffffff !important;
+  --mat-sys-error-container: #ffdad5 !important;
+  --mat-sys-on-error-container: #410001 !important;
+  --mat-sys-background: transparent !important;
+  --mat-sys-on-background: #14162e !important;
+  --mat-sys-surface: rgba(247, 248, 254, 0.55) !important;
+  --mat-sys-on-surface: #14162e !important;
+  --mat-sys-surface-variant: rgba(225, 228, 245, 0.55) !important;
+  --mat-sys-on-surface-variant: #575d82 !important;
+  --mat-sys-surface-container-lowest: rgba(255, 255, 255, 0.55) !important;
+  --mat-sys-surface-container-low: rgba(243, 245, 255, 0.2) !important;
+  --mat-sys-surface-container: rgba(238, 241, 250, 0.2) !important;
+  --mat-sys-surface-container-high: rgba(232, 235, 247, 0.55) !important;
+  --mat-sys-surface-container-highest: rgba(225, 229, 244, 0.55) !important;
+  --mat-sys-surface-dim: rgba(217, 218, 223, 0.2) !important;
+  --mat-sys-surface-bright: rgba(247, 248, 254, 0.55) !important;
+  --mat-sys-surface-tint: #5563e0 !important;
+  --mat-sys-outline: #7a80a6 !important;
+  --mat-sys-outline-variant: #c9cde6 !important;
+  --mat-sys-inverse-surface: #2a2d45 !important;
+  --mat-sys-inverse-on-surface: #f3f5ff !important;
+  --mat-sys-inverse-primary: #b6c4ff !important;
+  --mat-sys-scrim: #000000 !important;
+  --mat-sys-shadow: #000000 !important;
+  --mat-sys-primary-fixed: #dae2ff !important;
+  --mat-sys-primary-fixed-dim: #b6c4ff !important;
+  --mat-sys-on-primary-fixed: #140067 !important;
+  --mat-sys-on-primary-fixed-variant: #3234af !important;
+  --mat-sys-secondary-fixed: #9bf3e4 !important;
+  --mat-sys-secondary-fixed-dim: #7ed6c7 !important;
+  --mat-sys-on-secondary-fixed: #00201c !important;
+  --mat-sys-on-secondary-fixed-variant: #005047 !important;
+  --mat-sys-tertiary-fixed: #f1daff !important;
+  --mat-sys-tertiary-fixed-dim: #e4b5ff !important;
+  --mat-sys-on-tertiary-fixed: #320046 !important;
+  --mat-sys-on-tertiary-fixed-variant: #75009e !important;
+  --gm3-sys-color-primary: #5563e0 !important;
+  --gm3-sys-color-primary-rgb: 85, 99, 224 !important;
+  --gm3-sys-color-on-primary: #ffffff !important;
+  --gm3-sys-color-on-primary-rgb: 255, 255, 255 !important;
+  --gm3-sys-color-primary-container: #dfe2ff !important;
+  --gm3-sys-color-primary-container-rgb: 223, 226, 255 !important;
+  --gm3-sys-color-on-primary-container: #1d2152 !important;
+  --gm3-sys-color-on-primary-container-rgb: 29, 33, 82 !important;
+  --gm3-sys-color-secondary: #0a7468 !important;
+  --gm3-sys-color-secondary-rgb: 10, 116, 104 !important;
+  --gm3-sys-color-on-secondary: #ffffff !important;
+  --gm3-sys-color-on-secondary-rgb: 255, 255, 255 !important;
+  --gm3-sys-color-secondary-container: #c4f3ea !important;
+  --gm3-sys-color-secondary-container-rgb: 196, 243, 234 !important;
+  --gm3-sys-color-on-secondary-container: #00382f !important;
+  --gm3-sys-color-on-secondary-container-rgb: 0, 56, 47 !important;
+  --gm3-sys-color-tertiary: #a23fd0 !important;
+  --gm3-sys-color-tertiary-rgb: 162, 63, 208 !important;
+  --gm3-sys-color-on-tertiary: #ffffff !important;
+  --gm3-sys-color-on-tertiary-rgb: 255, 255, 255 !important;
+  --gm3-sys-color-tertiary-container: #f1daff !important;
+  --gm3-sys-color-tertiary-container-rgb: 241, 218, 255 !important;
+  --gm3-sys-color-on-tertiary-container: #320046 !important;
+  --gm3-sys-color-on-tertiary-container-rgb: 50, 0, 70 !important;
+  --gm3-sys-color-error: #ba1a1a !important;
+  --gm3-sys-color-error-rgb: 186, 26, 26 !important;
+  --gm3-sys-color-on-error: #ffffff !important;
+  --gm3-sys-color-on-error-rgb: 255, 255, 255 !important;
+  --gm3-sys-color-error-container: #ffdad5 !important;
+  --gm3-sys-color-error-container-rgb: 255, 218, 213 !important;
+  --gm3-sys-color-on-error-container: #410001 !important;
+  --gm3-sys-color-on-error-container-rgb: 65, 0, 1 !important;
+  --gm3-sys-color-background: transparent !important;
+  --gm3-sys-color-background-rgb: 247, 248, 254 !important;
+  --gm3-sys-color-on-background: #14162e !important;
+  --gm3-sys-color-on-background-rgb: 20, 22, 46 !important;
+  --gm3-sys-color-surface: rgba(247, 248, 254, 0.55) !important;
+  --gm3-sys-color-surface-rgb: 247, 248, 254 !important;
+  --gm3-sys-color-on-surface: #14162e !important;
+  --gm3-sys-color-on-surface-rgb: 20, 22, 46 !important;
+  --gm3-sys-color-surface-variant: rgba(225, 228, 245, 0.55) !important;
+  --gm3-sys-color-surface-variant-rgb: 225, 228, 245 !important;
+  --gm3-sys-color-on-surface-variant: #575d82 !important;
+  --gm3-sys-color-on-surface-variant-rgb: 87, 93, 130 !important;
+  --gm3-sys-color-surface-container-lowest: rgba(255, 255, 255, 0.55) !important;
+  --gm3-sys-color-surface-container-lowest-rgb: 255, 255, 255 !important;
+  --gm3-sys-color-surface-container-low: rgba(243, 245, 255, 0.2) !important;
+  --gm3-sys-color-surface-container-low-rgb: 243, 245, 255 !important;
+  --gm3-sys-color-surface-container: rgba(238, 241, 250, 0.2) !important;
+  --gm3-sys-color-surface-container-rgb: 238, 241, 250 !important;
+  --gm3-sys-color-surface-container-high: rgba(232, 235, 247, 0.55) !important;
+  --gm3-sys-color-surface-container-high-rgb: 232, 235, 247 !important;
+  --gm3-sys-color-surface-container-highest: rgba(225, 229, 244, 0.55) !important;
+  --gm3-sys-color-surface-container-highest-rgb: 225, 229, 244 !important;
+  --gm3-sys-color-surface-dim: rgba(217, 218, 223, 0.2) !important;
+  --gm3-sys-color-surface-dim-rgb: 217, 218, 223 !important;
+  --gm3-sys-color-surface-bright: rgba(247, 248, 254, 0.55) !important;
+  --gm3-sys-color-surface-bright-rgb: 247, 248, 254 !important;
+  --gm3-sys-color-surface-tint: #5563e0 !important;
+  --gm3-sys-color-surface-tint-rgb: 85, 99, 224 !important;
+  --gm3-sys-color-outline: #7a80a6 !important;
+  --gm3-sys-color-outline-rgb: 122, 128, 166 !important;
+  --gm3-sys-color-outline-variant: #c9cde6 !important;
+  --gm3-sys-color-outline-variant-rgb: 201, 205, 230 !important;
+  --gm3-sys-color-inverse-surface: #2a2d45 !important;
+  --gm3-sys-color-inverse-surface-rgb: 42, 45, 69 !important;
+  --gm3-sys-color-inverse-on-surface: #f3f5ff !important;
+  --gm3-sys-color-inverse-on-surface-rgb: 243, 245, 255 !important;
+  --gm3-sys-color-inverse-primary: #b6c4ff !important;
+  --gm3-sys-color-inverse-primary-rgb: 182, 196, 255 !important;
+  --gm3-sys-color-scrim: #000000 !important;
+  --gm3-sys-color-scrim-rgb: 0, 0, 0 !important;
+  --gm3-sys-color-shadow: #000000 !important;
+  --gm3-sys-color-shadow-rgb: 0, 0, 0 !important;
+  --gm3-sys-color-primary-fixed: #dae2ff !important;
+  --gm3-sys-color-primary-fixed-rgb: 218, 226, 255 !important;
+  --gm3-sys-color-primary-fixed-dim: #b6c4ff !important;
+  --gm3-sys-color-primary-fixed-dim-rgb: 182, 196, 255 !important;
+  --gm3-sys-color-on-primary-fixed: #140067 !important;
+  --gm3-sys-color-on-primary-fixed-rgb: 20, 0, 103 !important;
+  --gm3-sys-color-on-primary-fixed-variant: #3234af !important;
+  --gm3-sys-color-on-primary-fixed-variant-rgb: 50, 52, 175 !important;
+  --gm3-sys-color-secondary-fixed: #9bf3e4 !important;
+  --gm3-sys-color-secondary-fixed-rgb: 155, 243, 228 !important;
+  --gm3-sys-color-secondary-fixed-dim: #7ed6c7 !important;
+  --gm3-sys-color-secondary-fixed-dim-rgb: 126, 214, 199 !important;
+  --gm3-sys-color-on-secondary-fixed: #00201c !important;
+  --gm3-sys-color-on-secondary-fixed-rgb: 0, 32, 28 !important;
+  --gm3-sys-color-on-secondary-fixed-variant: #005047 !important;
+  --gm3-sys-color-on-secondary-fixed-variant-rgb: 0, 80, 71 !important;
+  --gm3-sys-color-tertiary-fixed: #f1daff !important;
+  --gm3-sys-color-tertiary-fixed-rgb: 241, 218, 255 !important;
+  --gm3-sys-color-tertiary-fixed-dim: #e4b5ff !important;
+  --gm3-sys-color-tertiary-fixed-dim-rgb: 228, 181, 255 !important;
+  --gm3-sys-color-on-tertiary-fixed: #320046 !important;
+  --gm3-sys-color-on-tertiary-fixed-rgb: 50, 0, 70 !important;
+  --gm3-sys-color-on-tertiary-fixed-variant: #75009e !important;
+  --gm3-sys-color-on-tertiary-fixed-variant-rgb: 117, 0, 158 !important;
+  --cal-sys-color-primary: #5563e0 !important;
+  --cal-sys-color-primary-rgb: 85, 99, 224 !important;
+  --cal-sys-color-on-primary: #ffffff !important;
+  --cal-sys-color-on-primary-rgb: 255, 255, 255 !important;
+  --cal-sys-color-primary-container: #dfe2ff !important;
+  --cal-sys-color-primary-container-rgb: 223, 226, 255 !important;
+  --cal-sys-color-on-primary-container: #1d2152 !important;
+  --cal-sys-color-on-primary-container-rgb: 29, 33, 82 !important;
+  --cal-sys-color-secondary: #0a7468 !important;
+  --cal-sys-color-secondary-rgb: 10, 116, 104 !important;
+  --cal-sys-color-on-secondary: #ffffff !important;
+  --cal-sys-color-on-secondary-rgb: 255, 255, 255 !important;
+  --cal-sys-color-secondary-container: #c4f3ea !important;
+  --cal-sys-color-secondary-container-rgb: 196, 243, 234 !important;
+  --cal-sys-color-on-secondary-container: #00382f !important;
+  --cal-sys-color-on-secondary-container-rgb: 0, 56, 47 !important;
+  --cal-sys-color-tertiary: #a23fd0 !important;
+  --cal-sys-color-tertiary-rgb: 162, 63, 208 !important;
+  --cal-sys-color-on-tertiary: #ffffff !important;
+  --cal-sys-color-on-tertiary-rgb: 255, 255, 255 !important;
+  --cal-sys-color-tertiary-container: #f1daff !important;
+  --cal-sys-color-tertiary-container-rgb: 241, 218, 255 !important;
+  --cal-sys-color-on-tertiary-container: #320046 !important;
+  --cal-sys-color-on-tertiary-container-rgb: 50, 0, 70 !important;
+  --cal-sys-color-error: #ba1a1a !important;
+  --cal-sys-color-error-rgb: 186, 26, 26 !important;
+  --cal-sys-color-on-error: #ffffff !important;
+  --cal-sys-color-on-error-rgb: 255, 255, 255 !important;
+  --cal-sys-color-error-container: #ffdad5 !important;
+  --cal-sys-color-error-container-rgb: 255, 218, 213 !important;
+  --cal-sys-color-on-error-container: #410001 !important;
+  --cal-sys-color-on-error-container-rgb: 65, 0, 1 !important;
+  --cal-sys-color-background: transparent !important;
+  --cal-sys-color-background-rgb: 247, 248, 254 !important;
+  --cal-sys-color-on-background: #14162e !important;
+  --cal-sys-color-on-background-rgb: 20, 22, 46 !important;
+  --cal-sys-color-surface: rgba(247, 248, 254, 0.55) !important;
+  --cal-sys-color-surface-rgb: 247, 248, 254 !important;
+  --cal-sys-color-on-surface: #14162e !important;
+  --cal-sys-color-on-surface-rgb: 20, 22, 46 !important;
+  --cal-sys-color-surface-variant: rgba(225, 228, 245, 0.55) !important;
+  --cal-sys-color-surface-variant-rgb: 225, 228, 245 !important;
+  --cal-sys-color-on-surface-variant: #575d82 !important;
+  --cal-sys-color-on-surface-variant-rgb: 87, 93, 130 !important;
+  --cal-sys-color-surface-container-lowest: rgba(255, 255, 255, 0.55) !important;
+  --cal-sys-color-surface-container-lowest-rgb: 255, 255, 255 !important;
+  --cal-sys-color-surface-container-low: rgba(243, 245, 255, 0.2) !important;
+  --cal-sys-color-surface-container-low-rgb: 243, 245, 255 !important;
+  --cal-sys-color-surface-container: rgba(238, 241, 250, 0.2) !important;
+  --cal-sys-color-surface-container-rgb: 238, 241, 250 !important;
+  --cal-sys-color-surface-container-high: rgba(232, 235, 247, 0.55) !important;
+  --cal-sys-color-surface-container-high-rgb: 232, 235, 247 !important;
+  --cal-sys-color-surface-container-highest: rgba(225, 229, 244, 0.55) !important;
+  --cal-sys-color-surface-container-highest-rgb: 225, 229, 244 !important;
+  --cal-sys-color-surface-dim: rgba(217, 218, 223, 0.2) !important;
+  --cal-sys-color-surface-dim-rgb: 217, 218, 223 !important;
+  --cal-sys-color-surface-bright: rgba(247, 248, 254, 0.55) !important;
+  --cal-sys-color-surface-bright-rgb: 247, 248, 254 !important;
+  --cal-sys-color-surface-tint: #5563e0 !important;
+  --cal-sys-color-surface-tint-rgb: 85, 99, 224 !important;
+  --cal-sys-color-outline: #7a80a6 !important;
+  --cal-sys-color-outline-rgb: 122, 128, 166 !important;
+  --cal-sys-color-outline-variant: #c9cde6 !important;
+  --cal-sys-color-outline-variant-rgb: 201, 205, 230 !important;
+  --cal-sys-color-inverse-surface: #2a2d45 !important;
+  --cal-sys-color-inverse-surface-rgb: 42, 45, 69 !important;
+  --cal-sys-color-inverse-on-surface: #f3f5ff !important;
+  --cal-sys-color-inverse-on-surface-rgb: 243, 245, 255 !important;
+  --cal-sys-color-inverse-primary: #b6c4ff !important;
+  --cal-sys-color-inverse-primary-rgb: 182, 196, 255 !important;
+  --cal-sys-color-scrim: #000000 !important;
+  --cal-sys-color-scrim-rgb: 0, 0, 0 !important;
+  --cal-sys-color-shadow: #000000 !important;
+  --cal-sys-color-shadow-rgb: 0, 0, 0 !important;
+  --cal-sys-color-primary-fixed: #dae2ff !important;
+  --cal-sys-color-primary-fixed-rgb: 218, 226, 255 !important;
+  --cal-sys-color-primary-fixed-dim: #b6c4ff !important;
+  --cal-sys-color-primary-fixed-dim-rgb: 182, 196, 255 !important;
+  --cal-sys-color-on-primary-fixed: #140067 !important;
+  --cal-sys-color-on-primary-fixed-rgb: 20, 0, 103 !important;
+  --cal-sys-color-on-primary-fixed-variant: #3234af !important;
+  --cal-sys-color-on-primary-fixed-variant-rgb: 50, 52, 175 !important;
+  --cal-sys-color-secondary-fixed: #9bf3e4 !important;
+  --cal-sys-color-secondary-fixed-rgb: 155, 243, 228 !important;
+  --cal-sys-color-secondary-fixed-dim: #7ed6c7 !important;
+  --cal-sys-color-secondary-fixed-dim-rgb: 126, 214, 199 !important;
+  --cal-sys-color-on-secondary-fixed: #00201c !important;
+  --cal-sys-color-on-secondary-fixed-rgb: 0, 32, 28 !important;
+  --cal-sys-color-on-secondary-fixed-variant: #005047 !important;
+  --cal-sys-color-on-secondary-fixed-variant-rgb: 0, 80, 71 !important;
+  --cal-sys-color-tertiary-fixed: #f1daff !important;
+  --cal-sys-color-tertiary-fixed-rgb: 241, 218, 255 !important;
+  --cal-sys-color-tertiary-fixed-dim: #e4b5ff !important;
+  --cal-sys-color-tertiary-fixed-dim-rgb: 228, 181, 255 !important;
+  --cal-sys-color-on-tertiary-fixed: #320046 !important;
+  --cal-sys-color-on-tertiary-fixed-rgb: 50, 0, 70 !important;
+  --cal-sys-color-on-tertiary-fixed-variant: #75009e !important;
+  --cal-sys-color-on-tertiary-fixed-variant-rgb: 117, 0, 158 !important;
+  --mat-sys-body-large-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-body-medium-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-body-small-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-display-large-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-display-medium-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-display-small-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-headline-large-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-headline-medium-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-headline-small-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-label-large-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-label-medium-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-label-small-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-title-large-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-title-medium-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-title-small-font: "Inter", system-ui, sans-serif !important;
+  --mat-sys-body-small: 400 0.75rem/1rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-display-large: 400 3.562rem/4rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-display-medium: 400 2.812rem/3.25rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-display-small: 400 2.25rem/2.75rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-headline-large: 400 2rem/2.5rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-headline-medium: 400 1.75rem/2.25rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-headline-small: 400 1.5rem/2rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-label-medium: 500 0.75rem/1rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-label-small: 500 0.688rem/1rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-title-medium: 500 1rem/1.5rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-title-small: 500 0.875rem/1.25rem "Inter", system-ui, sans-serif !important;
+  --mat-sys-code-font: "JetBrains Mono", ui-monospace, monospace !important;
+  --mat-sys-corner-extra-small: 4px !important;
+  --mat-sys-corner-small: 8px !important;
+  --mat-sys-corner-medium: 12px !important;
+  --mat-sys-corner-large: 16px !important;
+  --mat-sys-corner-large-increased: 20px !important;
+  --mat-sys-corner-extra-large: 28px !important;
+  --mat-sys-corner-extra-small-top: 4px 4px 0 0 !important;
+  --mat-sys-corner-large-top: 16px 16px 0 0 !important;
+  --mat-sys-corner-large-start: 16px 0 0 16px !important;
+  --mat-sys-corner-large-end: 0 16px 16px 0 !important;
+  --mat-sys-corner-extra-large-top: 28px 28px 0 0 !important;
+}
+
+body {
+  --body-bg-color: transparent !important;
+  --scroll-bar-bg-color: rgba(87, 93, 130, 0.45) !important;
+  --focus-ring-color: #5563e0 !important;
+  --button-hover-bg-color: rgba(20, 22, 46, 0.08) !important;
+  --cdk-overlay-backdrop-bg-color: rgba(0, 0, 0, 0.5) !important;
+  --dialog-bg-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-app-background-color: transparent !important;
+  --mat-app-text-color: #14162e !important;
+  --mat-menu-container-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-menu-item-label-text-color: #14162e !important;
+  --mat-menu-item-icon-color: #575d82 !important;
+  --mat-menu-item-hover-state-layer-color: rgba(20, 22, 46, 0.08) !important;
+  --mat-menu-item-focus-state-layer-color: rgba(20, 22, 46, 0.12) !important;
+  --mat-menu-divider-color: #c9cde6 !important;
+  --mat-dialog-container-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-dialog-subhead-color: #14162e !important;
+  --mat-dialog-supporting-text-color: #575d82 !important;
+  --mat-select-panel-background-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-select-enabled-trigger-text-color: #14162e !important;
+  --mat-select-placeholder-text-color: #575d82 !important;
+  --mat-select-enabled-arrow-color: #575d82 !important;
+  --mat-select-focused-arrow-color: #5563e0 !important;
+  --mat-autocomplete-background-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-option-label-text-color: #14162e !important;
+  --mat-option-selected-state-label-text-color: #5563e0 !important;
+  --mat-option-hover-state-layer-color: rgba(20, 22, 46, 0.08) !important;
+  --mat-option-focus-state-layer-color: rgba(20, 22, 46, 0.12) !important;
+  --mat-option-selected-state-layer-color: rgba(85, 99, 224, 0.12) !important;
+  --mat-tooltip-container-color: #2a2d45 !important;
+  --mat-tooltip-supporting-text-color: #f3f5ff !important;
+  --mat-snack-bar-container-color: #2a2d45 !important;
+  --mat-snack-bar-supporting-text-color: #f3f5ff !important;
+  --mat-snack-bar-button-color: #b6c4ff !important;
+  --mat-card-elevated-container-color: rgba(255, 255, 255, 0.55) !important;
+  --mat-card-outlined-container-color: rgba(247, 248, 254, 0.55) !important;
+  --mat-card-filled-container-color: rgba(225, 229, 244, 0.55) !important;
+  --mat-card-outlined-outline-color: #c9cde6 !important;
+  --mat-card-subtitle-text-color: #575d82 !important;
+  --mat-button-filled-container-color: #5563e0 !important;
+  --mat-button-filled-label-text-color: #ffffff !important;
+  --mat-button-protected-container-color: rgba(243, 245, 255, 0.55) !important;
+  --mat-button-protected-label-text-color: #5563e0 !important;
+  --mat-button-outlined-label-text-color: #5563e0 !important;
+  --mat-button-outlined-outline-color: #7a80a6 !important;
+  --mat-button-text-label-text-color: #5563e0 !important;
+  --mat-button-tonal-container-color: #c4f3ea !important;
+  --mat-button-tonal-label-text-color: #00382f !important;
+  --mat-ripple-color: rgba(20, 22, 46, 0.1) !important;
+  --mat-icon-button-state-layer-color: #14162e !important;
+  --mat-icon-button-ripple-color: rgba(20, 22, 46, 0.12) !important;
+  --mat-focus-indicator-border-color: #5563e0 !important;
+  --mat-checkbox-label-text-color: #14162e !important;
+  --mat-checkbox-selected-icon-color: #5563e0 !important;
+  --mat-checkbox-selected-focus-icon-color: #5563e0 !important;
+  --mat-checkbox-selected-hover-icon-color: #5563e0 !important;
+  --mat-checkbox-selected-pressed-icon-color: #5563e0 !important;
+  --mat-checkbox-selected-checkmark-color: #ffffff !important;
+  --mat-checkbox-unselected-icon-color: #575d82 !important;
+  --mat-slide-toggle-selected-track-color: #5563e0 !important;
+  --mat-slide-toggle-selected-handle-color: #ffffff !important;
+  --mat-slide-toggle-unselected-track-color: #e1e5f4 !important;
+  --mat-slide-toggle-unselected-handle-color: #7a80a6 !important;
+  --mat-slide-toggle-label-text-color: #14162e !important;
+  --mat-progress-spinner-active-indicator-color: #5563e0 !important;
+  --mat-slider-active-track-color: #5563e0 !important;
+  --mat-slider-handle-color: #5563e0 !important;
+  --mat-slider-inactive-track-color: #e1e5f4 !important;
+  --mat-list-list-item-label-text-color: #14162e !important;
+  --mat-list-list-item-supporting-text-color: #575d82 !important;
+  --mat-list-list-item-leading-icon-color: #575d82 !important;
+}
+
+body {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+mw-conversation-container {
+  --conv-container-host-bg-color: rgba(247, 248, 254, 0.55) !important;
+  --conversation-rbm-color: #575d82 !important;
+}
+
+mw-main-nav {
+  --main-nav-host-bg-color: rgba(238, 241, 250, 0.2) !important;
+  --main-nav-host-border-color: #c9cde6 !important;
+  --main-nav-header-color: #14162e !important;
+  --main-nav-header-menu-color: #575d82 !important;
+}
+
+mw-main-nav-toolbar {
+  --toolbar-bg-color: rgba(238, 241, 250, 0.978) !important;
+}
+
+mws-toolbar {
+  --toolbar-bg-color: rgba(247, 248, 254, 0.978) !important;
+}
+
+mws-header {
+  --header-bg-color: rgba(247, 248, 254, 0.978) !important;
+  --header-color: #14162e !important;
+}
+
+mw-branded-header {
+  --branded-header-bg-color: transparent !important;
+  --branded-header-border-color: #c9cde6 !important;
+}
+
+mw-nav-drawer {
+  --nav-drawer-bg-color: rgba(243, 245, 255, 0.978) !important;
+  --nav-drawer-border-color: #c9cde6 !important;
+  --nav-drawer-color: #14162e !important;
+}
+
+mw-nav-drawer-item {
+  --nav-drawer-item-hover-bg-color: rgba(20, 22, 46, 0.08) !important;
+}
+
+mw-main-landing {
+  --main-landing-host-bg-color: rgba(247, 248, 254, 0.55) !important;
+}
+
+mw-landing-page-header {
+  --landing-page-header-bg-color: transparent !important;
+}
+
+mw-new-conversation-container {
+  --new-conversation-bg-color: rgba(247, 248, 254, 0.55) !important;
+  --contacts-load-more-bg-color: rgba(20, 22, 46, 0.08) !important;
+}
+
+mw-new-conversation-sub-header {
+  --new-conv-sub-header-bg-color: transparent !important;
+  --new-conv-sub-header-label-color: #575d82 !important;
+}
+
+mw-contact-chips-input {
+  --contact-chips-input-bg-color: transparent !important;
+  --new-conv-sub-header-input-color: #14162e !important;
+}
+
+mw-contact-row {
+  --contact-row-hover-bg-color: rgba(20, 22, 46, 0.08) !important;
+  --contact-row-checked-bg-color: #dfe2ff !important;
+}
+
+mws-message-compose {
+  --input-bg-color: rgba(255, 255, 255, 0.55) !important;
+  --input-color: #14162e !important;
+  --input-bg-fade-color: transparent !important;
+  --input-bg-transparent-fade-color: transparent !important;
+  --input-reply-header-container-color: rgba(20, 22, 46, 0.08) !important;
+}
+
+mws-message-part-content {
+  --incoming-bg-color: rgba(232, 235, 247, 0.978) !important;
+  --rcs-incoming-bg-color: rgba(232, 235, 247, 0.978) !important;
+  --xms-outgoing-bg-color: #dfe2ff !important;
+  --xms-outgoing-color: #1d2152 !important;
+  --rcs-outgoing-bg-color: #5563e0 !important;
+  --rcs-outgoing-color: #ffffff !important;
+  --empty-bg-color: transparent !important;
+}
+
+mws-conversation-list-item {
+  --list-grey-hover-bg-color: rgba(20, 22, 46, 0.08) !important;
+  --list-grey-selected-bg-color: rgba(85, 99, 224, 0.16) !important;
+  --conv-name-color: #14162e !important;
+  --conv-snippet-color: #575d82 !important;
+  --conv-list-selected-indicator-bg-color: #5563e0 !important;
+  --conv-list-item-edit-mode-bg-color: rgba(85, 99, 224, 0.2) !important;
+  --conv-list-item-checked-avatar-bg-color: #5563e0 !important;
+}
+
+mws-conversations-list {
+  --conversations-load-more-bg-color: transparent !important;
+  --conversations-load-more-color: #14162e !important;
+}
+
+mws-messages-list {
+  --messages-load-more-bg-color: rgba(20, 22, 46, 0.08) !important;
+  --messages-floating-pill-bg-color: rgba(243, 245, 255, 0.978) !important;
+  --typing-indicator-row-color: #575d82 !important;
+}
+
+mws-picker-wrapper,
+mw-reactions-picker-wrapper {
+  --box-bg-color: rgba(243, 245, 255, 0.978) !important;
+  --picker-tab-focus-bg-color: rgba(20, 22, 46, 0.08) !important;
+}
+
+mws-dialog {
+  --dialog-background-color: rgba(243, 245, 255, 0.978) !important;
+  --dialog-section-bg-color: rgba(255, 255, 255, 0.978) !important;
+}
+
+mws-inline-emoji-suggestions {
+  --suggestions-list-bg-color: rgba(243, 245, 255, 0.978) !important;
+  --suggestion-selected-bg-color: rgba(20, 22, 46, 0.08) !important;
+}
+
+mws-mentions-list {
+  --mentions-list-bg-color: rgba(243, 245, 255, 0.978) !important;
+  --mention-selected-bg-color: rgba(20, 22, 46, 0.08) !important;
+}
+
+mw-message-reactions-display {
+  --reaction-bg-color: rgba(243, 245, 255, 0.978) !important;
+}
+
+mws-link-preview-decorator {
+  --link-preview-background-color: rgba(243, 245, 255, 0.978) !important;
+}
+
+mws-side-panel-container {
+  --side-panel-bg-color: rgba(243, 245, 255, 0.55) !important;
+}
+
+mws-compose-readonly {
+  --compose-readonly-bg-color: rgba(232, 235, 247, 0.55) !important;
+}
+
+mw-settings-container {
+  --settings-bg-color: rgba(247, 248, 254, 0.55) !important;
+}
+
+mw-conversation-loading {
+  --conversation-loading-bg-color: transparent !important;
+}
+
+mw-pair-container {
+  --pair-bg-color: rgba(247, 248, 254, 0.55) !important;
+}
+
+mw-authentication-container,
+mw-authentication-instructions {
+  --authentication-bg-color: rgba(247, 248, 254, 0.55) !important;
+}
+
+mw-unable-to-connect-container {
+  --unable-to-connect-bg-color: rgba(247, 248, 254, 0.55) !important;
+}
+
+mw-welcome-page-container {
+  --welcome-page-bg-color: rgba(247, 248, 254, 0.55) !important;
+}
+
+mw-messages-setup {
+  --messages-setup-background-color: rgba(247, 248, 254, 0.55) !important;
+}
+
+mw-update-bugle-container {
+  --update-bugle-bg-color: rgba(247, 248, 254, 0.55) !important;
+}
+
+.cdk-overlay-container,
+mws-dialog,
+mw-nav-drawer {
+  --mat-sys-background: rgba(247, 248, 254, 0.978) !important;
+  --mat-sys-surface: rgba(247, 248, 254, 0.978) !important;
+  --mat-sys-surface-variant: rgba(225, 228, 245, 0.978) !important;
+  --mat-sys-surface-container-lowest: rgba(255, 255, 255, 0.978) !important;
+  --mat-sys-surface-container-low: rgba(243, 245, 255, 0.978) !important;
+  --mat-sys-surface-container: rgba(238, 241, 250, 0.978) !important;
+  --mat-sys-surface-container-high: rgba(232, 235, 247, 0.978) !important;
+  --mat-sys-surface-container-highest: rgba(225, 229, 244, 0.978) !important;
+  --mat-sys-surface-dim: rgba(217, 218, 223, 0.978) !important;
+  --mat-sys-surface-bright: rgba(247, 248, 254, 0.978) !important;
+  --gm3-sys-color-background: rgba(247, 248, 254, 0.978) !important;
+  --gm3-sys-color-surface: rgba(247, 248, 254, 0.978) !important;
+  --gm3-sys-color-surface-variant: rgba(225, 228, 245, 0.978) !important;
+  --gm3-sys-color-surface-container-lowest: rgba(255, 255, 255, 0.978) !important;
+  --gm3-sys-color-surface-container-low: rgba(243, 245, 255, 0.978) !important;
+  --gm3-sys-color-surface-container: rgba(238, 241, 250, 0.978) !important;
+  --gm3-sys-color-surface-container-high: rgba(232, 235, 247, 0.978) !important;
+  --gm3-sys-color-surface-container-highest: rgba(225, 229, 244, 0.978) !important;
+  --gm3-sys-color-surface-dim: rgba(217, 218, 223, 0.978) !important;
+  --gm3-sys-color-surface-bright: rgba(247, 248, 254, 0.978) !important;
+  --cal-sys-color-background: rgba(247, 248, 254, 0.978) !important;
+  --cal-sys-color-surface: rgba(247, 248, 254, 0.978) !important;
+  --cal-sys-color-surface-variant: rgba(225, 228, 245, 0.978) !important;
+  --cal-sys-color-surface-container-lowest: rgba(255, 255, 255, 0.978) !important;
+  --cal-sys-color-surface-container-low: rgba(243, 245, 255, 0.978) !important;
+  --cal-sys-color-surface-container: rgba(238, 241, 250, 0.978) !important;
+  --cal-sys-color-surface-container-high: rgba(232, 235, 247, 0.978) !important;
+  --cal-sys-color-surface-container-highest: rgba(225, 229, 244, 0.978) !important;
+  --cal-sys-color-surface-dim: rgba(217, 218, 223, 0.978) !important;
+  --cal-sys-color-surface-bright: rgba(247, 248, 254, 0.978) !important;
+  --mat-menu-container-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-dialog-container-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-select-panel-background-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-autocomplete-background-color: rgba(243, 245, 255, 0.978) !important;
+}
+
+.mat-mdc-menu-panel,
+.mat-mdc-select-panel,
+.mat-mdc-autocomplete-panel,
+.mat-mdc-dialog-surface,
+.mdc-menu-surface {
+  background-color: rgba(243, 245, 255, 0.978) !important;
+}

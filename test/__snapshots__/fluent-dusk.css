@@ -1,0 +1,528 @@
+/* Vitrine theme for outlook: builtin:vitrine-dusk, dark, opacity 0.78, adapters fluent */
+:root {
+  --vitrine-primary: #8c9bff !important;
+  --vitrine-on-primary: #0b0d2e !important;
+  --vitrine-primary-container: #2b3480 !important;
+  --vitrine-on-primary-container: #dfe2ff !important;
+  --vitrine-secondary: #3fe0c9 !important;
+  --vitrine-on-secondary: #00382f !important;
+  --vitrine-secondary-container: #0f4a43 !important;
+  --vitrine-on-secondary-container: #b8f5ea !important;
+  --vitrine-tertiary: #d57cf5 !important;
+  --vitrine-on-tertiary: #3a0f52 !important;
+  --vitrine-error: #ffb4ab !important;
+  --vitrine-on-error: #690005 !important;
+  --vitrine-background: #0d0f27 !important;
+  --vitrine-on-background: #f3f5ff !important;
+  --vitrine-surface: #0d0f27 !important;
+  --vitrine-on-surface: #f3f5ff !important;
+  --vitrine-surface-variant: #2a2f5e !important;
+  --vitrine-on-surface-variant: #aeb4d8 !important;
+  --vitrine-surface-container-lowest: #07081a !important;
+  --vitrine-surface-container-low: #12152f !important;
+  --vitrine-surface-container: #161a38 !important;
+  --vitrine-surface-container-high: #1d2152 !important;
+  --vitrine-surface-container-highest: #272c63 !important;
+  --vitrine-outline: #7a80aa !important;
+  --vitrine-outline-variant: #363b6e !important;
+  --vitrine-inverse-surface: #f3f5ff !important;
+  --vitrine-inverse-on-surface: #14162e !important;
+  --vitrine-shadow: #000000 !important;
+  --vitrine-inverse-primary: #4c55b2 !important;
+  --vitrine-error-container: #72342f !important;
+  --vitrine-on-error-container: #ffdad5 !important;
+  --vitrine-tertiary-container: #741590 !important;
+  --vitrine-on-tertiary-container: #f4d9ff !important;
+  --vitrine-glass-0: rgba(13, 15, 39, 0.78) !important;
+  --vitrine-glass-1: rgba(18, 21, 47, 0.2) !important;
+  --vitrine-glass-2: rgba(22, 26, 56, 0.55) !important;
+  --vitrine-glass-3: rgba(29, 33, 82, 0.978) !important;
+  --vitrine-state-hover: rgba(243, 245, 255, 0.08) !important;
+  --vitrine-state-pressed: rgba(243, 245, 255, 0.12) !important;
+  --vitrine-opacity: 0.78 !important;
+  --vitrine-radius: 10px !important;
+  --vitrine-font: "Inter", system-ui, sans-serif !important;
+  --vitrine-mono-font: "JetBrains Mono", ui-monospace, monospace !important;
+  --vitrine-scheme: dark !important;
+}
+
+:root {
+  color-scheme: dark !important;
+  accent-color: #8c9bff !important;
+  scrollbar-color: rgba(174, 180, 216, 0.45) transparent !important;
+  scrollbar-width: thin !important;
+}
+
+html:root {
+  background: rgba(13, 15, 39, 0.78) !important;
+}
+
+html:root[data-vitrine-subframe] {
+  background: transparent !important;
+}
+
+::selection {
+  background-color: #2b3480 !important;
+  color: #dfe2ff !important;
+}
+
+:focus-visible {
+  outline-color: #8c9bff !important;
+}
+
+html,
+body,
+input,
+textarea,
+select,
+button:not([class*="icon" i]):not([class*="symbol" i]) {
+  font-family: "Inter", system-ui, sans-serif !important;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: "JetBrains Mono", ui-monospace, monospace !important;
+}
+
+:root,
+[class*="fui-FluentProvider"],
+[class*="fai-CopilotProvider"] {
+  --colorNeutralBackground1: rgba(29, 33, 82, 0.55) !important;
+  --colorNeutralBackground1Hover: rgba(58, 62, 106, 0.586) !important;
+  --colorNeutralBackground1Pressed: rgba(72, 75, 116, 0.604) !important;
+  --colorNeutralBackground1Selected: rgba(65, 69, 111, 0.595) !important;
+  --colorNeutralBackground2: rgba(22, 26, 56, 0.55) !important;
+  --colorNeutralBackground2Hover: rgba(52, 56, 83, 0.586) !important;
+  --colorNeutralBackground2Pressed: rgba(66, 70, 96, 0.604) !important;
+  --colorNeutralBackground2Selected: rgba(59, 63, 89, 0.595) !important;
+  --colorNeutralBackground3: rgba(18, 21, 47, 0.55) !important;
+  --colorNeutralBackground3Hover: rgba(49, 52, 75, 0.586) !important;
+  --colorNeutralBackground3Pressed: rgba(63, 66, 88, 0.604) !important;
+  --colorNeutralBackground3Selected: rgba(56, 59, 82, 0.595) !important;
+  --colorNeutralBackground4: rgba(7, 8, 26, 0.2) !important;
+  --colorNeutralBackground4Hover: rgba(79, 80, 95, 0.264) !important;
+  --colorNeutralBackground4Pressed: rgba(103, 104, 119, 0.296) !important;
+  --colorNeutralBackground4Selected: rgba(91, 93, 108, 0.28) !important;
+  --colorNeutralBackground5: rgba(1, 1, 4, 0.2) !important;
+  --colorNeutralBackground5Hover: rgba(74, 75, 80, 0.264) !important;
+  --colorNeutralBackground5Pressed: rgba(99, 100, 106, 0.296) !important;
+  --colorNeutralBackground5Selected: rgba(87, 88, 94, 0.28) !important;
+  --colorNeutralBackground8: rgba(29, 33, 82, 0.55) !important;
+  --colorNeutralCardBackground: rgba(29, 33, 82, 0.55) !important;
+  --colorNeutralCardBackgroundHover: rgba(58, 62, 106, 0.586) !important;
+  --colorNeutralCardBackgroundPressed: rgba(72, 75, 116, 0.604) !important;
+  --colorNeutralCardBackgroundSelected: rgba(65, 69, 111, 0.595) !important;
+  --colorNeutralCardBackgroundDisabled: rgba(243, 245, 255, 0.06) !important;
+  --colorNeutralBackground6: #272c63 !important;
+  --colorNeutralBackground7: transparent !important;
+  --colorNeutralBackground7Hover: rgba(243, 245, 255, 0.08) !important;
+  --colorNeutralBackground7Pressed: rgba(243, 245, 255, 0.12) !important;
+  --colorNeutralBackground7Selected: transparent !important;
+  --colorNeutralBackgroundAlpha: rgba(13, 15, 39, 0.5) !important;
+  --colorNeutralBackgroundAlpha2: rgba(13, 15, 39, 0.75) !important;
+  --colorNeutralBackgroundInverted: #f3f5ff !important;
+  --colorNeutralBackgroundInvertedHover: #e1e3ee !important;
+  --colorNeutralBackgroundInvertedPressed: #d8dae6 !important;
+  --colorNeutralBackgroundInvertedSelected: #dddfea !important;
+  --colorNeutralBackgroundStatic: #f3f5ff !important;
+  --colorNeutralBackgroundDisabled: rgba(243, 245, 255, 0.06) !important;
+  --colorNeutralBackgroundDisabled2: rgba(243, 245, 255, 0.04) !important;
+  --colorNeutralBackgroundInvertedDisabled: rgba(20, 22, 46, 0.1) !important;
+  --colorNeutralStencil1: #272c63 !important;
+  --colorNeutralStencil2: #1d2152 !important;
+  --colorNeutralStencil1Alpha: rgba(243, 245, 255, 0.1) !important;
+  --colorNeutralStencil2Alpha: rgba(243, 245, 255, 0.05) !important;
+  --colorBackgroundOverlay: rgba(0, 0, 0, 0.5) !important;
+  --colorScrollbarOverlay: rgba(174, 180, 216, 0.5) !important;
+  --colorSubtleBackground: transparent !important;
+  --colorSubtleBackgroundHover: rgba(243, 245, 255, 0.08) !important;
+  --colorSubtleBackgroundPressed: rgba(243, 245, 255, 0.12) !important;
+  --colorSubtleBackgroundSelected: rgba(243, 245, 255, 0.1) !important;
+  --colorSubtleBackgroundLightAlphaHover: rgba(243, 245, 255, 0.08) !important;
+  --colorSubtleBackgroundLightAlphaPressed: rgba(243, 245, 255, 0.12) !important;
+  --colorSubtleBackgroundLightAlphaSelected: rgba(243, 245, 255, 0.1) !important;
+  --colorTransparentBackground: transparent !important;
+  --colorTransparentBackgroundHover: transparent !important;
+  --colorTransparentBackgroundPressed: transparent !important;
+  --colorTransparentBackgroundSelected: transparent !important;
+  --colorBrandBackground: #8c9bff !important;
+  --colorBrandBackgroundHover: #8290ee !important;
+  --colorBrandBackgroundPressed: #7d8ae6 !important;
+  --colorBrandBackgroundSelected: #7f8dea !important;
+  --colorCompoundBrandBackground: #8c9bff !important;
+  --colorCompoundBrandBackgroundHover: #8290ee !important;
+  --colorCompoundBrandBackgroundPressed: #7d8ae6 !important;
+  --colorBrandBackgroundStatic: #8c9bff !important;
+  --colorBrandBackground3Static: #5d68ae !important;
+  --colorBrandBackground4Static: #3b4271 !important;
+  --colorBrandBackground2: #2b3480 !important;
+  --colorBrandBackground2Hover: #39428a !important;
+  --colorBrandBackground2Pressed: #41498f !important;
+  --colorBrandBackgroundInverted: #0b0d2e !important;
+  --colorBrandBackgroundInvertedHover: #15183f !important;
+  --colorBrandBackgroundInvertedPressed: #1a1e47 !important;
+  --colorBrandBackgroundInvertedSelected: #181b43 !important;
+  --colorNeutralForeground1: #f3f5ff !important;
+  --colorNeutralForeground1Hover: #f3f5ff !important;
+  --colorNeutralForeground1Pressed: #f3f5ff !important;
+  --colorNeutralForeground1Selected: #f3f5ff !important;
+  --colorNeutralForeground2: #d3d7ee !important;
+  --colorNeutralForeground2Hover: #f3f5ff !important;
+  --colorNeutralForeground2Pressed: #f3f5ff !important;
+  --colorNeutralForeground2Selected: #f3f5ff !important;
+  --colorNeutralForeground2BrandHover: #8c9bff !important;
+  --colorNeutralForeground2BrandSelected: #8c9bff !important;
+  --colorNeutralForeground2BrandPressed: #9faeff !important;
+  --colorNeutralForeground3: #aeb4d8 !important;
+  --colorNeutralForeground3Hover: #d3d7ee !important;
+  --colorNeutralForeground3Pressed: #d3d7ee !important;
+  --colorNeutralForeground3Selected: #d3d7ee !important;
+  --colorNeutralForeground3BrandHover: #8c9bff !important;
+  --colorNeutralForeground3BrandSelected: #8c9bff !important;
+  --colorNeutralForeground3BrandPressed: #9faeff !important;
+  --colorNeutralForeground4: #949ac1 !important;
+  --colorNeutralForeground5: #aeb4d8 !important;
+  --colorNeutralForeground5Hover: #d3d7ee !important;
+  --colorNeutralForeground5Pressed: #d3d7ee !important;
+  --colorNeutralForeground5Selected: #d3d7ee !important;
+  --colorNeutralForegroundDisabled: rgba(243, 245, 255, 0.38) !important;
+  --colorBrandForegroundLink: #8c9bff !important;
+  --colorBrandForegroundLinkSelected: #8c9bff !important;
+  --colorBrandForegroundLinkHover: #9aa9ff !important;
+  --colorBrandForegroundLinkPressed: #a9b7ff !important;
+  --colorNeutralForeground2Link: #d3d7ee !important;
+  --colorNeutralForeground2LinkHover: #f3f5ff !important;
+  --colorNeutralForeground2LinkPressed: #f3f5ff !important;
+  --colorNeutralForeground2LinkSelected: #f3f5ff !important;
+  --colorCompoundBrandForeground1: #8c9bff !important;
+  --colorCompoundBrandForeground1Hover: #97a6ff !important;
+  --colorCompoundBrandForeground1Pressed: #a3b1ff !important;
+  --colorNeutralForegroundOnBrand: #0b0d2e !important;
+  --colorNeutralForegroundInverted: #14162e !important;
+  --colorNeutralForegroundInvertedHover: #14162e !important;
+  --colorNeutralForegroundInvertedPressed: #14162e !important;
+  --colorNeutralForegroundInvertedSelected: #14162e !important;
+  --colorNeutralForegroundInverted2: #14162e !important;
+  --colorNeutralForegroundStaticInverted: #14162e !important;
+  --colorNeutralForegroundInvertedLink: #14162e !important;
+  --colorNeutralForegroundInvertedLinkHover: #14162e !important;
+  --colorNeutralForegroundInvertedLinkPressed: #14162e !important;
+  --colorNeutralForegroundInvertedLinkSelected: #14162e !important;
+  --colorNeutralForegroundInvertedDisabled: rgba(20, 22, 46, 0.4) !important;
+  --colorBrandForeground1: #8c9bff !important;
+  --colorBrandForeground2: #b4bfff !important;
+  --colorBrandForeground2Hover: #c5cdff !important;
+  --colorBrandForeground2Pressed: #dfe2ff !important;
+  --colorBrandForegroundInverted: #4c55b2 !important;
+  --colorBrandForegroundInvertedHover: #4c55b2 !important;
+  --colorBrandForegroundInvertedPressed: #404895 !important;
+  --colorBrandForegroundOnLight: #4c55b2 !important;
+  --colorBrandForegroundOnLightSelected: #4c55b2 !important;
+  --colorBrandForegroundOnLightHover: #3f4696 !important;
+  --colorBrandForegroundOnLightPressed: #313778 !important;
+  --colorNeutralStrokeAccessible: #7a80aa !important;
+  --colorNeutralStrokeAccessibleHover: #9196bb !important;
+  --colorNeutralStrokeAccessiblePressed: #a2a8c8 !important;
+  --colorNeutralStrokeAccessibleSelected: #8c9bff !important;
+  --colorNeutralStroke1: #363b6e !important;
+  --colorNeutralStroke1Hover: #4d5383 !important;
+  --colorNeutralStroke1Pressed: #5a608f !important;
+  --colorNeutralStroke1Selected: #535989 !important;
+  --colorNeutralStroke2: rgba(54, 59, 110, 0.75) !important;
+  --colorNeutralStroke3: rgba(54, 59, 110, 0.5) !important;
+  --colorNeutralStroke4: rgba(54, 59, 110, 0.6) !important;
+  --colorNeutralStroke4Selected: rgba(54, 59, 110, 0.6) !important;
+  --colorNeutralStroke4Hover: rgba(54, 59, 110, 0.8) !important;
+  --colorNeutralStroke4Pressed: rgba(54, 59, 110, 0.95) !important;
+  --colorNeutralStrokeSubtle: rgba(54, 59, 110, 0.5) !important;
+  --colorNeutralStrokeOnBrand: #0d0f27 !important;
+  --colorNeutralStrokeOnBrand2: #0b0d2e !important;
+  --colorNeutralStrokeOnBrand2Hover: #0b0d2e !important;
+  --colorNeutralStrokeOnBrand2Pressed: #0b0d2e !important;
+  --colorNeutralStrokeOnBrand2Selected: #0b0d2e !important;
+  --colorBrandStroke1: #8c9bff !important;
+  --colorBrandStroke2: #2b3480 !important;
+  --colorBrandStroke2Contrast: #2b3480 !important;
+  --colorBrandStroke2Hover: #4a57ab !important;
+  --colorBrandStroke2Pressed: #8c9bff !important;
+  --colorCompoundBrandStroke: #8c9bff !important;
+  --colorCompoundBrandStrokeHover: #97a6ff !important;
+  --colorCompoundBrandStrokePressed: #a3b1ff !important;
+  --colorNeutralStrokeDisabled: rgba(243, 245, 255, 0.12) !important;
+  --colorNeutralStrokeDisabled2: rgba(243, 245, 255, 0.08) !important;
+  --colorNeutralStrokeInvertedDisabled: rgba(20, 22, 46, 0.4) !important;
+  --colorNeutralStrokeAlpha: rgba(243, 245, 255, 0.08) !important;
+  --colorStrokeFocus1: #0d0f27 !important;
+  --colorStrokeFocus2: #8c9bff !important;
+  --colorStatusDangerBackground1: #72342f !important;
+  --colorStatusDangerBackground2: #a25f58 !important;
+  --colorStatusDangerBackground3: #ffb4ab !important;
+  --colorStatusDangerBackground3Hover: #f3a69e !important;
+  --colorStatusDangerBackground3Pressed: #ed9e97 !important;
+  --colorStatusDangerForeground1: #ffb4ab !important;
+  --colorStatusDangerForeground3: #ffb4ab !important;
+  --colorStatusDangerBorderActive: #ffb4ab !important;
+  --colorStatusDangerBorder2: #ffb4ab !important;
+  --colorStatusDangerForeground2: #ffdad5 !important;
+  --colorStatusDangerForegroundInverted: #8d4c45 !important;
+  --colorStatusDangerBorder1: #a9655e !important;
+  --colorPaletteRedBackground1: #72342f !important;
+  --colorPaletteRedBackground2: #a25f58 !important;
+  --colorPaletteRedBackground3: #ffb4ab !important;
+  --colorPaletteRedBackground3Hover: #f3a69e !important;
+  --colorPaletteRedBackground3Pressed: #ed9e97 !important;
+  --colorPaletteRedForeground1: #ffb4ab !important;
+  --colorPaletteRedForeground3: #ffb4ab !important;
+  --colorPaletteRedBorderActive: #ffb4ab !important;
+  --colorPaletteRedBorder2: #ffb4ab !important;
+  --colorPaletteRedForeground2: #ffdad5 !important;
+  --colorPaletteRedForegroundInverted: #8d4c45 !important;
+  --colorPaletteRedBorder1: #a9655e !important;
+  --colorNeutralShadowAmbient: rgba(0, 0, 0, 0.24) !important;
+  --colorNeutralShadowKey: rgba(0, 0, 0, 0.28) !important;
+  --colorNeutralShadowAmbientLighter: rgba(0, 0, 0, 0.12) !important;
+  --colorNeutralShadowKeyLighter: rgba(0, 0, 0, 0.14) !important;
+  --colorNeutralShadowAmbientDarker: rgba(0, 0, 0, 0.4) !important;
+  --colorNeutralShadowKeyDarker: rgba(0, 0, 0, 0.48) !important;
+  --colorBrandShadowAmbient: rgba(0, 0, 0, 0.3) !important;
+  --colorBrandShadowKey: rgba(0, 0, 0, 0.25) !important;
+  --shadow2: 0 0 2px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.28) !important;
+  --shadow2Brand: 0 0 2px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+  --shadow4: 0 0 2px rgba(0, 0, 0, 0.24), 0 2px 4px rgba(0, 0, 0, 0.28) !important;
+  --shadow4Brand: 0 0 2px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.25) !important;
+  --shadow8: 0 0 2px rgba(0, 0, 0, 0.24), 0 4px 8px rgba(0, 0, 0, 0.28) !important;
+  --shadow8Brand: 0 0 2px rgba(0, 0, 0, 0.3), 0 4px 8px rgba(0, 0, 0, 0.25) !important;
+  --shadow16: 0 0 2px rgba(0, 0, 0, 0.24), 0 8px 16px rgba(0, 0, 0, 0.28) !important;
+  --shadow16Brand: 0 0 2px rgba(0, 0, 0, 0.3), 0 8px 16px rgba(0, 0, 0, 0.25) !important;
+  --shadow28: 0 0 8px rgba(0, 0, 0, 0.24), 0 14px 28px rgba(0, 0, 0, 0.28) !important;
+  --shadow28Brand: 0 0 8px rgba(0, 0, 0, 0.3), 0 14px 28px rgba(0, 0, 0, 0.25) !important;
+  --shadow64: 0 0 8px rgba(0, 0, 0, 0.24), 0 32px 64px rgba(0, 0, 0, 0.28) !important;
+  --shadow64Brand: 0 0 8px rgba(0, 0, 0, 0.3), 0 32px 64px rgba(0, 0, 0, 0.25) !important;
+  --colorDefaultBackground1: rgba(29, 33, 82, 0.55) !important;
+  --colorDefaultBackground2: rgba(22, 26, 56, 0.55) !important;
+  --colorDefaultBackground3: rgba(18, 21, 47, 0.55) !important;
+  --colorDefaultBackground4: rgba(7, 8, 26, 0.2) !important;
+  --colorDefaultBackground5: rgba(1, 1, 4, 0.2) !important;
+  --colorDefaultBackground6: #272c63 !important;
+  --colorDefaultBackground7: rgba(22, 26, 56, 0.2) !important;
+  --backgroundCanvas: transparent !important;
+  --colorNeutralBackgroundCanvas: transparent !important;
+  --colorNeutralBackgroundLayout: transparent !important;
+  --colorNeutralBackgroundSubtle: transparent !important;
+  --colorTeamsBrand1Hover: #8290ee !important;
+  --colorTeamsBrand1Pressed: #7d8ae6 !important;
+  --colorTeamsBrand1Selected: #7f8dea !important;
+  --colorAvatar: #dfe2ff !important;
+  --colorAvatarBackground: #2b3480 !important;
+  --chatThemeMyBubbleBackground: rgba(43, 52, 128, 0.978) !important;
+  --colorTeamsNeutralStrokeSubtleAlpha: rgba(54, 59, 110, 0.5) !important;
+  --colorTeamsButtonCompositeHoverShadow1: rgba(140, 155, 255, 0.05) !important;
+  --colorTeamsButtonCompositeHoverShadow2: rgba(140, 155, 255, 0.08) !important;
+  --colorTeamsButtonCompositeHoverShadow3: rgba(213, 124, 245, 0.08) !important;
+  --colorTeamsButtonCompositeHoverShadow4: rgba(63, 224, 201, 0.08) !important;
+  --colorTeamsButtonCompositeFocusShadow1: rgba(140, 155, 255, 0.1) !important;
+  --colorTeamsButtonCompositeFocusShadow2: rgba(140, 155, 255, 0.15) !important;
+  --colorTeamsButtonCompositeFocusShadow3: rgba(213, 124, 245, 0.1) !important;
+  --colorTeamsButtonCompositeFocusShadow4: rgba(63, 224, 201, 0.1) !important;
+  --colorTeamsCompositeHoverShadow1: rgba(140, 155, 255, 0.1) !important;
+  --colorTeamsCompositeHoverShadow2: rgba(140, 155, 255, 0.06) !important;
+  --colorTeamsCompositeHoverShadow3: rgba(213, 124, 245, 0.1) !important;
+  --colorTeamsCompositeHoverShadow4: rgba(63, 224, 201, 0.05) !important;
+  --colorTeamsCompositeActiveShadow1: rgba(140, 155, 255, 0.2) !important;
+  --colorTeamsCompositeActiveShadow2: rgba(140, 155, 255, 0.12) !important;
+  --colorTeamsCompositeActiveShadow3: rgba(213, 124, 245, 0.2) !important;
+  --colorTeamsCompositeActiveShadow4: rgba(63, 224, 201, 0.2) !important;
+  --neutralPrimarySurface: rgba(29, 33, 82, 0.55) !important;
+  --neutralSecondarySurface: rgba(18, 21, 47, 0.55) !important;
+  --neutralTertiarySurface: rgba(7, 8, 26, 0.2) !important;
+  --headerBackground: rgba(7, 8, 26, 0.2) !important;
+  --headerBackgroundSearch: rgba(7, 8, 26, 0.2) !important;
+  --headerButtonsBackground: transparent !important;
+  --headerButtonsBackgroundSearch: transparent !important;
+  --headerButtonsBackgroundHover: rgba(243, 245, 255, 0.08) !important;
+  --headerButtonsBackgroundSearchHover: rgba(243, 245, 255, 0.08) !important;
+  --headerSearchFiltersHover: rgba(243, 245, 255, 0.08) !important;
+  --headerTextIcons: #f3f5ff !important;
+  --headerBrandText: #f3f5ff !important;
+  --headerSearchIcon: #f3f5ff !important;
+  --headerSearchBoxBackground: rgba(39, 44, 99, 0.55) !important;
+  --headerSearchBoxIcon: #aeb4d8 !important;
+  --headerSearchPlaceholderText: #aeb4d8 !important;
+  --headerSearchButtonBackground: #8c9bff !important;
+  --headerSearchFilters: #8c9bff !important;
+  --headerBadgeBackground: #8c9bff !important;
+  --headerSearchButtonBackgroundHover: #8290ee !important;
+  --headerSearchButtonIcon: #0b0d2e !important;
+  --headerBadgeText: #0b0d2e !important;
+  --themePrimary: #8c9bff !important;
+  --themeSecondary: #7783db !important;
+  --themeTertiary: #545ea1 !important;
+  --themeDarkAlt: #96a4ff !important;
+  --themeDark: #9faeff !important;
+  --themeDarker: #aebbff !important;
+  --themeLight: rgba(140, 155, 255, 0.3) !important;
+  --themeLighter: rgba(140, 155, 255, 0.18) !important;
+  --themeLighterAlt: rgba(140, 155, 255, 0.08) !important;
+  --themeSecondarySurfaceSelected: rgba(140, 155, 255, 0.18) !important;
+  --neutralLighterAlt: rgba(243, 245, 255, 0.04) !important;
+  --neutralLighter: rgba(243, 245, 255, 0.06) !important;
+  --neutralLight: rgba(243, 245, 255, 0.12) !important;
+  --neutralQuaternaryAlt: #363b6e !important;
+  --neutralQuaternary: #43487a !important;
+  --neutralTertiaryAlt: #505686 !important;
+  --neutralTertiary: #7a80aa !important;
+  --neutralSecondaryAlt: #949ac1 !important;
+  --neutralSecondary: #aeb4d8 !important;
+  --neutralPrimaryAlt: #d7dbef !important;
+  --neutralPrimary: #f3f5ff !important;
+  --neutralDark: #f3f5ff !important;
+  --richUserContentBackground: transparent !important;
+  --composeNeutralBackground: transparent !important;
+  --composeNeutralLighterBackground: transparent !important;
+  --readingPaneCardBorder: #363b6e !important;
+  --readingPaneCardFocusBorder: #8c9bff !important;
+  --borderRadiusSmall: 3px !important;
+  --borderRadiusMedium: 5px !important;
+  --borderRadiusLarge: 8px !important;
+  --borderRadiusXLarge: 10px !important;
+  --borderRadius2XLarge: 15px !important;
+  --borderRadius3XLarge: 20px !important;
+  --fontFamilyBase: "Inter", system-ui, sans-serif !important;
+  --fontFamilyNumeric: "Inter", system-ui, sans-serif !important;
+  --fontFamilyMonospace: "JetBrains Mono", ui-monospace, monospace !important;
+}
+
+:root {
+  --ck-color-base-background: transparent !important;
+  --ck-color-base-foreground: rgba(29, 33, 82, 0.978) !important;
+  --ck-color-base-border: #363b6e !important;
+  --ck-color-base-text: #f3f5ff !important;
+  --ck-color-text: #f3f5ff !important;
+  --ck-color-input-text: #f3f5ff !important;
+  --ck-color-base-focus: #8c9bff !important;
+  --ck-color-focus-border: #8c9bff !important;
+  --ck-color-base-active: #8c9bff !important;
+  --ck-color-link-default: #8c9bff !important;
+  --ck-color-base-active-focus: #9aa9ff !important;
+  --ck-color-base-error: #ffb4ab !important;
+  --ck-color-focus-outer-shadow: rgba(140, 155, 255, 0.3) !important;
+  --ck-color-focus-disabled-shadow: rgba(140, 155, 255, 0.3) !important;
+  --ck-color-focus-error-shadow: rgba(255, 180, 171, 0.3) !important;
+  --ck-color-shadow-drop: rgba(0, 0, 0, 0.15) !important;
+  --ck-color-shadow-drop-active: rgba(0, 0, 0, 0.2) !important;
+  --ck-color-shadow-inner: rgba(0, 0, 0, 0.1) !important;
+  --ck-color-engine-placeholder-text: #aeb4d8 !important;
+  --ck-color-link-selected-background: rgba(140, 155, 255, 0.1) !important;
+  --ck-color-toolbar-background: rgba(29, 33, 82, 0.978) !important;
+  --ck-color-dropdown-panel-background: rgba(29, 33, 82, 0.978) !important;
+  --ck-color-panel-background: rgba(29, 33, 82, 0.978) !important;
+  --ck-color-list-background: rgba(29, 33, 82, 0.978) !important;
+  --ck-color-toolbar-border: #363b6e !important;
+  --ck-color-dropdown-panel-border: #363b6e !important;
+  --ck-color-panel-border: #363b6e !important;
+  --ck-color-input-border: #363b6e !important;
+  --ck-color-input-background: transparent !important;
+  --ck-color-list-button-hover-background: rgba(243, 245, 255, 0.08) !important;
+  --ck-color-button-default-hover-background: rgba(243, 245, 255, 0.08) !important;
+  --ck-color-list-button-on-background: #2b3480 !important;
+  --ck-color-button-on-background: #2b3480 !important;
+  --ck-color-list-button-on-text: #dfe2ff !important;
+  --ck-color-button-on-color: #dfe2ff !important;
+  --ck-color-tooltip-background: #f3f5ff !important;
+  --ck-color-tooltip-text: #14162e !important;
+  --ck-color-mention-background: rgba(140, 155, 255, 0.16) !important;
+  --ck-color-mention-text: #8c9bff !important;
+}
+
+[data-portal-node][class*="fui-FluentProvider"],
+[data-portal-node] [class*="fui-FluentProvider"] {
+  --colorNeutralBackground1: rgba(29, 33, 82, 0.978) !important;
+  --colorNeutralBackground1Hover: rgba(46, 50, 96, 0.98) !important;
+  --colorNeutralBackground1Pressed: rgba(55, 59, 103, 0.981) !important;
+  --colorNeutralBackground1Selected: rgba(51, 55, 100, 0.98) !important;
+  --colorNeutralBackground2: rgba(22, 26, 56, 0.978) !important;
+  --colorNeutralBackground2Hover: rgba(40, 44, 72, 0.98) !important;
+  --colorNeutralBackground2Pressed: rgba(49, 53, 80, 0.981) !important;
+  --colorNeutralBackground2Selected: rgba(45, 48, 76, 0.98) !important;
+  --colorNeutralBackground3: rgba(18, 21, 47, 0.978) !important;
+  --colorNeutralBackground3Hover: rgba(36, 39, 64, 0.98) !important;
+  --colorNeutralBackground3Pressed: rgba(46, 48, 72, 0.981) !important;
+  --colorNeutralBackground3Selected: rgba(41, 44, 68, 0.98) !important;
+  --colorNeutralBackground4: rgba(7, 8, 26, 0.978) !important;
+  --colorNeutralBackground4Hover: rgba(26, 27, 45, 0.98) !important;
+  --colorNeutralBackground4Pressed: rgba(36, 37, 54, 0.981) !important;
+  --colorNeutralBackground4Selected: rgba(31, 32, 49, 0.98) !important;
+  --colorNeutralBackground5: rgba(1, 1, 4, 0.978) !important;
+  --colorNeutralBackground5Hover: rgba(21, 21, 24, 0.98) !important;
+  --colorNeutralBackground5Pressed: rgba(31, 31, 35, 0.981) !important;
+  --colorNeutralBackground5Selected: rgba(26, 26, 30, 0.98) !important;
+  --colorNeutralBackground8: rgba(29, 33, 82, 0.978) !important;
+  --colorNeutralCardBackground: rgba(29, 33, 82, 0.978) !important;
+  --colorNeutralCardBackgroundHover: rgba(46, 50, 96, 0.98) !important;
+  --colorNeutralCardBackgroundPressed: rgba(55, 59, 103, 0.981) !important;
+  --colorNeutralCardBackgroundSelected: rgba(51, 55, 100, 0.98) !important;
+  --colorNeutralCardBackgroundDisabled: rgba(243, 245, 255, 0.06) !important;
+}
+
+[class*="fui-FluentProvider"]:not(html):not(body):not([data-portal-node]),
+[class*="fai-CopilotProvider"]:not(html):not(body) {
+  background-color: transparent !important;
+}
+
+body,
+#appContainer,
+#root,
+[data-tid="experience-layout"],
+[data-tid="title-bar"],
+[data-tid="app-layout-area--header"],
+#loading-screen,
+#pre-core-title-bar,
+.fui-NavDrawer,
+.fui-InlineDrawer {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+.fui-MenuPopover,
+.fui-DialogSurface,
+.fui-Listbox,
+.ms-Callout-main,
+.ms-ContextualMenu,
+.ms-Dialog-main,
+.ms-Panel-main,
+.ui-dialog {
+  background-color: rgba(29, 33, 82, 0.978) !important;
+}
+
+[data-app-section="MessageList"],
+[data-app-section="NavigationPane"],
+[data-app-section="Ribbon"],
+[data-app-section="MailReadCompose"],
+[data-app-section="ConversationContainer"],
+[data-app-section="CalendarModule"],
+[data-app-section="CalendarModuleSurface"],
+[data-app-section="CalendarSurfaceNavigationToolbar"],
+[data-app-section^="Surface_"],
+[data-app-section^="calendar-view"] {
+  --white: #1d2152 !important;
+}
+
+[data-app-section="MessageList"] [role="listbox"],
+[data-app-section="MessageList"] [role="grid"],
+[data-app-section="MessageList"] [role="option"] {
+  background-color: transparent !important;
+}
+
+[data-app-section="MessageList"] [role="option"]:hover {
+  background-color: rgba(243, 245, 255, 0.08) !important;
+}
+
+[data-app-section="MessageList"] [role="option"][aria-selected="true"] {
+  background-color: rgba(140, 155, 255, 0.16) !important;
+}
+
+.customScrollBar {
+  scrollbar-width: thin !important;
+}

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theme Lab · Vitrine</title>
+<meta name="description" content="Preview how Vitrine maps your desktop palette onto Fluent and Material interfaces, and how its glass layers stack.">
+<link rel="icon" href="vitrine://brand/lab.svg">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="lab.css">
+<script src="lab.js" defer></script>
+</head>
+<!-- gm3-bc25-active mirrors Google Messages: its --mat-sys-* tokens are declared on body.gm3-bc25-active (see tokens.css). -->
+<body class="gm3-bc25-active">
+
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-menu" viewBox="0 0 20 20"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></symbol>
+  <symbol id="i-compose" viewBox="0 0 20 20"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16h9a1.5 1.5 0 0 0 1.5-1.5V11"/><path d="M14.1 3.4a1.4 1.4 0 0 1 2 2L10.5 11l-2.6.6.6-2.6z"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 20 20"><path d="M3.5 11.5 5.3 5a1.4 1.4 0 0 1 1.3-1h6.8a1.4 1.4 0 0 1 1.3 1l1.8 6.5"/><path d="M3.5 11.5V15a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-3.5h-3.8l-1 2H8.3l-1-2z"/></symbol>
+  <symbol id="i-draft" viewBox="0 0 20 20"><path d="M13.2 3.8a1.7 1.7 0 0 1 2.4 0l.6.6a1.7 1.7 0 0 1 0 2.4L7.6 15.4 4 16l.6-3.6z"/><path d="m11.8 5.2 3 3"/></symbol>
+  <symbol id="i-send" viewBox="0 0 20 20"><path d="M3.6 9.3 16.2 3.8a.4.4 0 0 1 .5.5l-5.5 12.6a.4.4 0 0 1-.7 0L8.6 11.4 3.6 10a.4.4 0 0 1 0-.7z"/><path d="m8.6 11.4 3.2-3.2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M10 6.5V10l2.3 1.6"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="3.5" rx="1"/><path d="M4.5 7.5V15a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V7.5M8.2 10.5h3.6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 20 20"><path d="M3.8 5.8h12.4M8 5.8V4.4a.9.9 0 0 1 .9-.9h2.2a.9.9 0 0 1 .9.9v1.4M5.4 5.8l.7 9.5a1.3 1.3 0 0 0 1.3 1.2h5.2a1.3 1.3 0 0 0 1.3-1.2l.7-9.5M8.4 9v4.5M11.6 9v4.5"/></symbol>
+  <symbol id="i-junk" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="m5.4 14.6 9.2-9.2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 20 20"><path d="M3 6.2a1.7 1.7 0 0 1 1.7-1.7h2.9a1.2 1.2 0 0 1 .9.4l1.2 1.4h5.6A1.7 1.7 0 0 1 17 8v6.3a1.7 1.7 0 0 1-1.7 1.7H4.7A1.7 1.7 0 0 1 3 14.3z"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 20 20"><circle cx="5" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="10" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.3" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 20 20"><path d="M8 5 3.5 9.5 8 14"/><path d="M3.5 9.5H12a4.5 4.5 0 0 1 4.5 4.5v1"/></symbol>
+  <symbol id="i-reply-all" viewBox="0 0 20 20"><path d="m10 5.5-4 4 4 4M6 5.5l-4 4 4 4"/><path d="M6 9.5h6.5a4 4 0 0 1 4 4V15"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 20 20"><path d="m12 5 4.5 4.5L12 14"/><path d="M16.5 9.5H8A4.5 4.5 0 0 0 3.5 14v1"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 20 20"><path d="M5 17V3.8"/><path d="M5 4.2h9.2l-2.1 3.4 2.1 3.4H5"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 20 20"><path d="m15.2 9.6-5.4 5.4a3.4 3.4 0 0 1-4.8-4.8l5.9-5.9a2.2 2.2 0 0 1 3.1 3.1l-5.8 5.8a1.1 1.1 0 0 1-1.6-1.6l5.3-5.3"/></symbol>
+  <symbol id="i-mail-read" viewBox="0 0 20 20"><path d="M3 8.6 9.2 4.2a1.4 1.4 0 0 1 1.6 0L17 8.6V15a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15z"/><path d="m3.3 8.8 6.7 4.7 6.7-4.7"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 20 20"><rect x="3" y="4.5" width="14" height="11" rx="1.8"/><path d="m3.6 5.6 6.4 5 6.4-5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M9 4.5 3.5 10 9 15.5M3.5 10h13"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+  <symbol id="i-smile" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M7.3 11.6a3.3 3.3 0 0 0 5.4 0"/><circle cx="7.7" cy="8.3" r=".9" fill="currentColor" stroke="none"/><circle cx="12.3" cy="8.3" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-image" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="12.8" cy="8" r="1.3"/><path d="m3.4 14 3.8-3.8a1 1 0 0 1 1.4 0l4.4 4.4"/><path d="m11.2 12.8 1.4-1.4a1 1 0 0 1 1.4 0l2.6 2.6"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 20 20"><path d="M6.2 3.5h1.6a1 1 0 0 1 .9.7l.8 2.6a1 1 0 0 1-.3 1l-1.3 1.1a8.4 8.4 0 0 0 3.2 3.2l1.1-1.3a1 1 0 0 1 1-.3l2.6.8a1 1 0 0 1 .7.9v1.6a1.6 1.6 0 0 1-1.7 1.6A12.6 12.6 0 0 1 4.6 5.2a1.6 1.6 0 0 1 1.6-1.7z"/></symbol>
+  <symbol id="i-video" viewBox="0 0 20 20"><rect x="2.5" y="5" width="10.5" height="10" rx="2"/><path d="m13 8.7 3.6-2.2a.6.6 0 0 1 .9.5v6a.6.6 0 0 1-.9.5L13 11.3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M10 9v4.2"/><circle cx="10" cy="6.7" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 20 20"><path d="M10 3.5c3.9 0 6.5 2.6 6.5 5.8S13.9 15 10 15c-.8 0-1.6-.1-2.3-.3l-3.4 1.6.9-3a5.4 5.4 0 0 1-1.7-4C3.5 6.1 6.1 3.5 10 3.5z"/></symbol>
+  <symbol id="i-chat-plus" viewBox="0 0 20 20"><path d="M10 3.5c3.9 0 6.5 2.6 6.5 5.8S13.9 15 10 15c-.8 0-1.6-.1-2.3-.3l-3.4 1.6.9-3a5.4 5.4 0 0 1-1.7-4C3.5 6.1 6.1 3.5 10 3.5z"/><path d="M10 6.8v5M7.5 9.3h5"/></symbol>
+  <symbol id="i-swatch" viewBox="0 0 20 20"><path d="M10 3.5a6.5 6.5 0 1 0 0 13c1 0 1.5-.6 1.5-1.4 0-.9-.7-1.2-.7-2s.6-1.3 1.5-1.3h1.6a2.6 2.6 0 0 0 2.6-2.6c0-3.2-2.9-5.7-6.5-5.7z"/><circle cx="6.8" cy="9.6" r=".9" fill="currentColor" stroke="none"/><circle cx="8.8" cy="6.6" r=".9" fill="currentColor" stroke="none"/><circle cx="12.3" cy="6.6" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 20 20"><path d="M10 3.5 16.5 7 10 10.5 3.5 7z"/><path d="m3.5 10.2 6.5 3.5 6.5-3.5"/><path d="m3.5 13.4 6.5 3.5 6.5-3.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 20 20"><path d="M15.8 12.2A6.3 6.3 0 0 1 7.8 4.2a6.3 6.3 0 1 0 8 8z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.2"/><path d="M10 2.8v1.6M10 15.6v1.6M2.8 10h1.6M15.6 10h1.6M4.9 4.9 6 6M14 14l1.1 1.1M4.9 15.1 6 14M14 6l1.1-1.1"/></symbol>
+  <symbol id="i-file" viewBox="0 0 20 20"><path d="M5.5 2.8h6l3.8 3.8v10a1.4 1.4 0 0 1-1.4 1.4H5.5a1.4 1.4 0 0 1-1.4-1.4V4.2a1.4 1.4 0 0 1 1.4-1.4z"/><path d="M11.3 2.9v3.9h3.9"/></symbol>
+  <symbol id="i-browser" viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M2.5 7.5h15"/></symbol>
+</svg>
+
+<div class="lab" id="lab">
+  <header class="lab-header glassy">
+    <div class="lab-brand">
+      <img class="lab-mark" src="vitrine://brand/logo-small.svg" width="26" height="26" alt="">
+      <h1 class="lab-name"><span class="sr-only">Vitrine </span>Theme Lab</h1>
+    </div>
+
+    <div class="lab-tabs" role="tablist" aria-label="Theme Lab views">
+      <button class="lab-tab" role="tab" id="tab-mail" data-tab="mail" aria-controls="panel-mail" aria-selected="true" title="Fluent 2 mock (Outlook, Teams)"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg>Mail</button>
+      <button class="lab-tab" role="tab" id="tab-messages" data-tab="messages" aria-controls="panel-messages" aria-selected="false" tabindex="-1" title="Material 3 mock (Google apps)"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg>Messages</button>
+      <button class="lab-tab" role="tab" id="tab-palette" data-tab="palette" aria-controls="panel-palette" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-swatch"/></svg>Palette</button>
+      <button class="lab-tab" role="tab" id="tab-glass" data-tab="glass" aria-controls="panel-glass" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg>Glass</button>
+    </div>
+
+    <div class="lab-status" role="group" aria-label="Theme status">
+      <span class="chip" id="chip-preview" hidden title="--vitrine-* variables were not found: showing Vitrine's brand palette">
+        <span class="chip-aurora" aria-hidden="true"></span><span class="chip-label">Browser </span>preview
+      </span>
+      <span class="chip" id="chip-scheme" title="--vitrine-scheme">
+        <svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg><b id="chip-scheme-value">dark</b>
+      </span>
+      <span class="chip" id="chip-opacity" title="--vitrine-opacity">
+        <span class="chip-label">opacity </span><b id="chip-opacity-value">—</b>
+      </span>
+    </div>
+  </header>
+
+  <main class="lab-main" id="main">
+
+    <!-- ============================ Mail (Fluent 2 / v9) ============================ -->
+    <section class="lab-panel is-mock" id="panel-mail" role="tabpanel" aria-labelledby="tab-mail">
+      <div class="mock">
+        <p class="mock-caption">
+          <span>Fluent 2 · tokens on <code>.fui-FluentProviderr0</code></span>
+          <span class="note">An original mock, styled only with Fluent v9 tokens</span>
+        </p>
+        <div class="mock-frame">
+          <div class="fui-FluentProvider fui-FluentProviderr0" dir="ltr">
+            <div class="mail" id="mail" data-layout="wide" data-rail="full" data-view="list">
+
+              <div class="mail-cmd" role="group" aria-label="Mail commands">
+                <button class="fui-Button is-subtle is-icon" id="mail-rail-toggle" type="button" aria-label="Show or hide folders" data-tip="Folders" aria-controls="mail-rail"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+                <button class="fui-Button is-primary" type="button" data-cmd="new" data-tip="New mail"><svg class="ico" aria-hidden="true"><use href="#i-compose"/></svg><span class="lbl lbl-short">New mail</span></button>
+                <span class="mail-cmd-sep" aria-hidden="true"></span>
+                <button class="fui-Button is-subtle" type="button" data-cmd="delete" data-tip="Delete"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg><span class="lbl">Delete</span></button>
+                <button class="fui-Button is-subtle" type="button" data-cmd="archive" data-tip="Archive"><svg class="ico" aria-hidden="true"><use href="#i-archive"/></svg><span class="lbl">Archive</span></button>
+                <button class="fui-Button is-subtle" type="button" id="mail-move" data-cmd="move" data-tip="Move to" aria-haspopup="menu" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Move to</span><svg class="ico chev" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+                <button class="fui-Button is-subtle" type="button" data-cmd="read" data-tip="Mark as read"><svg class="ico" aria-hidden="true"><use href="#i-mail-read"/></svg><span class="lbl" id="mail-read-label">Mark read</span></button>
+                <button class="fui-Button is-subtle" type="button" data-cmd="flag" data-tip="Flag" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg><span class="lbl">Flag</span></button>
+                <label class="fui-Input mail-search">
+                  <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+                  <input type="search" id="mail-search" placeholder="Search mail" aria-label="Search mail" autocomplete="off" spellcheck="false">
+                </label>
+              </div>
+
+              <nav class="mail-rail" id="mail-rail" aria-label="Folders">
+                <div class="mail-account">
+                  <span class="fui-Avatar" data-color="cornflower" aria-hidden="true">AT</span>
+                  <div class="mail-account-text">
+                    <span class="mail-account-name">Ari Tanaka</span>
+                    <span class="mail-account-addr">ari@harbor.example</span>
+                  </div>
+                </div>
+                <ul class="mail-folders" id="mail-folders"></ul>
+                <div class="mail-rail-heading" id="mail-labels-heading">Labels</div>
+                <ul class="mail-labels" id="mail-labels" aria-labelledby="mail-labels-heading"></ul>
+                <div class="mail-storage">
+                  <span>Storage</span>
+                  <div class="fui-ProgressBar" role="progressbar" aria-label="Storage used" aria-valuemin="0" aria-valuemax="15" aria-valuenow="4.2"><span></span></div>
+                  <span>4.2 GB of 15 GB used</span>
+                </div>
+              </nav>
+
+              <section class="mail-list" aria-labelledby="mail-list-title">
+                <div class="mail-list-head">
+                  <h2 class="mail-list-title" id="mail-list-title">Inbox</h2>
+                  <label class="fui-Switch">
+                    <input class="fui-Switch__input" type="checkbox" role="switch" id="mail-unread-only">
+                    <span class="fui-Switch__indicator" aria-hidden="true"></span>
+                    <span>Unread</span>
+                  </label>
+                </div>
+                <div class="mail-rows" id="mail-rows" role="listbox" aria-labelledby="mail-list-title"></div>
+              </section>
+
+              <article class="mail-read" id="mail-read" aria-label="Reading pane"></article>
+
+              <div class="mail-scrim" id="mail-scrim" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ Messages (Material 3) ============================ -->
+    <section class="lab-panel is-mock" id="panel-messages" role="tabpanel" aria-labelledby="tab-messages" hidden>
+      <div class="mock">
+        <p class="mock-caption">
+          <span>Material 3 · tokens on <code>body.gm3-bc25-active</code>, component vars on <code>mw-*</code> hosts</span>
+          <span class="note">An original mock, styled only with <code>--mat-sys-*</code> tokens</span>
+        </p>
+        <div class="mock-frame">
+          <div class="gm-app" id="gm" data-layout="wide" data-view="thread">
+
+            <mw-main-nav role="region" aria-label="Conversations">
+              <div class="gm-nav-head">
+                <button class="gm-icon-btn" type="button" aria-label="Main menu" data-snack="The menu isn’t part of the preview"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+                <h2 class="gm-title">Chats</h2>
+                <span class="gm-avatar is-small" data-tone="primary" role="img" aria-label="Signed in as Ari Tanaka">AT</span>
+              </div>
+              <label class="gm-search">
+                <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+                <input type="search" id="gm-search" placeholder="Search conversations" aria-label="Search conversations" autocomplete="off" spellcheck="false">
+              </label>
+              <div class="gm-conv-list" id="gm-list" role="listbox" aria-label="Conversations"></div>
+              <mw-fab-link>
+                <button class="gm-fab" type="button" data-snack="Starting a chat isn’t part of the preview"><svg class="ico" aria-hidden="true"><use href="#i-chat-plus"/></svg>New chat</button>
+              </mw-fab-link>
+            </mw-main-nav>
+
+            <mw-conversation-container>
+              <div class="gm-thread">
+                <mws-header>
+                  <button class="gm-icon-btn gm-back" type="button" id="gm-back" aria-label="Back to conversations"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button>
+                  <span class="gm-avatar" id="gm-thread-avatar" aria-hidden="true"></span>
+                  <div class="gm-thread-title">
+                    <h2 id="gm-thread-name"></h2>
+                    <span id="gm-thread-status"></span>
+                  </div>
+                  <button class="gm-icon-btn" type="button" aria-label="Voice call" data-snack="Calls aren’t part of the preview"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg></button>
+                  <button class="gm-icon-btn gm-hide-narrow" type="button" aria-label="Video call" data-snack="Calls aren’t part of the preview"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg></button>
+                  <button class="gm-icon-btn" type="button" aria-label="Conversation details" data-snack="Details aren’t part of the preview"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg></button>
+                </mws-header>
+                <mws-messages-list id="gm-thread" role="log" aria-live="polite" aria-labelledby="gm-thread-name"></mws-messages-list>
+                <mws-message-compose>
+                  <button class="gm-icon-btn" type="button" aria-label="Attach" data-snack="Attachments aren’t part of the preview"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button>
+                  <form class="gm-input" id="gm-compose" autocomplete="off">
+                    <input type="text" id="gm-compose-input" placeholder="Message" aria-label="Message" spellcheck="false">
+                    <button class="gm-icon-btn gm-hide-narrow" type="button" aria-label="Emoji" data-snack="Emoji aren’t part of the preview"><svg class="ico" aria-hidden="true"><use href="#i-smile"/></svg></button>
+                    <button class="gm-icon-btn" type="button" aria-label="Photo" data-snack="Photos aren’t part of the preview"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg></button>
+                  </form>
+                  <button class="gm-send" type="submit" form="gm-compose" id="gm-send" aria-label="Send message" disabled><svg class="ico" aria-hidden="true"><use href="#i-send"/></svg></button>
+                </mws-message-compose>
+              </div>
+            </mw-conversation-container>
+
+            <div class="gm-snackbar" id="gm-snackbar" role="status" hidden>
+              <span id="gm-snackbar-text"></span>
+              <button type="button" id="gm-snackbar-close">Dismiss</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ Palette ============================ -->
+    <section class="lab-panel" id="panel-palette" role="tabpanel" aria-labelledby="tab-palette" tabindex="0" hidden>
+      <div class="page">
+        <div class="page-head">
+          <div>
+            <h2 class="page-title">Palette</h2>
+            <p class="page-lede">Every <code>--vitrine-*</code> role as Vitrine resolved it from your desktop. Each swatch shows its on-colour and the WCAG 2 contrast ratio between the two.</p>
+          </div>
+          <dl class="facts" id="pal-facts"></dl>
+        </div>
+
+        <p class="notice" id="pal-notice" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>
+          <span>This page isn’t running under Vitrine, so it shows the brand palette. Run <code>vitrine run lab</code> to see your own colours mapped live.</span>
+        </p>
+
+        <h3 class="section-title" id="pg-accent">Accent</h3>
+        <ul class="swatches" data-group="accent" aria-labelledby="pg-accent"></ul>
+        <h3 class="section-title" id="pg-surface">Surfaces</h3>
+        <ul class="swatches" data-group="surface" aria-labelledby="pg-surface"></ul>
+        <h3 class="section-title" id="pg-line">Outline, inverse and shadow</h3>
+        <ul class="swatches" data-group="line" aria-labelledby="pg-line"></ul>
+
+        <h3 class="section-title" id="pg-glass">Glass layers</h3>
+        <div class="glass-demo">
+          <div class="glass-board checker" role="img" aria-label="The four glass layers stacked over a checkerboard, from the window background at the back to menus and dialogs at the front.">
+            <div class="gpane" data-layer="0"><span>0 · window</span></div>
+            <div class="gpane" data-layer="1"><span>1 · sidebars</span></div>
+            <div class="gpane" data-layer="2"><span>2 · content</span></div>
+            <div class="gpane" data-layer="3"><span>3 · menus</span></div>
+          </div>
+          <ol class="layer-list" id="pal-layers" aria-labelledby="pg-glass"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ Glass ============================ -->
+    <section class="lab-panel" id="panel-glass" role="tabpanel" aria-labelledby="tab-glass" tabindex="0" hidden>
+      <div class="page">
+        <div class="page-head">
+          <div>
+            <h2 class="page-title">Glass</h2>
+            <p class="page-lede">Vitrine windows are transparent. Pages are repainted as four layers of tinted glass, each a little more opaque than the one behind it, and the compositor blurs your wallpaper underneath.</p>
+          </div>
+          <span class="live" id="glass-live">Live values</span>
+        </div>
+
+        <div class="glass-hero">
+          <div class="stack" aria-hidden="true">
+            <div class="stack-scene">
+              <div class="stack-wall"></div>
+              <div class="stack-pane" data-layer="0"><span>0</span></div>
+              <div class="stack-pane" data-layer="1"><span>1</span></div>
+              <div class="stack-pane" data-layer="2"><span>2</span></div>
+              <div class="stack-pane" data-layer="3"><span>3</span></div>
+            </div>
+          </div>
+          <ol class="layer-list" id="glass-layers" aria-label="Glass layers, back to front"></ol>
+        </div>
+
+        <h3 class="section-title" id="gl-how">How it works</h3>
+        <ol class="pipeline" aria-labelledby="gl-how">
+          <li class="step">
+            <div class="step-art art-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="step-head"><span class="step-n" aria-hidden="true">1</span><h4>Palette</h4></div>
+            <p>Vitrine reads your desktop colours from matugen, wallust, pywal or the portal accent and normalises them to Material 3 roles.</p>
+          </li>
+          <li class="step">
+            <div class="step-art art-code" aria-hidden="true">
+              <span><b>--colorNeutralBackground1</b> ← surface</span>
+              <span><b>--mat-sys-surface</b> ← surface</span>
+            </div>
+            <div class="step-head"><span class="step-n" aria-hidden="true">2</span><h4>Tokens</h4></div>
+            <p>Adapters write those roles into the tokens each site already uses: Fluent 2 for Microsoft apps, Material 3 for Google’s. Layouts are left alone.</p>
+          </li>
+          <li class="step">
+            <div class="step-art art-bars" aria-hidden="true">
+              <i class="checker"></i><i class="checker"></i><i class="checker"></i><i class="checker"></i>
+            </div>
+            <div class="step-head"><span class="step-n" aria-hidden="true">3</span><h4>Glass</h4></div>
+            <p>Large surfaces become translucent layers. Inner layers are more opaque, so text stays legible on any wallpaper.</p>
+          </li>
+          <li class="step">
+            <div class="step-art art-blur" aria-hidden="true"></div>
+            <div class="step-head"><span class="step-n" aria-hidden="true">4</span><h4>Blur</h4></div>
+            <p>niri blurs whatever sits behind the transparent window. The page never blurs itself, so scrolling stays smooth.</p>
+          </li>
+        </ol>
+
+        <h3 class="section-title" id="gl-keys">Shortcuts</h3>
+        <dl class="keys" aria-labelledby="gl-keys">
+          <div>
+            <dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></dt>
+            <dd><strong>Toggle glass</strong>Switch the window between translucent and fully opaque.</dd>
+          </div>
+          <div>
+            <dt><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>=</kbd><span class="or">/</span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>-</kbd></dt>
+            <dd><strong>Opacity up / down</strong>Make the glass more or less opaque. The values on this page follow along.</dd>
+          </div>
+          <div>
+            <dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>K</kbd></dt>
+            <dd><strong>Inspect</strong>Run a surface census: list the page’s colour tokens and any surfaces that are still opaque.</dd>
+          </div>
+          <div>
+            <dt><kbd>Ctrl</kbd><kbd>R</kbd></dt>
+            <dd><strong>Reload</strong>Reload the page. The theme is injected again on load.</dd>
+          </div>
+          <div>
+            <dt><kbd>F12</kbd></dt>
+            <dd><strong>Developer tools</strong>Open Chromium’s devtools for this window.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Fluent portal mount nodes: like FluentProvider's portals, they carry only the theme class. -->
+<div class="fui-FluentProviderr0" data-portal-node="true" dir="ltr" id="portal-menu" hidden></div>
+<div class="fui-FluentProviderr0" data-portal-node="true" dir="ltr" id="portal-dialog" hidden></div>
+<div class="fui-FluentProviderr0" data-portal-node="true" dir="ltr" id="portal-tooltip" hidden></div>
+<div class="fui-FluentProviderr0" data-portal-node="true" dir="ltr" id="portal-toast" role="status" aria-live="polite"></div>
+
+</body>
+</html>

@@ -1,0 +1,157 @@
+/**
+ * Where links go: window.open, in-page navigations and server redirects, using
+ * core/links.ts decideLink() (via navpolicy.ts, which adds Vitrine's own pages and federated
+ * sign-in).
+ *
+ *   window.open → 'popup'     an in-app child window: opaque, framed, same session, normal
+ *                             web preferences and no Vitrine preload (SSO/OAuth, pop-outs)
+ *               → 'internal'  load in the main window
+ *               → 'external'  default browser, only through isSafeExternal()
+ *               → 'block'     deny
+ *   navigate / redirect (main frame) → keep, open externally, or block
+ *
+ * Child popups get the same treatment recursively. A popup opened blank whose first real
+ * navigation is external (the `w = open(''); w.location = url` pattern) is closed after the
+ * link is handed to the browser, so no empty window is left behind.
+ */
+import { shell, type BrowserWindow, type BrowserWindowConstructorOptions, type WebContents } from 'electron';
+import { isSafeExternal } from '../core/links';
+import type { AppContext } from './context';
+import { windowIconPath } from './icons';
+import { AuthFlowTracker, decideNavigation } from './navpolicy';
+import { rateLimiter, redactUrl } from './util';
+
+export type WindowRole = 'main' | 'popup' | 'aux';
+
+export interface NavigationHooks {
+  /** Load a URL in the main window (and show it). */
+  loadInMain(url: string): void;
+  /** Set up a child window created by window.open (navigation, shortcuts, menus). */
+  onPopup(child: BrowserWindow): void;
+}
+
+/** At most 6 external opens per 10 s, so a redirect loop can't spawn a hundred browser tabs. */
+const externalBudget = rateLimiter(6, 10_000);
+
+/** Hand a URL to the default browser / handler, if it is safe to. */
+export function openExternal(ctx: AppContext, url: string, why: string): boolean {
+  if (!isSafeExternal(url)) {
+    ctx.log.warn(`not opening ${redactUrl(url)} externally (${why}): scheme not allowed`);
+    return false;
+  }
+  if (!externalBudget()) {
+    ctx.log.warn(`not opening ${redactUrl(url)} externally (${why}): too many external links at once`);
+    return false;
+  }
+  ctx.log.info(`opening externally (${why}): ${redactUrl(url)}`);
+  shell.openExternal(url).catch((err: unknown) => ctx.log.warn('shell.openExternal failed', err));
+  return true;
+}
+
+export function popupOptions(ctx: AppContext): BrowserWindowConstructorOptions {
+  return {
+    show: true,
+    frame: true,
+    transparent: false,
+    autoHideMenuBar: true,
+    icon: windowIconPath(ctx.spec),
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      webviewTag: false,
+      safeDialogs: true,
+      spellcheck: ctx.spec.spellcheck.length > 0,
+    },
+  };
+}
+
+function isBlank(url: string): boolean {
+  return url === '' || url === 'about:blank';
+}
+
+export function attachNavigation(ctx: AppContext, wc: WebContents, role: WindowRole, hooks: NavigationHooks): void {
+  const auth = new AuthFlowTracker(() => ctx.spec);
+  const currentUrl = (): string => {
+    try {
+      return wc.getURL();
+    } catch {
+      return '';
+    }
+  };
+  const decide = (url: string, kind: 'navigate' | 'window-open') =>
+    decideNavigation({ url, kind, app: ctx.spec, currentUrl: currentUrl(), inAuthFlow: auth.active });
+
+  wc.setWindowOpenHandler((details) => {
+    let decision;
+    try {
+      decision = decide(details.url, 'window-open');
+    } catch (err) {
+      ctx.log.error('window.open policy failed; denying', err);
+      return { action: 'deny' };
+    }
+    switch (decision) {
+      case 'popup':
+        ctx.log.info(`popup allowed: ${redactUrl(details.url)}`);
+        return { action: 'allow', overrideBrowserWindowOptions: popupOptions(ctx) };
+      case 'internal':
+        hooks.loadInMain(details.url);
+        return { action: 'deny' };
+      case 'external':
+        openExternal(ctx, details.url, 'window.open');
+        return { action: 'deny' };
+      default:
+        ctx.log.info(`window.open blocked: ${redactUrl(details.url)}`);
+        return { action: 'deny' };
+    }
+  });
+
+  wc.on('did-create-window', (child) => {
+    try {
+      hooks.onPopup(child);
+    } catch (err) {
+      ctx.log.error('popup setup failed', err);
+    }
+  });
+
+  const guard = (event: { preventDefault(): void }, url: string, isMainFrame: boolean, phase: 'navigate' | 'redirect'): void => {
+    if (!isMainFrame) return;
+    let decision;
+    try {
+      decision = decide(url, 'navigate');
+    } catch (err) {
+      ctx.log.error('navigation policy failed; blocking', err);
+      decision = 'block' as const;
+    }
+    if (decision === 'internal') {
+      if (phase === 'redirect') auth.redirect(url);
+      return;
+    }
+    event.preventDefault();
+    if (decision === 'external') {
+      openExternal(ctx, url, phase === 'redirect' ? 'redirect' : 'link');
+      if (role !== 'main' && isBlank(currentUrl())) {
+        // Nothing was ever shown in this window: don't leave an empty popup behind.
+        setTimeout(() => {
+          try {
+            if (!wc.isDestroyed() && isBlank(wc.getURL())) wc.close();
+          } catch {
+            /* already closed */
+          }
+        }, 0);
+      }
+    } else {
+      ctx.log.info(`navigation blocked: ${redactUrl(url)}`);
+    }
+  };
+
+  wc.on('will-navigate', (details) => guard(details, details.url, details.isMainFrame, 'navigate'));
+  wc.on('will-redirect', (details) => guard(details, details.url, details.isMainFrame, 'redirect'));
+  wc.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) auth.start(details.url);
+  });
+  wc.on('did-navigate', (_event, url) => auth.commit(url));
+  // A page can't attach <webview>s (webviewTag is off), but be explicit.
+  wc.on('will-attach-webview', (event) => event.preventDefault());
+}

@@ -1,0 +1,414 @@
+/**
+ * Vitrine preload. Sandboxed, contextIsolation on, no Node in pages.
+ *
+ * Runs in **every frame** (webPreferences.nodeIntegrationInSubFrames) and again for every new
+ * document, because the theme CSS has to reach iframes too (Teams renders its main view in
+ * iframes; webContents.insertCSS only reaches the top document).
+ *
+ * Everything here must be self-contained: a sandboxed preload can `require('electron')` and
+ * little else, so nothing from src/core is imported at runtime.
+ *
+ * 1. Theme CSS (all frames): ask main for the CSS (`vitrine:css`), insert it as a *user*
+ *    stylesheet (`webFrame.insertCSS(css, { cssOrigin: 'user' })`, so its !important
+ *    declarations beat the site's), and swap it on `vitrine:css-update`.
+ *
+ * 2. Notifications (main frame only): expose a minimal bridge as `window.__vitrine`
+ *    ({ notify, closeNotification, focus }) and install a main-world shim (via
+ *    webFrame.executeJavaScript, which page CSP and Trusted Types don't apply to) that
+ *    replaces `window.Notification` and `ServiceWorkerRegistration.prototype.showNotification`
+ *    so every notification goes through the main process (which can focus the window on niri
+ *    and doesn't drop service-worker notifications).
+ */
+import { contextBridge, ipcRenderer, webFrame } from 'electron';
+
+const CH = {
+  css: 'vitrine:css',
+  cssUpdate: 'vitrine:css-update',
+  notify: 'vitrine:notify',
+  notifyClose: 'vitrine:notify-close',
+  notifyEvent: 'vitrine:notify-event',
+  notifyPermission: 'vitrine:notify-permission',
+  focus: 'vitrine:focus',
+} as const;
+
+// ---------------------------------------------------------------------------------------
+// Theme CSS
+// ---------------------------------------------------------------------------------------
+
+let cssKey: string | null = null;
+let cssVersion = -1;
+
+function applyCss(payload: unknown): void {
+  if (!payload || typeof payload !== 'object') return;
+  const { css, version } = payload as { css?: unknown; version?: unknown };
+  if (typeof css !== 'string' || typeof version !== 'number' || version <= cssVersion) return;
+  cssVersion = version;
+  const previous = cssKey;
+  cssKey = null;
+  // Insert the new sheet before removing the old one, so nothing flashes in between.
+  try {
+    if (css !== '') cssKey = webFrame.insertCSS(css, { cssOrigin: 'user' });
+  } catch {
+    /* the frame is going away */
+  }
+  if (previous !== null) {
+    try {
+      webFrame.removeInsertedCSS(previous);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function setupCss(): void {
+  ipcRenderer.on(CH.cssUpdate, (_event, payload: unknown) => applyCss(payload));
+  ipcRenderer.invoke(CH.css).then(applyCss, () => undefined);
+}
+
+// ---------------------------------------------------------------------------------------
+// Notifications: the isolated-world half of the bridge
+// ---------------------------------------------------------------------------------------
+
+type NotifyEventType = 'show' | 'click' | 'close' | 'error';
+const EVENT_TYPES: readonly string[] = ['show', 'click', 'close', 'error'];
+const MAX_CALLBACKS = 100;
+const callbacks = new Map<string, (type: NotifyEventType) => void>();
+let seq = 0;
+
+function clip(v: unknown, max: number): string | undefined {
+  return typeof v === 'string' ? v.slice(0, max) : undefined;
+}
+
+const bridge = {
+  /** Show a notification. Returns its id, or null when the options are unusable. */
+  notify(options: unknown, onEvent: unknown): string | null {
+    if (!options || typeof options !== 'object') return null;
+    const o = options as Record<string, unknown>;
+    if (typeof o.title !== 'string') return null;
+    const id = `n${Date.now().toString(36)}${(seq++).toString(36)}`;
+    const payload = {
+      id,
+      title: o.title.slice(0, 256),
+      body: clip(o.body, 2000) ?? '',
+      icon: clip(o.icon, 2 * 1024 * 1024),
+      tag: clip(o.tag, 128),
+      silent: o.silent === true,
+      requireInteraction: o.requireInteraction === true,
+      source: o.source === 'sw' ? 'sw' : 'window',
+    };
+    if (typeof onEvent === 'function') {
+      callbacks.set(id, onEvent as (type: NotifyEventType) => void);
+      while (callbacks.size > MAX_CALLBACKS) {
+        const oldest = callbacks.keys().next().value;
+        if (oldest === undefined) break;
+        callbacks.delete(oldest);
+      }
+    }
+    ipcRenderer.send(CH.notify, payload);
+    return id;
+  },
+  closeNotification(id: unknown): void {
+    if (typeof id === 'string' && id.length <= 64) ipcRenderer.send(CH.notifyClose, id);
+  },
+  /** Ask main to raise the window; main only honours it right after a notification click. */
+  focus(): void {
+    ipcRenderer.send(CH.focus);
+  },
+};
+
+function notificationPermission(): 'granted' | 'denied' {
+  // Set by main via webPreferences.additionalArguments, so no round trip is needed.
+  const argv: readonly string[] = Array.isArray(process.argv) ? process.argv : [];
+  const arg = argv.find((a) => typeof a === 'string' && a.startsWith('--vitrine-notifications='));
+  if (arg) return arg.endsWith('=granted') ? 'granted' : 'denied';
+  try {
+    return ipcRenderer.sendSync(CH.notifyPermission) === 'granted' ? 'granted' : 'denied';
+  } catch {
+    return 'denied';
+  }
+}
+
+function setupNotifications(): void {
+  ipcRenderer.on(CH.notifyEvent, (_event, msg: unknown) => {
+    if (!msg || typeof msg !== 'object') return;
+    const { id, type } = msg as { id?: unknown; type?: unknown };
+    if (typeof id !== 'string' || typeof type !== 'string' || !EVENT_TYPES.includes(type)) return;
+    const cb = callbacks.get(id);
+    if (!cb) return;
+    if (type === 'close' || type === 'error') callbacks.delete(id);
+    try {
+      cb(type as NotifyEventType);
+    } catch {
+      /* page code threw; the shim reports its own errors */
+    }
+  });
+  contextBridge.exposeInMainWorld('__vitrine', bridge);
+  const permission = notificationPermission();
+  const source = `(${notificationShim.toString()})(window, ${JSON.stringify(permission)});`;
+  webFrame.executeJavaScript(source).catch(() => undefined);
+}
+
+// ---------------------------------------------------------------------------------------
+// Notifications: the main-world shim (stringified; must not reference anything outside itself)
+// ---------------------------------------------------------------------------------------
+
+/**
+ * Replace `window.Notification` and the ServiceWorkerRegistration notification methods with
+ * versions that go through `window.__vitrine`. Exported for tests; at runtime it is injected
+ * as source text into the page's main world, so it must be fully self-contained.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function notificationShim(w: any, permission: string): void {
+  'use strict';
+  if (!w || w.__vitrineNotificationShim) return;
+  const bridge = w.__vitrine;
+  if (!bridge || typeof bridge.notify !== 'function') return;
+  try {
+    Object.defineProperty(w, '__vitrineNotificationShim', { value: true });
+  } catch {
+    return;
+  }
+  const perm: 'granted' | 'denied' = permission === 'granted' ? 'granted' : 'denied';
+  const BaseTarget = w.EventTarget;
+  const Ev = w.Event;
+  const P = w.Promise;
+  const addListener = BaseTarget.prototype.addEventListener;
+  let nextSource: 'window' | 'sw' = 'window';
+
+  const toUrl = (u: unknown): string => {
+    if (typeof u !== 'string' || u === '') return '';
+    try {
+      return new w.URL(u, w.location.href).href;
+    } catch {
+      return '';
+    }
+  };
+  const later = (fn: () => void) => {
+    try {
+      w.setTimeout(fn, 0);
+    } catch {
+      /* no timers: drop */
+    }
+  };
+
+  interface Fields {
+    title: string;
+    body: string;
+    tag: string;
+    icon: string;
+    image: string;
+    badge: string;
+    dir: string;
+    lang: string;
+    data: unknown;
+    silent: boolean | null;
+    requireInteraction: boolean;
+    renotify: boolean;
+    timestamp: number;
+  }
+
+  class Notification extends BaseTarget {
+    #f: Fields;
+    #id: string | null = null;
+    #closed = false;
+    #handlers: Record<string, ((ev: unknown) => unknown) | null> = { click: null, close: null, show: null, error: null };
+    #wired = new Set<string>();
+
+    constructor(title: unknown, options?: unknown) {
+      super();
+      if (arguments.length < 1) {
+        throw new TypeError("Failed to construct 'Notification': 1 argument required, but only 0 present.");
+      }
+      if (options !== undefined && options !== null && typeof options !== 'object') {
+        throw new TypeError("Failed to construct 'Notification': The provided value is not of type 'NotificationOptions'.");
+      }
+      const o = (options ?? {}) as Record<string, unknown>;
+      this.#f = {
+        title: String(title),
+        body: o.body == null ? '' : String(o.body),
+        tag: o.tag == null ? '' : String(o.tag),
+        icon: toUrl(o.icon),
+        image: toUrl(o.image),
+        badge: toUrl(o.badge),
+        dir: typeof o.dir === 'string' ? o.dir : 'auto',
+        lang: typeof o.lang === 'string' ? o.lang : '',
+        data: o.data === undefined ? null : o.data,
+        silent: o.silent == null ? null : Boolean(o.silent),
+        requireInteraction: Boolean(o.requireInteraction),
+        renotify: Boolean(o.renotify),
+        timestamp: typeof o.timestamp === 'number' ? o.timestamp : Date.now(),
+      };
+      const source = nextSource;
+      if (perm !== 'granted') {
+        later(() => this.#fire('error'));
+        return;
+      }
+      let id: unknown = null;
+      try {
+        id = bridge.notify(
+          {
+            title: this.#f.title,
+            body: this.#f.body,
+            icon: this.#f.icon,
+            tag: this.#f.tag,
+            silent: this.#f.silent === true,
+            requireInteraction: this.#f.requireInteraction,
+            source,
+          },
+          (type: string) => this.#fire(type),
+        );
+      } catch {
+        id = null;
+      }
+      if (typeof id === 'string') this.#id = id;
+      else later(() => this.#fire('error'));
+    }
+
+    #fire(type: string): void {
+      if (type === 'close' || type === 'error') {
+        if (this.#closed) return;
+        this.#closed = true;
+      }
+      const ev = new Ev(type, { cancelable: type === 'click' });
+      this.dispatchEvent(ev);
+      if (type === 'click' && !ev.defaultPrevented) {
+        // Notifications spec: an uncancelled click brings the page into focus.
+        try {
+          bridge.focus();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    #setHandler(type: string, fn: unknown): void {
+      this.#handlers[type] = typeof fn === 'function' ? (fn as (ev: unknown) => unknown) : null;
+      if (this.#wired.has(type)) return;
+      this.#wired.add(type);
+      addListener.call(this, type, (ev: { preventDefault(): void }) => {
+        const h = this.#handlers[type];
+        if (h && h.call(this, ev) === false) ev.preventDefault();
+      });
+    }
+
+    close(): void {
+      if (this.#closed) return;
+      if (this.#id !== null) {
+        try {
+          bridge.closeNotification(this.#id);
+        } catch {
+          /* ignore */
+        }
+      }
+      later(() => this.#fire('close'));
+    }
+
+    get title() { return this.#f.title; }
+    get body() { return this.#f.body; }
+    get tag() { return this.#f.tag; }
+    get icon() { return this.#f.icon; }
+    get image() { return this.#f.image; }
+    get badge() { return this.#f.badge; }
+    get dir() { return this.#f.dir; }
+    get lang() { return this.#f.lang; }
+    get data() { return this.#f.data; }
+    get silent() { return this.#f.silent; }
+    get requireInteraction() { return this.#f.requireInteraction; }
+    get renotify() { return this.#f.renotify; }
+    get timestamp() { return this.#f.timestamp; }
+    get actions() { return []; }
+    get vibrate() { return []; }
+    get onclick() { return this.#handlers.click; }
+    set onclick(fn: unknown) { this.#setHandler('click', fn); }
+    get onclose() { return this.#handlers.close; }
+    set onclose(fn: unknown) { this.#setHandler('close', fn); }
+    get onshow() { return this.#handlers.show; }
+    set onshow(fn: unknown) { this.#setHandler('show', fn); }
+    get onerror() { return this.#handlers.error; }
+    set onerror(fn: unknown) { this.#setHandler('error', fn); }
+
+    static get permission(): string {
+      return perm;
+    }
+    static get maxActions(): number {
+      return 0;
+    }
+    static requestPermission(callback?: unknown): Promise<string> {
+      const p = P.resolve(perm);
+      if (typeof callback === 'function') p.then(callback);
+      return p;
+    }
+  }
+  try {
+    Object.defineProperty(Notification.prototype, Symbol.toStringTag, { value: 'Notification', configurable: true });
+  } catch {
+    /* ignore */
+  }
+  Object.defineProperty(w, 'Notification', { value: Notification, writable: true, configurable: true, enumerable: false });
+
+  // Service-worker notifications: Electron silently drops them (electron#13041), so show them
+  // as ordinary notifications. Their clicks can't reach the worker's notificationclick
+  // handler; main still focuses the window.
+  const SWR = w.ServiceWorkerRegistration;
+  if (SWR && SWR.prototype) {
+    const shown = new Set<Notification>();
+    const showNotification = function showNotification(title: unknown, options?: unknown): Promise<void> {
+      if (perm !== 'granted') {
+        return P.reject(new TypeError('No notification permission has been granted for this origin.'));
+      }
+      let n: Notification;
+      nextSource = 'sw';
+      try {
+        n = new Notification(title, options);
+      } catch (err) {
+        return P.reject(err);
+      } finally {
+        nextSource = 'window';
+      }
+      shown.add(n);
+      const forget = () => shown.delete(n);
+      n.addEventListener('close', forget);
+      n.addEventListener('error', forget);
+      return P.resolve();
+    };
+    const getNotifications = function getNotifications(filter?: { tag?: unknown }): Promise<Notification[]> {
+      const tag = filter && filter.tag != null ? String(filter.tag) : '';
+      return P.resolve(Array.from(shown).filter((n) => tag === '' || n.tag === tag));
+    };
+    for (const [name, fn] of [
+      ['showNotification', showNotification],
+      ['getNotifications', getNotifications],
+    ] as const) {
+      try {
+        Object.defineProperty(SWR.prototype, name, { value: fn, writable: true, configurable: true, enumerable: true });
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Entry
+// ---------------------------------------------------------------------------------------
+
+function isMainFrame(): boolean {
+  const p = process as unknown as { isMainFrame?: unknown };
+  if (typeof p.isMainFrame === 'boolean') return p.isMainFrame;
+  try {
+    return window.top === window;
+  } catch {
+    return false;
+  }
+}
+
+try {
+  setupCss();
+} catch {
+  /* never break the page */
+}
+try {
+  if (isMainFrame()) setupNotifications();
+} catch {
+  /* never break the page */
+}

@@ -1,0 +1,212 @@
+#:schema https://raw.githubusercontent.com/stowersjoshua/vitrine/master/docs/config.schema.json
+#
+# Vitrine configuration
+# =====================
+#
+# This file lives at ~/.config/vitrine/config.toml ($XDG_CONFIG_HOME/vitrine/config.toml).
+# Set VITRINE_CONFIG to use a different file. "vitrine config --init" writes this starter,
+# "vitrine config --edit" opens it, and "vitrine doctor" reports any mistakes in it.
+#
+# The #:schema line above gives editors with Taplo or Even Better TOML completion and
+# inline docs for every key. Keep it as the first line.
+#
+# Everything is optional. An empty file gives you every built-in app with sensible defaults.
+# Lines like "# key = value" show a default or an example: delete the "# " to use one.
+# Keys are kebab-case. Unknown keys are reported (with a suggestion) and ignored, and a bad
+# value falls back to its default, so a typo never stops an app from starting.
+
+
+# =============================================================================
+# Theme: re-colouring pages from your desktop palette
+# =============================================================================
+
+# [theme]
+
+# Where colours come from:
+#   "auto"      matugen, then wallust, then pywal, then the portal accent colour,
+#               then the "fallback" palette
+#   "matugen"   matugen's generated colours
+#   "wallust"   wallust's generated colours
+#   "pywal"     pywal's colors.json
+#   "portal"    the xdg-desktop-portal accent colour and light/dark preference
+#   "file"      the file set below
+#   "builtin"   always the "fallback" palette
+# source = "auto"
+
+# A Vitrine palette JSON, or a CSS file defining --vitrine-* or Material
+# (--md-sys-color-*) custom properties. Used when source = "file".
+# file = "~/.config/vitrine/palette.json"
+
+# "auto" follows the palette (or the portal's light/dark preference).
+# "dark" or "light" forces one.
+# scheme = "auto"
+
+# Opacity of the outermost glass layer, from 0.15 to 1 (1 = opaque, no transparency).
+# Inner layers (sidebars, panes, dialogs) are progressively more opaque so text stays legible.
+# opacity = 0.78
+
+# Corner radius in pixels for cards, buttons and inputs inside pages (0 to 48).
+# radius = 10
+
+# Override the UI and monospace fonts used inside pages.
+# font = "Inter"
+# mono-font = "JetBrains Mono"
+
+# Built-in palette used when no source yields colours.
+# fallback = "vitrine-dusk"
+
+# Re-theme open windows live when the palette changes (after a wallpaper switch, say).
+# watch = true
+
+
+# =============================================================================
+# niri: the window rules written by "vitrine niri --write"
+# =============================================================================
+
+# [niri]
+
+# geometry-corner-radius for Vitrine windows, in pixels.
+# corner-radius = 14
+
+# Blur behind Vitrine windows. With xray = true only the wallpaper is blurred (cheap);
+# with xray = false whatever is actually behind the window is blurred.
+# blur = true
+# xray = true
+
+# Where the rules are written; add  include "vitrine.kdl"  to ~/.config/niri/config.kdl.
+# A relative path is relative to the niri config directory.
+# rules-file = "~/.config/niri/vitrine.kdl"
+
+
+# =============================================================================
+# Apps
+# =============================================================================
+#
+# Built-in apps (presets) are always available; "vitrine list" shows them:
+#   google-messages  outlook  outlook-calendar  teams  gmail  google-calendar
+#   google-chat  google-meet  whatsapp  discord  slack  microsoft-todo  notion
+#   linear  lab
+#
+# A table named after a preset changes only the keys you set. A table with any other
+# name is a new app: it needs a url, and everything else has a default.
+# Launch with "vitrine run <id>"; add launcher entries with "vitrine install <id>".
+
+
+# --- Override a preset ---------------------------------------------------------
+
+# [apps.outlook]
+# url = "https://outlook.office365.com/mail/"
+# opacity = 0.85
+# css = ["~/.config/vitrine/outlook.css"]
+# keep-alive = false
+
+# [apps.outlook.niri]
+# column-width = 0.5
+# workspace = "mail"
+# bind = "Mod+Shift+O"
+
+
+# --- Hide a preset you don't use -----------------------------------------------
+
+# [apps.discord]
+# enabled = false
+
+
+# --- A second copy of a preset, e.g. a personal account next to a work one ------
+# Every app has its own browser profile, so the two stay signed in separately.
+
+# [apps.outlook-personal]
+# preset = "outlook"
+# name = "Outlook (personal)"
+# url = "https://outlook.live.com/mail/"
+
+
+# --- A custom app, showing every key -------------------------------------------
+# The table name is the app id: lower-case letters, digits and dashes.
+
+# [apps.grafana]
+
+# Display name. Default: made from the id.
+# name = "Grafana"
+
+# Start URL. Required for a custom app.
+# url = "https://grafana.example.com/"
+
+# Hosts that stay inside the app window; links anywhere else open in your browser.
+# "*.example.com" matches subdomains only, ".example.com" the domain and its subdomains.
+# The start URL's host is always included.
+# domains = ["grafana.example.com"]
+
+# Extra sign-in hosts allowed in the app (SSO redirects and OAuth popups). Microsoft,
+# Google, Apple, Okta, Duo, OneLogin, Auth0 and Ping sign-in pages are always allowed.
+# auth-domains = ["sso.example.com"]
+
+# How the palette is mapped onto the site: "fluent" (Microsoft apps), "material"
+# (Google apps), "generic" (anything else) or "none" (base glass only).
+# A list applies several, in order: adapter = ["fluent", "material"].
+# adapter = "generic"
+
+# Your own CSS files (injected after the adapter CSS) and inline CSS (injected last).
+# Relative paths are relative to this file.
+# css = ["~/.config/vitrine/grafana.css"]
+# inline-css = ".sidemenu { backdrop-filter: none; }"
+
+# Glass opacity for this app only (overrides theme.opacity).
+# opacity = 0.9
+
+# Set to false to keep the site's own look (no CSS, opaque window).
+# theming = true
+
+# "chrome" presents a plain Chrome user agent, "electron" keeps Electron's,
+# and anything else is used verbatim.
+# user-agent = "chrome"
+
+# Permissions granted without prompting; everything else is denied. Common ones:
+# "notifications", "media" (camera and microphone), "display-capture" (screen sharing),
+# "clipboard-read", "clipboard-sanitized-write", "fullscreen", "geolocation".
+# permissions = ["notifications", "clipboard-sanitized-write"]
+
+# A tray icon with the unread count (Waybar and other StatusNotifier hosts), and
+# closing the window hides it instead of quitting.
+# tray = true
+# keep-alive = true
+
+# Regex for the unread count in the page title; the first capture group is the count.
+# The default understands "(3) Inbox", "Inbox (3)", "Chat | 3 new" and a leading bullet.
+# badge-pattern = '^\((\d+)\)'
+
+# Icon: a file path or URL. Default: the site's web app manifest icon, fetched by
+# "vitrine install".
+# icon = "~/.local/share/icons/grafana.png"
+
+# Shown as the launcher comment.
+# description = "Dashboards and alerts"
+
+# freedesktop menu categories.
+# categories = ["Development", "Network"]
+
+# Default zoom factor.
+# zoom = 1.0
+
+# Spell-check languages; [] (or false) turns spell checking off.
+# spellcheck = ["en-US"]
+
+# Brand colour, used for the tray badge and as the fallback accent.
+# theme-color = "#f46800"
+
+# [apps.grafana.niri]
+
+# Default column width, as a fraction of the output width.
+# column-width = 0.66
+
+# Named workspace to open on.
+# workspace = "dev"
+
+# Open floating instead of tiled.
+# floating = false
+
+# Per-app blur (overrides niri.blur).
+# blur = true
+
+# A bind for "vitrine focus grafana", added to the generated rules.
+# bind = "Mod+Shift+G"

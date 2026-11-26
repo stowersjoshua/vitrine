@@ -1,0 +1,225 @@
+/* EXCERPT (lines 1-201 and the shadow block, of 612) from catppuccin/userstyles PR #1938 "feat(lib): introduce fui library"
+   (OPEN; by WalkQuackBack, created 2025-09-25), lib/fui.less @ commit ae4bc1aca881bfd17f7edd05d4aec539c19a4aa2.
+   https://github.com/catppuccin/userstyles/pull/1938  -- A complete Fluent v9 token -> Catppuccin mapping (used by PR #1979).
+   Omitted: lines 202-388 (colorPalette*/colorStatus* literals copied from Fluent's dark palette) and 402-612
+   (Fluent v8 --ms-palette-*/--ms-semanticColors-*/--ms-fonts-*/--ms-effects-* defaults, marked 'MS (WIP)').
+   Copyright (c) 2021 Catppuccin. Licensed under the MIT License (https://opensource.org/license/mit): permission is granted to use, copy, modify and distribute, provided this copyright notice and permission notice are kept. Provided "AS IS", without warranty.
+   Catppuccin roles: base < mantle < crust are darker page layers; surface0-2 raised; overlay0-2 borders/muted; text/subtext.
+   Note how it maps Background1 (Fluent's top 'card' layer) to surface1 and Background3-5 to base/mantle/crust. */
+
+#__fui {
+  .base() {
+    // https://storybooks.fluentui.dev/?path=/docs/theme-colors--docs
+
+    // Foreground, Background, Stroke
+
+    @fg-hover: if(@flavor = latte, -8%, 8%);
+    @fg-pressed: if(@flavor = latte, -16%, -8%);
+    @fg-selected: -6%;
+    @fg-disabled: -10%;
+
+    @bg-hover: if(@flavor = latte, -8%, 8%);
+    @bg-pressed: if(@flavor = latte, -16%, -8%);
+    @bg-selected: if(@flavor = latte, -12%, 12%);
+    @bg-disabled: -10%;
+    
+    @st-hover: if(@flavor = latte, -8%, 8%);
+    @st-pressed: if(@flavor = latte, -16%, -8%);
+    @st-selected: -6%;
+    @st-disabled: -10%;
+    @st-contrast: 0%;
+
+    @ramp: 8%;
+    
+    @fixed-flavor: @catppuccin[@mocha];
+    @inverse-flavor: if(@flavor = latte, @fixed-flavor, @catppuccin[@latte]);
+    
+    --shadow-rgb: #lib.rgbify(@fixed-flavor[@base]) [];
+
+    // Variant generator
+    .g(
+        @id: '';
+        @baseColor: cyan;
+        @hover: null;
+        @pressed: null;
+        @selected: null;
+        @disabled: null;
+    ) {
+        --@{id}: @baseColor;
+        .g-var(@id, @baseColor, @hover, @pressed, @selected, @disabled);
+    }
+
+    .g-var(
+        @id: '';
+        @baseColor: cyan;
+        @hover: null;
+        @pressed: null;
+        @selected: null;
+        @disabled: null;
+    ) {
+        & when not(@hover = null) {
+            --@{id}Hover: lighten(@baseColor, @hover);
+        }
+        & when not(@pressed = null) {
+            --@{id}Pressed: lighten(@baseColor, @pressed);
+        }
+        & when not(@selected = null) {
+            --@{id}Selected: lighten(@baseColor, @selected);
+        }
+        & when not(@disabled = null) {
+            --@{id}Disabled: mix(@baseColor, @base, @disabled);
+        }
+    }
+
+    // Foreground
+
+    .g(colorNeutralForeground1, @text, 0%, 0%, 0%);
+    
+    .g(colorNeutralForeground2, @subtext1, 0%, 0%, 0%);
+    .g-var(colorNeutralForeground2Brand, @accent, 0%, @fg-pressed, 0%);
+
+    .g(colorNeutralForeground3, @subtext0, 0%, 0%, 0%);
+    .g-var(colorNeutralForeground3Brand, @accent, 0%, @fg-pressed, 0%);
+
+    .g(colorNeutralForeground4, @overlay2, null, null, null, 40%);
+
+    --colorNeutralForegroundDisabled: @overlay0;
+    --colorNeutralForegroundInvertedDisabled: fade(@fixed-flavor[@text], 40%);
+
+    .g(colorBrandForegroundLink, @accent, @fg-hover, @fg-pressed, @fg-selected);
+    // Same as NeutralForeground2
+    .g(colorNeutralForeground2Link, @subtext1, 0%, 0%, 0%);
+
+    .g(colorCompoundBrandForeground1, @accent, @fg-hover, @fg-pressed);
+
+    --colorBrandForeground1: @accent;
+    .g(colorBrandForeground2, lighten(@accent, @ramp), @fg-hover, if(@flavor = latte, -16%, 16%));
+
+    --colorNeutralForeground1Static: @fixed-flavor[@base];
+    --colorNeutralForegroundStaticInverted: @fixed-flavor[@text];
+
+    .g(colorNeutralForegroundInverted, @base, 0%, 0%, 0%);
+    --colorNeutralForegroundInverted2: @base;
+
+    --colorNeutralForegroundOnBrand: @base;
+
+    .g(colorNeutralForegroundInvertedLink, @fixed-flavor[@text], 0%, 0%, 0%);
+
+    .g(colorBrandForegroundInverted, @inverse-flavor[@@accentColor], @fg-hover, @fg-pressed);
+    .g(colorBrandForegroundOnLight, @catppuccin[@latte][@@accentColor], @fg-hover, @fg-pressed, @fg-selected);
+
+    // Background
+
+    .g(colorNeutralBackground1, @surface1, @bg-hover, @bg-pressed, @bg-selected);
+    .g(colorNeutralBackground2, @surface0, @bg-hover, @bg-pressed, @bg-selected);
+    .g(colorNeutralBackground3, @base, @bg-hover, @bg-pressed, @bg-selected);
+    .g(colorNeutralBackground4, @mantle, @bg-hover, @bg-pressed, @bg-selected);
+    .g(colorNeutralBackground5, @crust, @bg-hover, @bg-pressed, @bg-selected);
+    
+    // Not sure what to set this to...
+    --colorNeutralBackground6: @surface0;
+
+    --colorNeutralBackgroundInverted: @text;
+
+    --colorNeutralBackgroundStatic: @fixed-flavor[@base];
+    --colorNeutralBackgroundAlpha: fade(@base, 50%);
+    --colorNeutralBackgroundAlpha2: fade(@base, 70%);
+
+    --colorSubtleBackground: transparent;
+    .g-var(colorSubtleBackground, @base, @bg-hover, @bg-pressed, @bg-selected);
+
+    --colorSubtleBackgroundLightAlphaHover: lighten(fade(@base, 50%), @bg-hover);
+    --colorSubtleBackgroundLightAlphaPressed: lighten(fade(@base, 70%), @bg-pressed);
+    --colorSubtleBackgroundLightAlphaSelected: transparent;
+    
+    --colorSubtleBackgroundInverted: transparent;
+    --colorSubtleBackgroundInvertedHover: fade(@fixed-flavor[@base], 10%);
+    --colorSubtleBackgroundInvertedPressed: fade(@fixed-flavor[@base], 30%);
+    --colorSubtleBackgroundInvertedSelected: fade(@fixed-flavor[@base], 20%);
+
+    --colorTransparentBackground: transparent;
+    --colorTransparentBackgroundHover: transparent;
+    --colorTransparentBackgroundPressed: transparent;
+    --colorTransparentBackgroundSelected: transparent;
+
+    --colorNeutralBackgroundDisabled: mix(@base, @crust, 25%);
+    --colorNeutralBackgroundInvertedDisabled: rgba(@fixed-flavor[@text], 0.1);
+
+    --colorNeutralStencil1: @overlay0;
+    --colorNeutralStencil2: @surface2;
+    --colorNeutralStencil1Alpha: fade(@text, 10%);
+    --colorNeutralStencil2Alpha: fade(@text, 5%);
+    
+    --colorBackgroundOverlay: fade(@fixed-flavor[@crust], 50%);
+    --colorScrollbarOverlay: fade(@text, 60%);
+
+    .g(colorBrandBackground, @accent, @bg-hover, @bg-pressed, @bg-selected);
+    .g(colorCompoundBackground, @accent, @bg-hover, @bg-pressed);
+
+    --colorBrandBackgroundStatic: @fixed-flavor[@@accentColor];
+
+    .g(colorBrandBackground2, mix(@accent, @base, 30%), @bg-hover, @bg-pressed);
+    --colorBrandBackground3Static: #6f22c0;
+    --colorBrandBackground4Static: #4e1a82;
+
+    .g(colorBrandBackgroundInverted, mix(@fixed-flavor[@@accentColor], @fixed-flavor[@base], 30%), @bg-hover, @bg-pressed, @bg-selected);
+
+    .g(colorNeutralCardBackground, @surface0, @bg-hover, @bg-pressed, @bg-selected, @bg-disabled);
+
+    .g(colorNeutralStrokeAccessible, @subtext1, @st-hover, @st-pressed);
+    --colorNeutralStrokeAccessibleSelected: @accent;
+
+    .g(colorNeutralStroke1, @overlay1, @st-hover, @st-pressed, @st-selected);
+    --colorNeutralStroke2: @overlay0;
+    --colorNeutralStroke3: @surface2;
+
+    --colorNeutralStrokeSubtle: mix(@text, @base, 10%);
+
+    --colorNeutralStrokeOnBrand: @base;
+    .g(colorNeutralStrokeOnBrand2, @fixed-flavor[@text], 0%, 0%, 0%);
+
+    --colorBrandStroke1: @accent;
+    --colorBrandStroke2: lighten(@accent, @ramp*-1);
+    --colorBrandStroke2Hover: lighten(@accent, @ramp*-1+@st-hover);
+    --colorBrandStroke2Pressed: lighten(@accent, @ramp*-1+@st-pressed);
+    --colorBrandStroke2Contrast: lighten(@accent, @ramp*-1+@st-contrast);
+
+    --colorCompoundBrandStroke: @accent;
+    .g(colorCompoundBrandStroke, @accent, @st-hover, @st-pressed);
+
+    --colorNeutralStrokeDisabled: mix(@text, @base, 50%);
+    --colorNeutralStrokeInvertedDisabled: fade(fixed-flavor[@text], 40%);
+
+    --colorTransparentStroke: transparent;
+    --colorTransparentStrokeInteractive: transparent;
+    --colorTransparentStrokeDisabled: transparent;
+
+    --colorNeutralStrokeAlpha: fade(@text, 10%);
+    --colorNeutralStrokeAlpha2: fade(@fixed-flavor[@text], 20%);
+
+    --colorStrokeFocus1: @base;
+    --colorStrokeFocus2: @text;
+
+    --colorNeutralShadowAmbient: rgba(var(--shadow-rgb), 0.24);
+    --colorNeutralShadowKey: rgba(var(--shadow-rgb), 0.28);
+    --colorNeutralShadowAmbientLighter: rgba(var(--shadow-rgb), 0.12);
+    --colorNeutralShadowKeyLighter: rgba(var(--shadow-rgb), 0.14);
+    --colorNeutralShadowAmbientDarker: rgba(var(--shadow-rgb), 0.40);
+    --colorNeutralShadowKeyDarker: rgba(var(--shadow-rgb), 0.48);
+    --colorBrandShadowAmbient: rgba(var(--shadow-rgb), 0.30);
+    --colorBrandShadowKey: rgba(var(--shadow-rgb), 0.25);
+    /* … lines 202-388 omitted … */
+    --shadow2: 0 0 2px rgba(var(--shadow-rgb), 0.24), 0 1px 2px rgba(var(--shadow-rgb), 0.28);
+    --shadow4: 0 0 2px rgba(var(--shadow-rgb), 0.24), 0 2px 4px rgba(var(--shadow-rgb), 0.28);
+    --shadow8: 0 0 2px rgba(var(--shadow-rgb), 0.24), 0 4px 8px rgba(var(--shadow-rgb), 0.28);
+    --shadow16: 0 0 2px rgba(var(--shadow-rgb), 0.24), 0 8px 16px rgba(var(--shadow-rgb), 0.28);
+    --shadow28: 0 0 8px rgba(var(--shadow-rgb), 0.24), 0 14px 28px rgba(var(--shadow-rgb), 0.28);
+    --shadow64: 0 0 8px rgba(var(--shadow-rgb), 0.24), 0 32px 64px rgba(var(--shadow-rgb), 0.28);
+    --shadow2Brand: 0 0 2px rgba(var(--shadow-rgb), 0.30), 0 1px 2px rgba(var(--shadow-rgb), 0.25);
+    --shadow4Brand: 0 0 2px rgba(var(--shadow-rgb), 0.30), 0 2px 4px rgba(var(--shadow-rgb), 0.25);
+    --shadow8Brand: 0 0 2px rgba(var(--shadow-rgb), 0.30), 0 4px 8px rgba(var(--shadow-rgb), 0.25);
+    --shadow16Brand: 0 0 2px rgba(var(--shadow-rgb), 0.30), 0 8px 16px rgba(var(--shadow-rgb), 0.25);
+    --shadow28Brand: 0 0 8px rgba(var(--shadow-rgb), 0.30), 0 14px 28px rgba(var(--shadow-rgb), 0.25);
+    --shadow64Brand: 0 0 8px rgba(var(--shadow-rgb), 0.30), 0 32px 64px rgba(var(--shadow-rgb), 0.25);
+
+    /* … lines 402-612 omitted … */

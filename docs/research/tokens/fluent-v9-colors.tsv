@@ -1,0 +1,459 @@
+# Fluent UI React v9 colour tokens (CSS custom properties) with resolved default values
+#
+# Source: npm @fluentui/tokens@1.0.0-alpha.25 (published 2026-11-24), files lib/tokens.js,
+#   lib/alias/{lightColor,darkColor,teamsDarkColor,lightColorPalette,darkColorPalette}.js,
+#   lib/global/{colors,brandColors}.js. https://github.com/microsoft/fluentui (packages/tokens)
+# License: MIT, Copyright (c) Microsoft Corporation.
+# Status: VERIFIED. Names and values parsed as text from the published package (not executed).
+#
+# Columns: webLight = webLightTheme (createLightTheme(brandWeb)), webDark = webDarkTheme,
+#          teamsLight = teamsLightTheme (brandTeams), teamsDark = teamsDarkTheme (teamsDarkColor + brandTeams).
+# Name in CSS = '--' + JS token key (FluentProvider writes '--' + key verbatim, camelCase, no prefix).
+# 'colorNeutralBackground7' is '#00000000' in the source (fully transparent).
+# Order and group headers follow lib/tokens.js.
+
+# css-variable	webLight	webDark	teamsLight	teamsDark
+
+## Color tokens
+--colorNeutralForeground1	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground1Hover	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground1Pressed	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground1Selected	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground2	#424242	#d6d6d6	#424242	#d6d6d6
+--colorNeutralForeground2Hover	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground2Pressed	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground2Selected	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground2BrandHover	#0f6cbd	#479ef5	#5b5fc7	#7f85f5
+--colorNeutralForeground2BrandPressed	#115ea3	#2886de	#4f52b2	#7579eb
+--colorNeutralForeground2BrandSelected	#0f6cbd	#479ef5	#5b5fc7	#7f85f5
+--colorNeutralForeground3	#616161	#adadad	#616161	#adadad
+--colorNeutralForeground3Hover	#424242	#d6d6d6	#424242	#d6d6d6
+--colorNeutralForeground3Pressed	#424242	#d6d6d6	#424242	#d6d6d6
+--colorNeutralForeground3Selected	#424242	#d6d6d6	#424242	#d6d6d6
+--colorNeutralForeground3BrandHover	#0f6cbd	#479ef5	#5b5fc7	#7f85f5
+--colorNeutralForeground3BrandPressed	#115ea3	#2886de	#4f52b2	#7579eb
+--colorNeutralForeground3BrandSelected	#0f6cbd	#479ef5	#5b5fc7	#7f85f5
+--colorNeutralForeground4	#707070	#999999	#707070	#999999
+--colorNeutralForeground5	#616161	#adadad	#616161	#adadad
+--colorNeutralForeground5Hover	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground5Pressed	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground5Selected	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForegroundDisabled	#bdbdbd	#5c5c5c	#bdbdbd	#5c5c5c
+--colorBrandForegroundLink	#115ea3	#479ef5	#4f52b2	#7f85f5
+--colorBrandForegroundLinkHover	#0f548c	#62abf5	#444791	#9299f7
+--colorBrandForegroundLinkPressed	#0c3b5e	#2886de	#383966	#7579eb
+--colorBrandForegroundLinkSelected	#115ea3	#479ef5	#4f52b2	#7f85f5
+--colorNeutralForeground2Link	#424242	#d6d6d6	#424242	#d6d6d6
+--colorNeutralForeground2LinkHover	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground2LinkPressed	#242424	#ffffff	#242424	#ffffff
+--colorNeutralForeground2LinkSelected	#242424	#ffffff	#242424	#ffffff
+--colorCompoundBrandForeground1	#0f6cbd	#479ef5	#5b5fc7	#7f85f5
+--colorCompoundBrandForeground1Hover	#115ea3	#62abf5	#4f52b2	#9299f7
+--colorCompoundBrandForeground1Pressed	#0f548c	#2886de	#444791	#7579eb
+--colorNeutralForegroundOnBrand	#ffffff	#ffffff	#ffffff	#ffffff
+--colorNeutralForegroundInverted	#ffffff	#242424	#ffffff	#242424
+--colorNeutralForegroundInvertedHover	#ffffff	#242424	#ffffff	#242424
+--colorNeutralForegroundInvertedPressed	#ffffff	#242424	#ffffff	#242424
+--colorNeutralForegroundInvertedSelected	#ffffff	#242424	#ffffff	#242424
+--colorNeutralForegroundInverted2	#ffffff	#242424	#ffffff	#242424
+--colorNeutralForegroundStaticInverted	#ffffff	#ffffff	#ffffff	#ffffff
+--colorNeutralForegroundInvertedLink	#ffffff	#ffffff	#ffffff	#ffffff
+--colorNeutralForegroundInvertedLinkHover	#ffffff	#ffffff	#ffffff	#ffffff
+--colorNeutralForegroundInvertedLinkPressed	#ffffff	#ffffff	#ffffff	#ffffff
+--colorNeutralForegroundInvertedLinkSelected	#ffffff	#ffffff	#ffffff	#ffffff
+--colorNeutralForegroundInvertedDisabled	rgba(255, 255, 255, 0.4)	rgba(255, 255, 255, 0.4)	rgba(255, 255, 255, 0.4)	rgba(255, 255, 255, 0.4)
+--colorBrandForeground1	#0f6cbd	#479ef5	#5b5fc7	#7f85f5
+--colorBrandForeground2	#115ea3	#62abf5	#4f52b2	#aab1fa
+--colorBrandForeground2Hover	#0f548c	#96c6fa	#444791	#b6bcfa
+--colorBrandForeground2Pressed	#0a2e4a	#ebf3fc	#333357	#e8ebfa
+--colorNeutralForeground1Static	#242424	#242424	#242424	#242424
+--colorBrandForegroundInverted	#479ef5	#0f6cbd	#7f85f5	#5b5fc7
+--colorBrandForegroundInvertedHover	#62abf5	#115ea3	#9299f7	#4f52b2
+--colorBrandForegroundInvertedPressed	#479ef5	#0f548c	#7f85f5	#444791
+--colorBrandForegroundOnLight	#0f6cbd	#0f6cbd	#5b5fc7	#5b5fc7
+--colorBrandForegroundOnLightHover	#115ea3	#115ea3	#4f52b2	#4f52b2
+--colorBrandForegroundOnLightPressed	#0e4775	#0e4775	#3d3e78	#3d3e78
+--colorBrandForegroundOnLightSelected	#0f548c	#0f548c	#444791	#444791
+--colorNeutralBackground1	#ffffff	#292929	#ffffff	#292929
+--colorNeutralBackground1Hover	#f5f5f5	#3d3d3d	#f5f5f5	#3d3d3d
+--colorNeutralBackground1Pressed	#e0e0e0	#1f1f1f	#e0e0e0	#1f1f1f
+--colorNeutralBackground1Selected	#ebebeb	#383838	#ebebeb	#383838
+--colorNeutralBackground2	#fafafa	#1f1f1f	#fafafa	#242424
+--colorNeutralBackground2Hover	#f0f0f0	#333333	#f0f0f0	#383838
+--colorNeutralBackground2Pressed	#dbdbdb	#141414	#dbdbdb	#1a1a1a
+--colorNeutralBackground2Selected	#e6e6e6	#2e2e2e	#e6e6e6	#333333
+--colorNeutralBackground3	#f5f5f5	#141414	#f5f5f5	#1f1f1f
+--colorNeutralBackground3Hover	#ebebeb	#292929	#ebebeb	#333333
+--colorNeutralBackground3Pressed	#d6d6d6	#0a0a0a	#d6d6d6	#141414
+--colorNeutralBackground3Selected	#e0e0e0	#242424	#e0e0e0	#2e2e2e
+--colorNeutralBackground4	#f0f0f0	#0a0a0a	#f0f0f0	#141414
+--colorNeutralBackground4Hover	#fafafa	#1f1f1f	#fafafa	#292929
+--colorNeutralBackground4Pressed	#f5f5f5	#000000	#f5f5f5	#0a0a0a
+--colorNeutralBackground4Selected	#ffffff	#1a1a1a	#ffffff	#242424
+--colorNeutralBackground5	#ebebeb	#000000	#ebebeb	#0a0a0a
+--colorNeutralBackground5Hover	#f5f5f5	#141414	#f5f5f5	#1f1f1f
+--colorNeutralBackground5Pressed	#f0f0f0	#050505	#f0f0f0	#000000
+--colorNeutralBackground5Selected	#fafafa	#0f0f0f	#fafafa	#1a1a1a
+--colorNeutralBackground6	#e6e6e6	#333333	#e6e6e6	#333333
+--colorNeutralBackground7	#00000000	#00000000	#00000000	#00000000
+--colorNeutralBackground7Hover	#ebebeb	#1a1a1a	#ebebeb	#1a1a1a
+--colorNeutralBackground7Pressed	#d6d6d6	#0a0a0a	#d6d6d6	#0a0a0a
+--colorNeutralBackground7Selected	#00000000	#00000000	#00000000	#00000000
+--colorNeutralBackground8	#fcfcfc	#292929	#fcfcfc	#292929
+--colorNeutralBackgroundInverted	#292929	#ffffff	#292929	#ffffff
+--colorNeutralBackgroundInvertedHover	#3d3d3d	#f5f5f5	#3d3d3d	#f5f5f5
+--colorNeutralBackgroundInvertedPressed	#1f1f1f	#e0e0e0	#1f1f1f	#e0e0e0
+--colorNeutralBackgroundInvertedSelected	#383838	#ebebeb	#383838	#ebebeb
+--colorNeutralBackgroundStatic	#333333	#3d3d3d	#333333	#3d3d3d
+--colorNeutralBackgroundAlpha	rgba(255, 255, 255, 0.5)	rgba(26, 26, 26, 0.5)	rgba(255, 255, 255, 0.5)	rgba(26, 26, 26, 0.5)
+--colorNeutralBackgroundAlpha2	rgba(255, 255, 255, 0.8)	rgba(31, 31, 31, 0.7)	rgba(255, 255, 255, 0.8)	rgba(31, 31, 31, 0.7)
+--colorSubtleBackground	transparent	transparent	transparent	transparent
+--colorSubtleBackgroundHover	#f5f5f5	#383838	#f5f5f5	#383838
+--colorSubtleBackgroundPressed	#e0e0e0	#2e2e2e	#e0e0e0	#2e2e2e
+--colorSubtleBackgroundSelected	#ebebeb	#333333	#ebebeb	#333333
+--colorSubtleBackgroundLightAlphaHover	rgba(255, 255, 255, 0.7)	rgba(36, 36, 36, 0.8)	rgba(255, 255, 255, 0.7)	rgba(36, 36, 36, 0.8)
+--colorSubtleBackgroundLightAlphaPressed	rgba(255, 255, 255, 0.5)	rgba(36, 36, 36, 0.5)	rgba(255, 255, 255, 0.5)	rgba(36, 36, 36, 0.5)
+--colorSubtleBackgroundLightAlphaSelected	transparent	transparent	transparent	transparent
+--colorSubtleBackgroundInverted	transparent	transparent	transparent	transparent
+--colorSubtleBackgroundInvertedHover	rgba(0, 0, 0, 0.1)	rgba(0, 0, 0, 0.1)	rgba(0, 0, 0, 0.1)	rgba(0, 0, 0, 0.1)
+--colorSubtleBackgroundInvertedPressed	rgba(0, 0, 0, 0.3)	rgba(0, 0, 0, 0.3)	rgba(0, 0, 0, 0.3)	rgba(0, 0, 0, 0.3)
+--colorSubtleBackgroundInvertedSelected	rgba(0, 0, 0, 0.2)	rgba(0, 0, 0, 0.2)	rgba(0, 0, 0, 0.2)	rgba(0, 0, 0, 0.2)
+--colorTransparentBackground	transparent	transparent	transparent	transparent
+--colorTransparentBackgroundHover	transparent	transparent	transparent	transparent
+--colorTransparentBackgroundPressed	transparent	transparent	transparent	transparent
+--colorTransparentBackgroundSelected	transparent	transparent	transparent	transparent
+--colorNeutralBackgroundDisabled	#f0f0f0	#141414	#f0f0f0	#141414
+--colorNeutralBackgroundDisabled2	#ffffff	#292929	#ffffff	#292929
+--colorNeutralBackgroundInvertedDisabled	rgba(255, 255, 255, 0.1)	rgba(255, 255, 255, 0.1)	rgba(255, 255, 255, 0.1)	rgba(255, 255, 255, 0.1)
+--colorNeutralStencil1	#e6e6e6	#575757	#e6e6e6	#575757
+--colorNeutralStencil2	#fafafa	#333333	#fafafa	#333333
+--colorNeutralStencil1Alpha	rgba(0, 0, 0, 0.1)	rgba(255, 255, 255, 0.1)	rgba(0, 0, 0, 0.1)	rgba(255, 255, 255, 0.1)
+--colorNeutralStencil2Alpha	rgba(0, 0, 0, 0.05)	rgba(255, 255, 255, 0.05)	rgba(0, 0, 0, 0.05)	rgba(255, 255, 255, 0.05)
+--colorBackgroundOverlay	rgba(0, 0, 0, 0.4)	rgba(0, 0, 0, 0.5)	rgba(0, 0, 0, 0.4)	rgba(0, 0, 0, 0.5)
+--colorScrollbarOverlay	rgba(0, 0, 0, 0.5)	rgba(255, 255, 255, 0.6)	rgba(0, 0, 0, 0.5)	rgba(255, 255, 255, 0.6)
+--colorBrandBackground	#0f6cbd	#115ea3	#5b5fc7	#4f52b2
+--colorBrandBackgroundHover	#115ea3	#0f6cbd	#4f52b2	#5b5fc7
+--colorBrandBackgroundPressed	#0c3b5e	#0c3b5e	#383966	#383966
+--colorBrandBackgroundSelected	#0f548c	#0f548c	#444791	#444791
+--colorCompoundBrandBackground	#0f6cbd	#479ef5	#5b5fc7	#7f85f5
+--colorCompoundBrandBackgroundHover	#115ea3	#62abf5	#4f52b2	#9299f7
+--colorCompoundBrandBackgroundPressed	#0f548c	#2886de	#444791	#7579eb
+--colorBrandBackgroundStatic	#0f6cbd	#0f6cbd	#5b5fc7	#5b5fc7
+--colorBrandBackground2	#ebf3fc	#082338	#e8ebfa	#2f2f4a
+--colorBrandBackground2Hover	#cfe4fa	#0c3b5e	#dce0fa	#383966
+--colorBrandBackground2Pressed	#96c6fa	#061724	#b6bcfa	#2b2b40
+--colorBrandBackground3Static	#0f548c	#0f548c	#444791	#444791
+--colorBrandBackground4Static	#0c3b5e	#0c3b5e	#383966	#383966
+--colorBrandBackgroundInverted	#ffffff	#ffffff	#ffffff	#ffffff
+--colorBrandBackgroundInvertedHover	#ebf3fc	#ebf3fc	#e8ebfa	#e8ebfa
+--colorBrandBackgroundInvertedPressed	#b4d6fa	#b4d6fa	#c5cbfa	#c5cbfa
+--colorBrandBackgroundInvertedSelected	#cfe4fa	#cfe4fa	#dce0fa	#dce0fa
+--colorNeutralCardBackground	#fafafa	#333333	#fafafa	#333333
+--colorNeutralCardBackgroundHover	#ffffff	#3d3d3d	#ffffff	#3d3d3d
+--colorNeutralCardBackgroundPressed	#f5f5f5	#2e2e2e	#f5f5f5	#2e2e2e
+--colorNeutralCardBackgroundSelected	#ebebeb	#383838	#ebebeb	#383838
+--colorNeutralCardBackgroundDisabled	#f0f0f0	#141414	#f0f0f0	#141414
+--colorNeutralStrokeAccessible	#616161	#adadad	#616161	#adadad
+--colorNeutralStrokeAccessibleHover	#575757	#bdbdbd	#575757	#bdbdbd
+--colorNeutralStrokeAccessiblePressed	#4d4d4d	#b3b3b3	#4d4d4d	#b3b3b3
+--colorNeutralStrokeAccessibleSelected	#0f6cbd	#479ef5	#5b5fc7	#7f85f5
+--colorNeutralStroke1	#d1d1d1	#666666	#d1d1d1	#666666
+--colorNeutralStroke1Hover	#c7c7c7	#757575	#c7c7c7	#757575
+--colorNeutralStroke1Pressed	#b3b3b3	#6b6b6b	#b3b3b3	#6b6b6b
+--colorNeutralStroke1Selected	#bdbdbd	#707070	#bdbdbd	#707070
+--colorNeutralStroke2	#e0e0e0	#525252	#e0e0e0	#525252
+--colorNeutralStroke3	#f0f0f0	#3d3d3d	#f0f0f0	#3d3d3d
+--colorNeutralStroke4	#ebebeb	#3d3d3d	#ebebeb	#3d3d3d
+--colorNeutralStroke4Hover	#e0e0e0	#2e2e2e	#e0e0e0	#2e2e2e
+--colorNeutralStroke4Pressed	#d6d6d6	#242424	#d6d6d6	#242424
+--colorNeutralStroke4Selected	#ebebeb	#3d3d3d	#ebebeb	#3d3d3d
+--colorNeutralStrokeSubtle	#e0e0e0	#0a0a0a	#e0e0e0	#0a0a0a
+--colorNeutralStrokeOnBrand	#ffffff	#292929	#ffffff	#292929
+--colorNeutralStrokeOnBrand2	#ffffff	#ffffff	#ffffff	#ffffff
+--colorNeutralStrokeOnBrand2Hover	#ffffff	#ffffff	#ffffff	#ffffff
+--colorNeutralStrokeOnBrand2Pressed	#ffffff	#ffffff	#ffffff	#ffffff
+--colorNeutralStrokeOnBrand2Selected	#ffffff	#ffffff	#ffffff	#ffffff
+--colorBrandStroke1	#0f6cbd	#479ef5	#5b5fc7	#7f85f5
+--colorBrandStroke2	#b4d6fa	#0e4775	#c5cbfa	#3d3e78
+--colorBrandStroke2Hover	#77b7f7	#0e4775	#aab1fa	#3d3e78
+--colorBrandStroke2Pressed	#0f6cbd	#0a2e4a	#5b5fc7	#333357
+--colorBrandStroke2Contrast	#b4d6fa	#0e4775	#c5cbfa	#3d3e78
+--colorCompoundBrandStroke	#0f6cbd	#479ef5	#5b5fc7	#7579eb
+--colorCompoundBrandStrokeHover	#115ea3	#62abf5	#4f52b2	#7f85f5
+--colorCompoundBrandStrokePressed	#0f548c	#2886de	#444791	#5b5fc7
+--colorNeutralStrokeDisabled	#e0e0e0	#424242	#e0e0e0	#424242
+--colorNeutralStrokeDisabled2	#ebebeb	#3d3d3d	#ebebeb	#3d3d3d
+--colorNeutralStrokeInvertedDisabled	rgba(255, 255, 255, 0.4)	rgba(255, 255, 255, 0.4)	rgba(255, 255, 255, 0.4)	rgba(255, 255, 255, 0.4)
+--colorTransparentStroke	transparent	transparent	transparent	transparent
+--colorTransparentStrokeInteractive	transparent	transparent	transparent	transparent
+--colorTransparentStrokeDisabled	transparent	transparent	transparent	transparent
+--colorNeutralStrokeAlpha	rgba(0, 0, 0, 0.05)	rgba(255, 255, 255, 0.1)	rgba(0, 0, 0, 0.05)	rgba(255, 255, 255, 0.1)
+--colorNeutralStrokeAlpha2	rgba(255, 255, 255, 0.2)	rgba(255, 255, 255, 0.2)	rgba(255, 255, 255, 0.2)	rgba(255, 255, 255, 0.2)
+--colorStrokeFocus1	#ffffff	#000000	#ffffff	#000000
+--colorStrokeFocus2	#000000	#ffffff	#000000	#ffffff
+--colorNeutralShadowAmbient	rgba(0,0,0,0.12)	rgba(0,0,0,0.24)	rgba(0,0,0,0.12)	rgba(0,0,0,0.24)
+--colorNeutralShadowKey	rgba(0,0,0,0.14)	rgba(0,0,0,0.28)	rgba(0,0,0,0.14)	rgba(0,0,0,0.28)
+--colorNeutralShadowAmbientLighter	rgba(0,0,0,0.06)	rgba(0,0,0,0.12)	rgba(0,0,0,0.06)	rgba(0,0,0,0.12)
+--colorNeutralShadowKeyLighter	rgba(0,0,0,0.07)	rgba(0,0,0,0.14)	rgba(0,0,0,0.07)	rgba(0,0,0,0.14)
+--colorNeutralShadowAmbientDarker	rgba(0,0,0,0.20)	rgba(0,0,0,0.40)	rgba(0,0,0,0.20)	rgba(0,0,0,0.40)
+--colorNeutralShadowKeyDarker	rgba(0,0,0,0.24)	rgba(0,0,0,0.48)	rgba(0,0,0,0.24)	rgba(0,0,0,0.48)
+--colorBrandShadowAmbient	rgba(0,0,0,0.30)	rgba(0,0,0,0.30)	rgba(0,0,0,0.30)	rgba(0,0,0,0.30)
+--colorBrandShadowKey	rgba(0,0,0,0.25)	rgba(0,0,0,0.25)	rgba(0,0,0,0.25)	rgba(0,0,0,0.25)
+
+## Color palette red tokens
+--colorPaletteRedBackground1	#fdf6f6	#3f1011	#fdf6f6	#3f1011
+--colorPaletteRedBackground2	#f1bbbc	#751d1f	#f1bbbc	#751d1f
+--colorPaletteRedBackground3	#d13438	#d13438	#d13438	#d13438
+--colorPaletteRedBorderActive	#d13438	#e37d80	#d13438	#e37d80
+--colorPaletteRedBorder1	#f1bbbc	#d13438	#f1bbbc	#d13438
+--colorPaletteRedBorder2	#d13438	#e37d80	#d13438	#e37d80
+--colorPaletteRedForeground1	#bc2f32	#e37d80	#bc2f32	#e37d80
+--colorPaletteRedForeground2	#751d1f	#f1bbbc	#751d1f	#f1bbbc
+--colorPaletteRedForeground3	#d13438	#e37d80	#d13438	#e37d80
+--colorPaletteRedForegroundInverted	#dc5e62	#d13438	#dc5e62	#d13438
+
+## Color palette green tokens
+--colorPaletteGreenBackground1	#f1faf1	#052505	#f1faf1	#052505
+--colorPaletteGreenBackground2	#9fd89f	#094509	#9fd89f	#094509
+--colorPaletteGreenBackground3	#107c10	#107c10	#107c10	#107c10
+--colorPaletteGreenBorderActive	#107c10	#54b054	#107c10	#54b054
+--colorPaletteGreenBorder1	#9fd89f	#107c10	#9fd89f	#107c10
+--colorPaletteGreenBorder2	#107c10	#9fd89f	#107c10	#9fd89f
+--colorPaletteGreenForeground1	#0e700e	#54b054	#0e700e	#54b054
+--colorPaletteGreenForeground2	#094509	#9fd89f	#094509	#9fd89f
+--colorPaletteGreenForeground3	#107c10	#9fd89f	#107c10	#9fd89f
+--colorPaletteGreenForegroundInverted	#359b35	#107c10	#359b35	#107c10
+
+## Color palette dark orange tokens
+--colorPaletteDarkOrangeBackground1	#fdf6f3	#411200	#fdf6f3	#411200
+--colorPaletteDarkOrangeBackground2	#f4bfab	#7a2101	#f4bfab	#7a2101
+--colorPaletteDarkOrangeBackground3	#da3b01	#da3b01	#da3b01	#da3b01
+--colorPaletteDarkOrangeBorderActive	#da3b01	#e9835e	#da3b01	#e9835e
+--colorPaletteDarkOrangeBorder1	#f4bfab	#da3b01	#f4bfab	#da3b01
+--colorPaletteDarkOrangeBorder2	#da3b01	#e9835e	#da3b01	#e9835e
+--colorPaletteDarkOrangeForeground1	#c43501	#e9835e	#c43501	#e9835e
+--colorPaletteDarkOrangeForeground2	#7a2101	#f4bfab	#7a2101	#f4bfab
+--colorPaletteDarkOrangeForeground3	#da3b01	#e9835e	#da3b01	#e9835e
+
+## Color palette yellow tokens
+--colorPaletteYellowBackground1	#fffef5	#4c4400	#fffef5	#4c4400
+--colorPaletteYellowBackground2	#fef7b2	#817400	#fef7b2	#817400
+--colorPaletteYellowBackground3	#fde300	#fde300	#fde300	#fde300
+--colorPaletteYellowBorderActive	#fde300	#feee66	#fde300	#feee66
+--colorPaletteYellowBorder1	#fef7b2	#fde300	#fef7b2	#fde300
+--colorPaletteYellowBorder2	#fde300	#fdea3d	#fde300	#fdea3d
+--colorPaletteYellowForeground1	#817400	#feee66	#817400	#feee66
+--colorPaletteYellowForeground2	#817400	#fef7b2	#817400	#fef7b2
+--colorPaletteYellowForeground3	#fde300	#fdea3d	#fde300	#fdea3d
+--colorPaletteYellowForegroundInverted	#fef7b2	#817400	#fef7b2	#817400
+
+## Color palette berry tokens
+--colorPaletteBerryBackground1	#fdf5fc	#3a1136	#fdf5fc	#3a1136
+--colorPaletteBerryBackground2	#edbbe7	#6d2064	#edbbe7	#6d2064
+--colorPaletteBerryBackground3	#c239b3	#c239b3	#c239b3	#c239b3
+--colorPaletteBerryBorderActive	#c239b3	#da7ed0	#c239b3	#da7ed0
+--colorPaletteBerryBorder1	#edbbe7	#c239b3	#edbbe7	#c239b3
+--colorPaletteBerryBorder2	#c239b3	#d161c4	#c239b3	#d161c4
+--colorPaletteBerryForeground1	#af33a1	#da7ed0	#af33a1	#da7ed0
+--colorPaletteBerryForeground2	#6d2064	#edbbe7	#6d2064	#edbbe7
+--colorPaletteBerryForeground3	#c239b3	#d161c4	#c239b3	#d161c4
+
+## Color palette marigold tokens
+--colorPaletteMarigoldBackground1	#fefbf4	#463100	#fefbf4	#463100
+--colorPaletteMarigoldBackground2	#f9e2ae	#835b00	#f9e2ae	#835b00
+--colorPaletteMarigoldBackground3	#eaa300	#eaa300	#eaa300	#eaa300
+--colorPaletteMarigoldBorderActive	#eaa300	#f2c661	#eaa300	#f2c661
+--colorPaletteMarigoldBorder1	#f9e2ae	#eaa300	#f9e2ae	#eaa300
+--colorPaletteMarigoldBorder2	#eaa300	#efb839	#eaa300	#efb839
+--colorPaletteMarigoldForeground1	#d39300	#f2c661	#d39300	#f2c661
+--colorPaletteMarigoldForeground2	#835b00	#f9e2ae	#835b00	#f9e2ae
+--colorPaletteMarigoldForeground3	#eaa300	#efb839	#eaa300	#efb839
+
+## Color palette light green tokens
+--colorPaletteLightGreenBackground1	#f2fbf2	#063004	#f2fbf2	#063004
+--colorPaletteLightGreenBackground2	#a7e3a5	#0b5a08	#a7e3a5	#0b5a08
+--colorPaletteLightGreenBackground3	#13a10e	#13a10e	#13a10e	#13a10e
+--colorPaletteLightGreenBorderActive	#13a10e	#5ec75a	#13a10e	#5ec75a
+--colorPaletteLightGreenBorder1	#a7e3a5	#13a10e	#a7e3a5	#13a10e
+--colorPaletteLightGreenBorder2	#13a10e	#3db838	#13a10e	#3db838
+--colorPaletteLightGreenForeground1	#11910d	#5ec75a	#11910d	#5ec75a
+--colorPaletteLightGreenForeground2	#0b5a08	#a7e3a5	#0b5a08	#a7e3a5
+--colorPaletteLightGreenForeground3	#13a10e	#3db838	#13a10e	#3db838
+
+## Color palette anchor tokens
+--colorPaletteAnchorBackground2	#bcc3c7	#202427	#bcc3c7	#202427
+--colorPaletteAnchorBorderActive	#394146	#808a90	#394146	#808a90
+--colorPaletteAnchorForeground2	#202427	#bcc3c7	#202427	#bcc3c7
+
+## Color palette beige tokens
+--colorPaletteBeigeBackground2	#d7d4d4	#444241	#d7d4d4	#444241
+--colorPaletteBeigeBorderActive	#7a7574	#afabaa	#7a7574	#afabaa
+--colorPaletteBeigeForeground2	#444241	#d7d4d4	#444241	#d7d4d4
+
+## Color palette blue tokens
+--colorPaletteBlueBackground2	#a9d3f2	#004377	#a9d3f2	#004377
+--colorPaletteBlueBorderActive	#0078d4	#5caae5	#0078d4	#5caae5
+--colorPaletteBlueForeground2	#004377	#a9d3f2	#004377	#a9d3f2
+
+## Color palette brass tokens
+--colorPaletteBrassBackground2	#e0cea2	#553e06	#e0cea2	#553e06
+--colorPaletteBrassBorderActive	#986f0b	#c1a256	#986f0b	#c1a256
+--colorPaletteBrassForeground2	#553e06	#e0cea2	#553e06	#e0cea2
+
+## Color palette brown tokens
+--colorPaletteBrownBackground2	#ddc3b0	#50301a	#ddc3b0	#50301a
+--colorPaletteBrownBorderActive	#8e562e	#bb8f6f	#8e562e	#bb8f6f
+--colorPaletteBrownForeground2	#50301a	#ddc3b0	#50301a	#ddc3b0
+
+## Color palette cornflower tokens
+--colorPaletteCornflowerBackground2	#c8d1fa	#2c3c85	#c8d1fa	#2c3c85
+--colorPaletteCornflowerBorderActive	#4f6bed	#93a4f4	#4f6bed	#93a4f4
+--colorPaletteCornflowerForeground2	#2c3c85	#c8d1fa	#2c3c85	#c8d1fa
+
+## Color palette cranberry tokens
+--colorPaletteCranberryBackground2	#eeacb2	#6e0811	#eeacb2	#6e0811
+--colorPaletteCranberryBorderActive	#c50f1f	#dc626d	#c50f1f	#dc626d
+--colorPaletteCranberryForeground2	#6e0811	#eeacb2	#6e0811	#eeacb2
+
+## Color palette dark green tokens
+--colorPaletteDarkGreenBackground2	#9ad29a	#063b06	#9ad29a	#063b06
+--colorPaletteDarkGreenBorderActive	#0b6a0b	#4da64d	#0b6a0b	#4da64d
+--colorPaletteDarkGreenForeground2	#063b06	#9ad29a	#063b06	#9ad29a
+
+## Color palette dark red tokens
+--colorPaletteDarkRedBackground2	#d69ca5	#420610	#d69ca5	#420610
+--colorPaletteDarkRedBorderActive	#750b1c	#ac4f5e	#750b1c	#ac4f5e
+--colorPaletteDarkRedForeground2	#420610	#d69ca5	#420610	#d69ca5
+
+## Color palette forest tokens
+--colorPaletteForestBackground2	#bdd99b	#294903	#bdd99b	#294903
+--colorPaletteForestBorderActive	#498205	#85b44c	#498205	#85b44c
+--colorPaletteForestForeground2	#294903	#bdd99b	#294903	#bdd99b
+
+## Color palette gold tokens
+--colorPaletteGoldBackground2	#ecdfa5	#6c5700	#ecdfa5	#6c5700
+--colorPaletteGoldBorderActive	#c19c00	#dac157	#c19c00	#dac157
+--colorPaletteGoldForeground2	#6c5700	#ecdfa5	#6c5700	#ecdfa5
+
+## Color palette grape tokens
+--colorPaletteGrapeBackground2	#d9a7e0	#4c0d55	#d9a7e0	#4c0d55
+--colorPaletteGrapeBorderActive	#881798	#b55fc1	#881798	#b55fc1
+--colorPaletteGrapeForeground2	#4c0d55	#d9a7e0	#4c0d55	#d9a7e0
+
+## Color palette lavender tokens
+--colorPaletteLavenderBackground2	#d2ccf8	#3f3682	#d2ccf8	#3f3682
+--colorPaletteLavenderBorderActive	#7160e8	#a79cf1	#7160e8	#a79cf1
+--colorPaletteLavenderForeground2	#3f3682	#d2ccf8	#3f3682	#d2ccf8
+
+## Color palette light teal tokens
+--colorPaletteLightTealBackground2	#a6e9ed	#00666d	#a6e9ed	#00666d
+--colorPaletteLightTealBorderActive	#00b7c3	#58d3db	#00b7c3	#58d3db
+--colorPaletteLightTealForeground2	#00666d	#a6e9ed	#00666d	#a6e9ed
+
+## Color palette lilac tokens
+--colorPaletteLilacBackground2	#e6bfed	#63276d	#e6bfed	#63276d
+--colorPaletteLilacBorderActive	#b146c2	#cf87da	#b146c2	#cf87da
+--colorPaletteLilacForeground2	#63276d	#e6bfed	#63276d	#e6bfed
+
+## Color palette magenta tokens
+--colorPaletteMagentaBackground2	#eca5d1	#6b0043	#eca5d1	#6b0043
+--colorPaletteMagentaBorderActive	#bf0077	#d957a8	#bf0077	#d957a8
+--colorPaletteMagentaForeground2	#6b0043	#eca5d1	#6b0043	#eca5d1
+
+## Color palette mink tokens
+--colorPaletteMinkBackground2	#cecccb	#343231	#cecccb	#343231
+--colorPaletteMinkBorderActive	#5d5a58	#9e9b99	#5d5a58	#9e9b99
+--colorPaletteMinkForeground2	#343231	#cecccb	#343231	#cecccb
+
+## Color palette navy tokens
+--colorPaletteNavyBackground2	#a3b2e8	#001665	#a3b2e8	#001665
+--colorPaletteNavyBorderActive	#0027b4	#546fd2	#0027b4	#546fd2
+--colorPaletteNavyForeground2	#001665	#a3b2e8	#001665	#a3b2e8
+
+## Color palette peach tokens
+--colorPalettePeachBackground2	#ffddb3	#8f4e00	#ffddb3	#8f4e00
+--colorPalettePeachBorderActive	#ff8c00	#ffba66	#ff8c00	#ffba66
+--colorPalettePeachForeground2	#8f4e00	#ffddb3	#8f4e00	#ffddb3
+
+## Color palette pink tokens
+--colorPalettePinkBackground2	#f7c0e3	#80215d	#f7c0e3	#80215d
+--colorPalettePinkBorderActive	#e43ba6	#ef85c8	#e43ba6	#ef85c8
+--colorPalettePinkForeground2	#80215d	#f7c0e3	#80215d	#f7c0e3
+
+## Color palette platinum tokens
+--colorPalettePlatinumBackground2	#cdd6d8	#3b4447	#cdd6d8	#3b4447
+--colorPalettePlatinumBorderActive	#69797e	#a0adb2	#69797e	#a0adb2
+--colorPalettePlatinumForeground2	#3b4447	#cdd6d8	#3b4447	#cdd6d8
+
+## Color palette plum tokens
+--colorPalettePlumBackground2	#d696c0	#43002b	#d696c0	#43002b
+--colorPalettePlumBorderActive	#77004d	#ad4589	#77004d	#ad4589
+--colorPalettePlumForeground2	#43002b	#d696c0	#43002b	#d696c0
+
+## Color palette pumpkin tokens
+--colorPalettePumpkinBackground2	#efc4ad	#712d09	#efc4ad	#712d09
+--colorPalettePumpkinBorderActive	#ca5010	#df8e64	#ca5010	#df8e64
+--colorPalettePumpkinForeground2	#712d09	#efc4ad	#712d09	#efc4ad
+
+## Color palette purple tokens
+--colorPalettePurpleBackground2	#c6b1de	#341a51	#c6b1de	#341a51
+--colorPalettePurpleBorderActive	#5c2e91	#9470bd	#5c2e91	#9470bd
+--colorPalettePurpleForeground2	#341a51	#c6b1de	#341a51	#c6b1de
+
+## Color palette royal blue tokens
+--colorPaletteRoyalBlueBackground2	#9abfdc	#002c4e	#9abfdc	#002c4e
+--colorPaletteRoyalBlueBorderActive	#004e8c	#4a89ba	#004e8c	#4a89ba
+--colorPaletteRoyalBlueForeground2	#002c4e	#9abfdc	#002c4e	#9abfdc
+
+## Color palette seafoam tokens
+--colorPaletteSeafoamBackground2	#a8f0cd	#00723b	#a8f0cd	#00723b
+--colorPaletteSeafoamBorderActive	#00cc6a	#5ae0a0	#00cc6a	#5ae0a0
+--colorPaletteSeafoamForeground2	#00723b	#a8f0cd	#00723b	#a8f0cd
+
+## Color palette steel tokens
+--colorPaletteSteelBackground2	#94c8d4	#00333f	#94c8d4	#00333f
+--colorPaletteSteelBorderActive	#005b70	#4496a9	#005b70	#4496a9
+--colorPaletteSteelForeground2	#00333f	#94c8d4	#00333f	#94c8d4
+
+## Color palette teal tokens
+--colorPaletteTealBackground2	#9bd9db	#02494c	#9bd9db	#02494c
+--colorPaletteTealBorderActive	#038387	#4cb4b7	#038387	#4cb4b7
+--colorPaletteTealForeground2	#02494c	#9bd9db	#02494c	#9bd9db
+
+## Color status success tokens
+--colorStatusSuccessBackground1	#f1faf1	#052505	#f1faf1	#052505
+--colorStatusSuccessBackground2	#9fd89f	#094509	#9fd89f	#094509
+--colorStatusSuccessBackground3	#107c10	#107c10	#107c10	#107c10
+--colorStatusSuccessForeground1	#0e700e	#54b054	#0e700e	#54b054
+--colorStatusSuccessForeground2	#094509	#9fd89f	#094509	#9fd89f
+--colorStatusSuccessForeground3	#107c10	#9fd89f	#107c10	#9fd89f
+--colorStatusSuccessForegroundInverted	#54b054	#0e700e	#54b054	#0e700e
+--colorStatusSuccessBorderActive	#107c10	#54b054	#107c10	#54b054
+--colorStatusSuccessBorder1	#9fd89f	#107c10	#9fd89f	#107c10
+--colorStatusSuccessBorder2	#107c10	#9fd89f	#107c10	#9fd89f
+
+## Color status warning tokens
+--colorStatusWarningBackground1	#fff9f5	#4a1e04	#fff9f5	#4a1e04
+--colorStatusWarningBackground2	#fdcfb4	#8a3707	#fdcfb4	#8a3707
+--colorStatusWarningBackground3	#f7630c	#f7630c	#f7630c	#f7630c
+--colorStatusWarningForeground1	#bc4b09	#faa06b	#bc4b09	#faa06b
+--colorStatusWarningForeground2	#8a3707	#fdcfb4	#8a3707	#fdcfb4
+--colorStatusWarningForeground3	#bc4b09	#f98845	#bc4b09	#f98845
+--colorStatusWarningForegroundInverted	#faa06b	#bc4b09	#faa06b	#bc4b09
+--colorStatusWarningBorderActive	#f7630c	#faa06b	#f7630c	#faa06b
+--colorStatusWarningBorder1	#fdcfb4	#f7630c	#fdcfb4	#f7630c
+--colorStatusWarningBorder2	#bc4b09	#f98845	#bc4b09	#f98845
+
+## Color status danger tokens
+--colorStatusDangerBackground1	#fdf3f4	#3b0509	#fdf3f4	#3b0509
+--colorStatusDangerBackground2	#eeacb2	#6e0811	#eeacb2	#6e0811
+--colorStatusDangerBackground3	#c50f1f	#c50f1f	#c50f1f	#c50f1f
+--colorStatusDangerBackground3Hover	#b10e1c	#b10e1c	#b10e1c	#b10e1c
+--colorStatusDangerBackground3Pressed	#960b18	#960b18	#960b18	#960b18
+--colorStatusDangerForeground1	#b10e1c	#dc626d	#b10e1c	#dc626d
+--colorStatusDangerForeground2	#6e0811	#eeacb2	#6e0811	#eeacb2
+--colorStatusDangerForeground3	#c50f1f	#eeacb2	#c50f1f	#eeacb2
+--colorStatusDangerForegroundInverted	#dc626d	#b10e1c	#dc626d	#b10e1c
+--colorStatusDangerBorderActive	#c50f1f	#dc626d	#c50f1f	#dc626d
+--colorStatusDangerBorder1	#eeacb2	#c50f1f	#eeacb2	#c50f1f
+--colorStatusDangerBorder2	#c50f1f	#dc626d	#c50f1f	#dc626d

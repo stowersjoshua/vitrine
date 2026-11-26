@@ -1,0 +1,84 @@
+# New Teams on the web (teams.microsoft.com/v2, teams.cloud.microsoft, teams.live.com)
+# Custom properties and stable selectors, collected from styles written against the live app.
+#
+# Status legend: [V-style] seen in a style that targets Teams v2 | [V-doc] stated in a project's notes | [inferred]
+#
+# Sources (fetched 2026-11-26):
+#  A  catppuccin/userstyles PR #1979 "feat(microsoft-teams): init" (open; MIT), styles/microsoft-teams/catppuccin.user.less
+#     @ 5a90e70b; imports lib/fui.less from PR #1938 @ ae4bc1a (MIT). Domains teams.microsoft.com, teams.live.com.
+#  B  ItsChrisHickman/themes-for-teams themes/base-theme.css, styles.css (MIT, pushed 2026-10-09)
+#  C  tomkoreny/home docs/theming.md (no license; quoted as a fact): "Teams renders with Fluent UI v9, whose design tokens
+#     are CSS custom properties on the `.fui-FluentProvider` wrapper rather than `:root` … keyed on Teams' own `<html>` theme
+#     class (`theme-defaultV2` and `theme-darkV2`)"
+#  D  userstyles.world #25421 "TL9 teams chat set a background image" (thomaslinux9; updated 2026-03-23; no license: facts only)
+#     targets teams.cloud.microsoft: ".theme-darkV2 .fui-FluentProviderr0 { --colorNeutralCardBackground…; --colorNeutralBackground1… }"
+#  E  userstyles.world #26163 "I hate MS teams v2" (Enokai; no license: facts only), teams.live.com
+#  F  sameerasw/my-internet websites/teams.microsoft.com.css, teams.live.com.css (MIT, Transparent Zen, 2025-07-14)
+#  G  IsmaelMartinez/teams-for-linux app/customCSS/index.js (GPL-3.0; facts only) and issue #2267;
+#     Maxim-Mazurok/teams-selected-messages-export docs/findings.md (facts only)
+
+## 1. Theming system
+
+  Fluent UI React v9 with Teams themes (teamsLightTheme / teamsDarkTheme, brand ramp brandTeams #5b5fc7) [V-style A-D, V-doc C]
+  Theme class on <html>: theme-defaultV2 (light), theme-darkV2 (dark)        [V-style B, D; V-doc C, G]
+  High contrast presumably theme-contrastV2                                    [inferred, not seen]
+  Token host: .fui-FluentProvider* elements, e.g. .fui-FluentProviderr0       [V-style A ([class^="fui-FluentProvider"]), B, D]
+  Old Fluent UI Northstar (v0) leftovers: .ui-dialog                          [V-style A]
+  Compose box is CKEditor 5: --ck-color-* variables                           [V-style A]
+  Theme switch: Teams' own Settings > Appearance; "Follow OS theme" makes it track prefers-color-scheme [V-doc C].
+    teams-for-linux drives it through React internals: clientPreferences.theme.userTheme = "dark" | "default" [G]
+
+## 2. Teams-specific tokens (beyond the stock Fluent v9 set)
+
+  --colorDefaultBackground1 … --colorDefaultBackground7   [V-style A, B]
+      Default values not captured. B overrides 1-3 like the neutral ladder (its own light values #ffffff, #f8f8f8, #f0f0f0)
+      and paints the chat-list column with var(--colorDefaultBackground7); A sets --colorDefaultBackground7 to its base colour.
+  --backgroundCanvas                                      [V-style A]  (A maps it to the page base)
+  --colorTeamsBrand1Hover / Pressed / Selected            [V-style A, B]  (#4f52b2 / #444791 / #444791 in A = Teams brand ramp)
+  --colorTeamsNeutralStrokeSubtleAlpha                    [V-style A]
+  --colorTeamsButtonCompositeHoverShadow1-4, --colorTeamsButtonCompositeFocusShadow1-4,
+  --colorTeamsCompositeHoverShadow1-4, --colorTeamsCompositeActiveShadow1-4   [V-style A]
+  --colorAvatar, --colorAvatarBackground                  [V-style A, B]
+  --colorPaletteRedForeground1HCBlack, --colorPaletteRedBackground3Hover/Pressed   [V-style A]
+  --colorBrandForegroundOnLight(+Hover/Pressed/Selected), --colorBrandForegroundInverted(+Hover/Pressed)  [V-style A, B]
+      (both exist in Fluent's Theme type too; see fluent-v9-colors.tsv)
+  --chatThemeMyBubbleBackground                           [V-style E]  own-message bubble
+  --colorNeutralCardBackground                            [V-style B, D]  message cards
+  --colorNeutralBackgroundCanvas, --colorNeutralBackgroundLayout, --colorNeutralBackgroundSubtle
+      seen only in F's M365 Copilot style (+cloud.microsoft.css), not in @fluentui/tokens; treat as unverified for Teams.
+
+  B's dark-mode mapping (worth copying as a starting point): Background1-3 + CardBackground = page surface;
+  Background4/5 = quiet surfaces (app-bar flyout); Background1Hover = 3% white; Background4Selected = transparent;
+  colorDefaultBackground7 = chat-list column; colorTransparentBackgroundSelected = 25% accent.
+
+## 3. Stable structural selectors (data-tid attributes; class names are Griffel hashes)
+
+  #root                                                   [A]   app root
+  [data-tid="experience-layout"]                          [B]   whole app frame (B paints a gradient here)
+  [data-tid="title-bar"], [data-tid="titlebar-start-slot"], [data-tid="titlebar-main-slot-child-window"]   [B, E, F] top bar
+  [data-tid="app-layout-area--header"]                    [B]
+  [data-tid="app-layout-area--nav"], [data-tid="app-bar-wrapper"] > div   [B, E, F]  left app bar (Activity/Chat/Teams…)
+  [data-tid="app-layout-area--sub-nav"] [data-tid="slot-measurer"]       [B]  chat / channel list column
+  [data-tid="app-layout-area--mid-nav"], [data-testid="simple-collab-rail"]   [B]
+  [data-tid="app-layout-area--unified-areas"]             [E]   content area (rounded card)
+  [data-tid="app-layout-area--main"]                      [B]   main pane
+  [data-tid="message-pane-layout"], #message-pane-layout-a11y   [A, D]  conversation pane
+  [data-tid="message-pane-list-viewport"], [data-tid="message-pane-list-runway"], #chat-pane-list   [B, E]
+  [data-tid="chat-pane-message"], [data-tid="chat-pane-item"]   [B, E]  message
+  [data-tid="message-pane-footer"], [data-tid="chat-pane-compose-message-footer"]   [B, E]  compose area
+  main[data-testid="home-page-scrollbox"], [data-tid="channel-dashboard-main-pane-content"]   [D]
+  [data-tid="entity-header"], [data-tid="ubar-toolbar-wrapper"]   [F]
+  Calls: [data-tid="calling-screen-background"], [data-cid="call-screen-wrapper"], [data-cid="calling-roster"] > div   [F]
+  Loading: #loading-screen, #pre-core-title-bar, #loading-screen-logo   [E, F]
+  Portals: [data-portal-node="true"] (Fluent portal mount nodes; carry the fui-FluentProviderr* theme class)   [E + Fluent source]
+  Message bodies: .fui-ChatMessage__body, .fui-ChatMyMessage__body   [A]
+
+## 4. Iframes, CSP, Trusted Types
+
+  teams-for-linux (G) injects custom CSS into every subframe on did-frame-finish-load, with the comment
+    "Teams V2 uses iframes for the main view where content.insertCSS() doesn't work, so we inject <style> elements
+     directly into the DOM using JavaScript execution", and swallows rejections from "Sandboxed about:blank frames
+     (Office Online paste)".                                                   [V-doc G]
+  Teams enforces Trusted Types: assigning innerHTML throws "This document requires 'TrustedHTML' assignment"
+    (teams-for-linux #2267; Mazurok findings). Use textContent / insertCSS, never innerHTML.   [V-doc G]
+  Which views are iframes in 2026 (meeting stage, apps/tabs, Office files, Loop) was not verified.   [inferred]

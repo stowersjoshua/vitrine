@@ -1,0 +1,72 @@
+# How Fluent UI React v9 puts its tokens into the DOM
+#
+# Source: npm @fluentui/react-provider@9.22.24, @fluentui/react-utilities@9.27.1 (useId),
+#         @fluentui/react-portal@9.8.18 (latest on 2026-11-26). https://github.com/microsoft/fluentui
+# License: MIT, Copyright (c) Microsoft Corporation. Short excerpts below are quoted verbatim.
+# Status: VERIFIED from the published packages (read as text, not executed).
+
+## 1. One <style> element per FluentProvider, one class rule inside it
+
+lib/components/FluentProvider/useFluentProviderThemeStyleTag.js
+    const styleTagId = useId(fluentProviderClassNames.root);      // fluentProviderClassNames.root = 'fui-FluentProvider'
+    const rule = React.useMemo(()=>createCSSRuleFromTheme(`.${styleTagId}`, theme), [theme, styleTagId]);
+    ...
+    styleTag.current = createStyleTag(targetDocument, { ...styleElementAttributes, id: styleTagId });  // appended to <head>
+    insertSheet(styleTag.current, rule);   // sheet.insertRule(rule, 0)  -> CSSOM only, <style> textContent stays EMPTY (except SSR)
+
+lib/components/FluentProvider/createCSSRuleFromTheme.js
+    return `${escapedSelector} { ${cssVarsAsString} }`;          // cssVarsAsString = `--${key}: ${value}; ` for every theme key
+
+  => The tokens live in a rule like
+       .fui-FluentProviderr0 { --colorNeutralBackground1: #ffffff; --colorBrandBackground: #0f6cbd; ... (~470 vars) }
+     in <style id="fui-FluentProviderr0"> in <head>. Specificity (0,1,0). Values are LITERALS (not var() chains), and
+     composite tokens are pre-resolved (e.g. --shadow4: "0 0 2px rgba(0,0,0,0.12), 0 2px 4px rgba(0,0,0,0.14)").
+
+## 2. The class name
+
+lib/hooks/useId.js (react-utilities)
+    // React >= 18:
+    const generatedId = _useId();
+    const escapedId = React.useMemo(()=>generatedId.replace(/:/g, ''), [generatedId]);
+    return providedId || `${idPrefix}${prefix}${escapedId}`;
+    // React < 18:
+    return `${idPrefix}${prefix}${++contextValue.current}`;
+
+  => class/id is  <idPrefix?> + "fui-FluentProvider" + <React id without colons | counter>
+     examples seen in the wild:  fui-FluentProviderr0 (Teams 2026, Outlook), fui-FluentProvider102 (Word web, catppuccin style),
+     React 19.1+ ids look like «r0» / _r_0_ so expect e.g. fui-FluentProvider«r0» or fui-FluentProvider_r_0_ (INFERRED).
+     IdPrefixProvider can prepend an app prefix, so match with a substring selector, never the exact id.
+
+## 3. The provider root element
+
+lib/components/FluentProvider/useFluentProviderStyles.styles.raw.js
+    state.root.className = mergeClasses(fluentProviderClassNames.root, state.themeClassName, styles.root, state.root.className);
+    root: { color: tokens.colorNeutralForeground1, backgroundColor: tokens.colorNeutralBackground1, textAlign: 'left', ...typographyStyles.body1 }
+
+  => <div class="fui-FluentProvider fui-FluentProviderr0 ___griffel_hash ..." dir="ltr">
+     The provider root PAINTS var(--colorNeutralBackground1). Every nested provider is an opaque layer unless overridden.
+
+## 4. Portals (menus, popovers, dialogs, tooltips)
+
+lib/components/Portal/usePortalMountNode.js (react-portal)
+    const themeClassName = useThemeClassName();           // = the provider's styleTagId, e.g. "fui-FluentProviderr0"
+    className: mergeClasses(themeClassName, classes.root, options.className),
+    elementProxy.setAttribute('data-portal-node', 'true');
+
+  => <div class="fui-FluentProviderr0 ..." data-portal-node="true" dir="ltr"> appended to <body>.
+     It carries the THEME class (so it gets the vars) but NOT the plain "fui-FluentProvider" class.
+
+## 5. Consequences for Vitrine (derived)
+
+  - Selector that reaches every token host:  :root, [class*="fui-FluentProvider"]
+    ([class*=…] matches the provider root, the theme class on portal mount nodes and any id prefix).
+    catppuccin uses [class^="fui-FluentProvider"]; Zen Internet uses [class*="fui-FluentProvider"].
+  - Our declarations need !important (or a user-origin sheet): Fluent's <style> is appended to <head> at runtime,
+    after anything we insert, with equal specificity (0,1,0).
+  - Setting tokens only on :root/html/body does NOT work: each provider element re-declares every token with a literal.
+  - Composite tokens (--shadowN, --shadowNBrand) must be overridden directly; changing --colorNeutralShadowAmbient alone
+    has no effect because the provider writes resolved strings.
+  - Some apps also apply a theme statically with createCSSRuleFromTheme(selector, theme) on html/body
+    (the helper's own doc comment: "Useful for scenarios when you want to apply theming statically to a top level
+    elements like `body`"). Outlook has been seen with the provider class on <html> itself (html.dark.fui-FluentProviderr0,
+    userstyles.world #22168), Teams 2026 on a descendant of html.theme-darkV2.

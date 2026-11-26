@@ -1,0 +1,182 @@
+/* EXCERPTS from catppuccin/userstyles:
+   (1) PR #1667 "feat(google-calendar): init" (OPEN; by WalkQuackBack), styles/google-calendar/catppuccin.user.less
+       @ 95759cc0e2ffce29f2ecb65e92468573c0b6660e, lines 20-92. https://github.com/catppuccin/userstyles/pull/1667
+   (2) branch feat/m3-lib, lib/m3.less @ d27fa5290f (2026-01-04), complete: maps Material 3 roles to any prefix,
+       e.g. --gm3-sys-color-* and --cal-sys-color-*, and emits an '-rgb' twin ("r, g, b") for every token.
+   Copyright (c) 2021 Catppuccin. Licensed under the MIT License (https://opensource.org/license/mit): permission is granted to use, copy, modify and distribute, provided this copyright notice and permission notice are kept. Provided "AS IS", without warranty.
+   Calendar theme classes seen here: .DO879e.PC2yOb (initial load, before JS), .DO879e.CcsDpe (dark), hashed = fragile. */
+
+/* ---- (1) google-calendar/catppuccin.user.less, lines 20-92 ---- */
+// @import "https://userstyles.catppuccin.com/lib/m3.less";
+@import "https://github.com/catppuccin/userstyles/raw/refs/heads/feat/m3-lib/lib/m3.less";
+
+@-moz-document domain("calendar.google.com") {
+  // Initial load, before JS init
+  .DO879e.PC2yOb {
+    #catppuccin(@lightFlavor);
+  }
+  @media (prefers-color-scheme: dark) {
+    .DO879e.PC2yOb {
+      #catppuccin(@darkFlavor);
+    }
+  }
+
+  .DO879e:not(.PC2yOb).CcsDpe {
+    #catppuccin(@darkFlavor);
+  }
+  .DO879e:not(.PC2yOb):not(.CcsDpe) {
+    #catppuccin(@lightFlavor);
+  }
+
+  #catppuccin(@flavor) {
+    #lib.palette();
+    #lib.defaults();
+
+    #__m3.base();
+    #__m3.with-prefix(gm3-sys-color-);
+    #__m3.with-prefix(cal-sys-color-);
+    
+    --cal-sys-color-warning: @yellow;
+    --cal-sys-color-warning-container: fade(@yellow, @m3-tint);
+    --cal-sys-color-on-warning: @base;
+    --cal-sys-color-on-warning-container: lighten(@yellow, @m3-emphasize);
+
+    --cal-sys-color-conflict: @peach;
+    --cal-sys-color-conflict-container: fade(@peach, @m3-tint);
+    --cal-sys-color-on-conflict: @base;
+    --cal-sys-color-on-conflict-container: lighten(@peach, @m3-emphasize);
+
+    --cal-sys-color-success: @green;
+    --cal-sys-color-success-container: fade(@green, @m3-tint);
+    --cal-sys-color-on-success: @base;
+    --cal-sys-color-on-success-container: lighten(@green, @m3-emphasize);
+    
+    --cal-sys-color-night: @lavender;
+    --cal-sys-color-night-container: fade(@lavender, @m3-tint);
+    --cal-sys-color-on-night: @base;
+    --cal-sys-color-on-night-container: lighten(@lavender, @m3-emphasize);
+
+    --cal-sys-color-scrollbar: var(--cal-sys-color-outline-variant);
+    --cal-sys-color-scrollbar-hover: color-mix(in oklab, var(--cal-sys-color-outline-variant), var(--cal-sys-color-on-surface) 12%);
+    --cal-sys-color-scrollbar-active: color-mix(in oklab, var(--cal-sys-color-outline-variant), var(--cal-sys-color-on-surface) 20%);
+   
+    --cal-sys-color-now-indicator: @accent;
+    --cal-sys-color-helper-variant: var(--cal-sys-color-on-surface-variant);
+    --cal-sys-color-everyone-available: @green;
+    --cal-sys-color-bubble-banner: @crust;
+
+    // --ae-genai-generation-gradient: linear-gradient(135deg,#217bfe,#078efb,#ac87eb,#217bfe);
+    // --ae-sidekick-container-color: var(--gm3-sys-color-surface-dim,#131314);
+    // --ae-sidekick-prompt-input-text-color: #fff;
+    // --ae-sidekick-prompt-input-text-placeholder-color: #c4c7c5;
+    // --ae-sidekick-user-message-container-color: var(--gm3-sys-color-on-primary,#062e6f);
+    // --ae-sidekick-shimmer-blend-mode: darken;
+    // --ae-sidekick-gem-display-light: none;
+    // --ae-sidekick-gem-display-dark: flex;
+
+    // Header buttons
+    header {
+      --og-theme-color: var(--cal-sys-color-on-surface) !important;
+    }
+    
+    // User availability: Available
+
+/* ---- (2) lib/m3.less ---- */
+#__m3 {
+  .rgb(@id, @color) {
+    --@{id}: @color;
+    --@{id}-rgb: #lib.rgbify(@color)[];
+  }
+
+  .token(@id, @color) {
+    --@{prefix}@{id}: @color;
+    --@{prefix}@{id}-rgb: #lib.rgbify(@color)[];
+  }
+
+  .token-content(@id, @color, @content) {
+    --@{prefix}@{id}: @color;
+    --@{prefix}@{id}-rgb: #lib.rgbify(@color)[];
+    
+    --@{prefix}on-@{id}: @content;
+    --@{prefix}on-@{id}-rgb: #lib.rgbify(@content)[];
+  }
+
+  .token-content-container(@id, @color, @content) {
+    .token-content(@id, @color, @content);
+
+    --@{prefix}@{id}-container: mix(@color, @base, @m3-tint);
+    --@{prefix}@{id}-container-rgb: #lib.rgbify(mix(@color, @base, @m3-tint))[];
+    --@{prefix}on-@{id}-container: lighten(@color, @m3-emphasize);
+    --@{prefix}on-@{id}-container-rgb: #lib.rgbify(lighten(@color, @m3-emphasize))[];
+  }
+
+  .base() {
+    @m3-primary: @accent;
+    @m3-secondary: desaturate(@accent, 30%);
+    @m3-tertiary: lighten(@accent, 5%);
+
+    @m3-fixed-primary: @m3-fixed-flavor[@@accentColor];
+    @m3-fixed-secondary: desaturate(@m3-fixed-flavor[@@accentColor], 30%);
+    @m3-fixed-tertiary: lighten(@m3-fixed-flavor[@@accentColor], 5%);
+    @m3-fixed-on-accent: @m3-fixed-flavor[@base];
+
+    @m3-fixed-flavor: @catppuccin[@mocha];
+
+    @m3-emphasize: if(@flavor = latte, -30%, 12.5%);
+    @m3-deemphasize: 10%;
+    @m3-tint: if(@flavor = latte, 25%, 30%);
+
+    @m3-inverse-flavor: if(@flavor = latte, mocha, latte);
+    @m3-black: @m3-fixed-flavor[@crust];
+  }
+
+  .with-prefix(@prefix) {
+    // Container should be mixed with base, instead of using opacity.
+    .token-content-container(error, @red, @base);
+    .token-content-container(primary, @m3-primary, @base);
+    .token-content-container(secondary, @m3-secondary, @base);
+    .token-content-container(tertiary, @m3-tertiary, @base);
+
+    // Fixed variants
+    .token-content(primary-fixed, @m3-fixed-primary, @m3-fixed-on-accent);
+    .token(on-primary-fixed-variant, @m3-fixed-on-accent);
+    .token(primary-fixed-dim, darken(@m3-fixed-primary, @m3-deemphasize));
+
+    .token-content(secondary-fixed, @m3-fixed-secondary, @m3-fixed-on-accent);
+    .token(on-secondary-fixed-variant, @m3-fixed-on-accent);
+    .token(secondary-fixed-dim, darken(@m3-fixed-secondary, @m3-deemphasize));
+
+    .token-content(tertiary-fixed, @m3-fixed-tertiary, @m3-fixed-on-accent);
+    .token(on-tertiary-fixed-variant, @m3-fixed-on-accent);
+    .token(tertiary-fixed-dim, darken(@m3-fixed-tertiary, @m3-deemphasize));
+
+    // Elevation scale
+    .token(surface-container-lowest, @crust);
+    .token(surface-dim, @mantle);
+    .token(surface-container-low, lighten(@base, if(@flavor = latte, -5%, 5%)));
+    .token-content(surface, @base, @text);
+    .token(surface-container, @surface0);
+    .token(surface-container-high, @surface1);
+    .token(surface-container-highest, @surface2);
+    .token(surface-bright, @overlay0);
+    .token-content(surface-variant, @overlay1, @subtext0);
+    // Elevation scale end
+    
+    // Inverse variants
+    .token(inverse-primary, @catppuccin[@@m3-inverse-flavor][@@accentColor]);
+    .token(inverse-surface, @text);
+    .token(inverse-on-surface, @base);
+    
+    // Outline/Disabled text
+    .token(outline, @overlay2);
+    .token(outline-variant, @overlay0);
+    
+    // Backdrop
+    .token(scrim, @m3-black);
+    .token(shadow, @m3-black);
+    
+    // Deprecated
+    .token-content(background, @base, @text);
+    .token(surface-tint, @mauve);
+  }
+}

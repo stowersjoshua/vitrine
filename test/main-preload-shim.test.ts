@@ -19,6 +19,9 @@ const atImport = {
   invoke: electronMock.ipcRenderer.invoke.mock.calls.map((c: unknown[]) => c[0]),
   on: electronMock.ipcRenderer.on.mock.calls.map((c: unknown[]) => c[0]),
   exposed: electronMock.contextBridge.exposeInMainWorld.mock.calls.length,
+  cssUpdate: electronMock.ipcRenderer.on.mock.calls.find((c: unknown[]) => c[0] === 'vitrine:css-update')?.[1] as
+    | ((event: unknown, payload: unknown) => void)
+    | undefined,
 };
 
 type Listener = (type: string) => void;
@@ -63,6 +66,29 @@ describe('preload setup', () => {
     expect(atImport.invoke).toEqual(['vitrine:css']);
     expect(atImport.on).toEqual(['vitrine:css-update']);
     expect(atImport.exposed).toBe(0);
+  });
+  it('applies the first CSS without throwing when there is no window (no ack outside a main frame)', async () => {
+    // The mocked invoke resolved with { css: '', version: 0 } at import; applyCss ran on it.
+    // It used to compare `window === window.top`, an unhandled ReferenceError here.
+    await new Promise((r) => setTimeout(r, 0));
+    const sent = electronMock.ipcRenderer.send.mock.calls.map((c: unknown[]) => c[0]);
+    expect(sent).not.toContain('vitrine:css-applied');
+  });
+  it('acks the first CSS once, from the main frame only (window.ts shows the window on it)', () => {
+    const p = process as unknown as { isMainFrame?: boolean };
+    const acks = () => electronMock.ipcRenderer.send.mock.calls.filter((c: unknown[]) => c[0] === 'vitrine:css-applied');
+    expect(atImport.cssUpdate).toBeTypeOf('function');
+    try {
+      p.isMainFrame = false;
+      atImport.cssUpdate!({}, { css: 'html{}', version: 5 });
+      expect(acks()).toEqual([]);
+      p.isMainFrame = true;
+      atImport.cssUpdate!({}, { css: 'html{}', version: 6 });
+      atImport.cssUpdate!({}, { css: 'html{}', version: 7 });
+      expect(acks()).toEqual([['vitrine:css-applied', 6]]);
+    } finally {
+      delete p.isMainFrame;
+    }
   });
   it('marks sub-frames with the attribute the base CSS keys on', () => {
     expect(SUBFRAME_ATTR).toBe(BASE_SUBFRAME_ATTR);

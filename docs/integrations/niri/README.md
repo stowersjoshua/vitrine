@@ -11,11 +11,13 @@ On niri 25.11 the rules work without blur; older releases have no `include`.
 ## Setup
 
 ```sh
-vitrine niri --write --check     # writes ~/.config/niri/vitrine.kdl and validates it
+vitrine niri --write --check     # validates the rules, then writes ~/.config/niri/vitrine.kdl
 ```
 
-The first run prints the line to add. Put it near the **end** of `~/.config/niri/config.kdl`,
-after your own window rules, so Vitrine's rules win for Vitrine windows:
+`--write` runs `niri validate` on the new rules before it replaces the file, so a file niri
+can't parse never goes live. The first run prints the line to add. Put it near the **end** of
+`~/.config/niri/config.kdl`, after your own window rules, so Vitrine's rules win for Vitrine
+windows:
 
 ```kdl
 include optional=true "vitrine.kdl"
@@ -52,11 +54,13 @@ Give an app a key in `config.toml`:
 bind = "Mod+Shift+O"
 ```
 
-The generated `binds {}` block runs `vitrine focus outlook`. That focuses the window through
-niri IPC if it exists, and otherwise launches the app (also when a keep-alive app is hidden
-in the tray). The block merges with your own binds. For a key bound in both places the later
-definition wins, so a Vitrine bind overrides one of yours above the include. `vitrine niri
---write` warns about such clashes.
+The generated `binds {}` block runs `vitrine focus outlook`. That asks the running app over
+its control socket to show its window (also when it is hidden in the tray), else focuses its
+window through niri IPC, and otherwise launches the app. A key niri wouldn't accept
+(`Mod+Shft+O`, `Mod+Shift+Enter`) is reported with a suggestion and left out, and `--write`
+refuses while two apps share a key. The block merges with your own binds. For a key bound
+in both places the later definition wins, so a Vitrine bind overrides one of yours above the
+include. `vitrine niri --write` warns about such clashes.
 
 To bind keys by hand instead, use the same command:
 
@@ -90,7 +94,7 @@ absolute paths into binds, autostart lines and `.desktop` files:
 | --- | --- |
 | From a checkout or npm install | `<node> <checkout>/bin/vitrine.js` (both absolute) |
 | AppImage | `$APPIMAGE` |
-| Packaged build (deb/rpm) | the Vitrine binary |
+| Packaged build (deb, rpm, pacman, tar.gz) | the Vitrine binary |
 | `VITRINE_LAUNCHER="vitrine"` set | exactly that, e.g. `vitrine` from PATH |
 
 After moving the checkout or switching Node versions, run `vitrine install --all` and
@@ -101,8 +105,8 @@ After moving the checkout or switching Node versions, run `vitrine install --all
 - **A solid rectangle behind the window.** The rules aren't applied: check the include line,
   and run `niri msg pick-window` to confirm the app-id is `vitrine-<id>`. An app-id like
   `Electron` means it started under XWayland. `vitrine run` passes
-  `--ozone-platform=wayland` when `WAYLAND_DISPLAY` is set. `VITRINE_OZONE=x11|auto`
-  overrides that.
+  `--ozone-platform=wayland` when `WAYLAND_DISPLAY` is set. `VITRINE_OZONE` (`wayland`,
+  `x11` or `auto`) overrides that.
 - **No blur.** You need niri ≥ 26.04, and no `blur { off; }` in your config. The page also
   has to be translucent, so check the opacity setting under `vitrine theme`.
 - **Black behind a fullscreen meeting.** niri 26.04 draws a black backdrop behind fullscreen

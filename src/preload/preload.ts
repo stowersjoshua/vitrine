@@ -95,7 +95,8 @@ function applyCss(payload: unknown): void {
     }
   }
   // Tell main the top frame is themed, so the window can be shown without a flash.
-  if (!cssAcked && window === window.top) {
+  // isMainFrame(), not `window === window.top`: it never throws (no window in tests).
+  if (!cssAcked && isMainFrame()) {
     cssAcked = true;
     ipcRenderer.send(CH.cssApplied, version);
   }

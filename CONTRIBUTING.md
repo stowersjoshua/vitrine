@@ -13,13 +13,13 @@ For security problems, follow [SECURITY.md](SECURITY.md) instead of opening an i
 
 ## Development setup
 
-You need Node.js 20 or newer (CI uses 24), npm, and a Wayland session to run apps (niri
-26.04 for the full experience).
+You need Node.js 22.12 or newer (CI uses 24; Electron 45's installer refuses older
+versions), npm, and a Wayland session to run apps (niri 26.04 for the full experience).
 
 ```sh
 git clone https://github.com/stowersjoshua/vitrine.git
 cd vitrine
-npm ci              # dependencies and the Electron 45 binary
+npm ci              # dependencies, then the Electron 45 binary (postinstall)
 npm run build       # tsc → dist/, then checks the bundled pages' assets
 ./bin/vitrine.js doctor
 ```
@@ -47,6 +47,12 @@ niri rules still match the app-ids, so windows keep their rules and blur.
 | `npm run test:watch` | Tests in watch mode |
 | `npm run check` | Typecheck and tests, as CI does |
 | `npm run brand` | Re-render the brand PNGs from the SVGs |
+| `npm run smoke` | Boot the real app under Xvfb in a container ([docs/smoke-test.md](docs/smoke-test.md)) |
+| `npm run hero` | Rebuild `docs/media/hero.png` from the smoke-test captures |
+| `npm run dist` | Build the release packages with electron-builder |
+
+With `ELECTRON_SKIP_BINARY_DOWNLOAD=1` (as in CI), `npm ci` skips the Electron download;
+the tests don't need it, and `npx install-electron --no` fetches it later.
 
 After changing TypeScript, rebuild before running `./bin/vitrine.js` or an app: both run
 from `dist/`.

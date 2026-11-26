@@ -5,15 +5,22 @@
 #   npm run build
 #   scripts/smoke-docker.sh [scenario...]
 #
-# Scenarios (default: lab-dusk lab-dawn probe offline tray, no network):
+# Scenarios (default: lab-dusk lab-dawn probe offline tray launcher, no network):
 #   lab-dusk   Theme Lab on the built-in dark palette: CSS vars, tabs, captures, glass toggle,
 #              opacity, dnd, inspect, clean quit
+#
+#   Every launch also checks that the runtime dir is 0700 and the socket 0600, and which path
+#   of the show-after-first-CSS gate showed the window (show-path.json).
 #   lab-dawn   the same on the built-in light palette (config.toml [theme] fallback)
 #   probe      a local http page with a same-origin and a cross-origin iframe: preload in the
 #              sandbox, notification shim before page scripts, no openExternal for remote
 #              pages, data-vitrine-subframe, transparent iframe roots
-#   offline    an unreachable app: the branded offline page and its openExternal bridge
-#   tray       BGRA byte order of native bitmaps, unread badge, keep-alive hide and focus
+#   offline    an unreachable app: the branded offline page, its openExternal bridge and the
+#              gesture gate for non-web schemes
+#   tray       BGRA byte order of native bitmaps, unread badge, keep-alive hide and focus with
+#              a (stand-in) StatusNotifier host, and close → quit without one
+#   launcher   `vitrine run` through the CLI launcher: a Chromium that aborts at start-up is
+#              reported (exit code, log tail); a good start returns once the socket answers
 #   hero       Theme Lab captures at niri column sizes (input for scripts/make-hero.mjs)
 #   gmessages  Google Messages' public pairing page, live (turns the network on); text and
 #              declaration census for the Material adapter
@@ -65,7 +72,7 @@ host_main() {
   image=${IMAGE:-selenium/standalone-chrome:110.0}
   out_root=${OUT:-${TMPDIR:-/tmp}/vitrine-smoke}
   local scenarios=("$@")
-  ((${#scenarios[@]})) || scenarios=(lab-dusk lab-dawn probe offline tray)
+  ((${#scenarios[@]})) || scenarios=(lab-dusk lab-dawn probe offline tray launcher)
   network=none
   for s in "${scenarios[@]}"; do [[ $s == gmessages* ]] && network=bridge; done
 
@@ -154,6 +161,10 @@ launch() { # launch <id> [run args...]
   for i in $(seq 1 80); do
     if ctl "$id" status >/dev/null 2>&1; then
       pass "booted; control socket answers (after ~$((i / 2)) s)"
+      # ensurePrivateDir: Vitrine creates $VITRINE_HOME/run itself (0700) and refuses a
+      # directory with group/other bits, so nothing here may pre-create it with another mode.
+      check "runtime dir is private ($(stat -c '%a' "$VITRINE_HOME/run" 2>&1), socket $(stat -c '%a' "$VITRINE_HOME/run/control-$id.sock" 2>&1))" \
+        test "$(stat -c '%a' "$VITRINE_HOME/run")" = 700 -a "$(stat -c '%a' "$VITRINE_HOME/run/control-$id.sock")" = 600
       return 0
     fi
     kill -0 "$APP_PID" 2>/dev/null || {
@@ -177,6 +188,29 @@ wait_loaded() { # wait until the main window is visible, not loading, and painte
     sleep 0.5
   done
   return 1
+}
+
+check_show() { # check_show <id>: which path of window.ts's show gate fired, from the Vitrine log
+  local log="$VITRINE_HOME/state/logs/$1.log" r
+  # The lines after the last "starting <id>:" (one launch): "window shown (<why>)" and
+  # "theme CSS reached the main frame (applied|served)", with ms since "starting".
+  r=$(asnode -e '
+    const lines = require("fs").readFileSync(process.argv[1], "utf8").split("\n");
+    let o = {};
+    for (const l of lines) {
+      const t = Date.parse(l.slice(0, 24));
+      if (/ starting \S+: Electron /.test(l)) o = { start: t };
+      let m;
+      if (!o.why && (m = / window shown \((.*)\)$/.exec(l))) { o.why = m[1]; o.shownMs = t - o.start; }
+      if (!o.how && (m = / theme CSS reached the main frame \((\w+)\)$/.exec(l))) { o.how = m[1]; o.cssMs = t - o.start; }
+    }
+    process.stdout.write(JSON.stringify(o));' "$log" 2>/dev/null)
+  [[ -n $r ]] || r='{}'
+  echo "$r" >"$D/show-path.json"
+  note "show path: $(jget '(o.why || "no window shown line") + (o.shownMs != null ? " at " + o.shownMs + " ms" : "") + "; first CSS " + (o.how ? o.how + " at " + o.cssMs + " ms" : "not confirmed")' <<<"$r")"
+  # The gate must open on its own (preload ack, or CSS served + 100 ms), not by the 1.5 s or 3 s fallback.
+  check "window shown by the first-CSS gate, not a fallback" \
+    truthy "$(jget 'typeof o.why === "string" && /theme CSS in place/.test(o.why) && (o.how === "applied" || o.how === "served")' <<<"$r")"
 }
 
 quit_app() { # quit_app <id>
@@ -238,6 +272,7 @@ source = \"builtin\"
 fallback = \"$palette\""
   launch lab || return
   check "window shown and page loaded" wait_loaded 2
+  check_show lab
 
   ctl lab status >"$D/status.json"
   check "status: palette is builtin $palette" grep -q "$palette" "$D/status.json"
@@ -351,6 +386,7 @@ keep-alive = false'
     return
   }
   check "window shown and page loaded" wait_loaded 3
+  check_show probe
   ev 'page("JSON.stringify(window.__probe)").then(JSON.parse)' >"$D/probe.json"
   local p
   p=$(cat "$D/probe.json")
@@ -401,19 +437,47 @@ keep-alive = false'
     sleep 0.5
   done
   check "failed load shows the offline page" test "${url%%\?*}" = "vitrine://app/offline.html"
+  check_show down
   ev 'page("JSON.stringify({ bridge: Object.keys(window.__vitrine || {}).sort(), button: !document.getElementById(\"open-browser\").hidden })").then(JSON.parse)' >"$D/offline.json"
   check "offline page has __vitrine.openExternal" truthy "$(jget "o.bridge.includes('openExternal')" <"$D/offline.json")"
   check "\"Open in browser\" is shown" truthy "$(jget 'o.button' <"$D/offline.json")"
   shot down "$D/offline.png"
+  local log="$VITRINE_HOME/state/logs/down.log"
+  : >/tmp/xdg-open.log # the xdg-open stub (inside_main) records every external open here
+  # A script click has no user gesture: an http(s) open still passes (quiet budget, 2 a minute).
   ev 'page("document.getElementById(\"open-browser\").click(); true")' >/dev/null
   sleep 1
-  check "button reaches main and passes isSafeExternal" grep -q 'opening externally (vitrine page): http://127.0.0.1:9999/' "$VITRINE_HOME/state/logs/down.log"
+  check "button reaches main and passes isSafeExternal" grep -q 'opening externally (vitrine page): http://127.0.0.1:9999/' "$log"
+  # Any other scheme launches another application: it needs a real click or key press in the
+  # window within 10 s, used up by one launch (navigation.ts openExternal).
+  ev 'page("window.__vitrine.openExternal(\"mailto:smoke@example.invalid\"); true")' >/dev/null
+  sleep 0.5
+  check "mailto: without a click is refused (gesture gate)" grep -qF 'not opening mailto:… externally (vitrine page): no recent click or key press' "$log"
+  # sendInputEvent goes through the renderer's input pipeline, so webContents 'input-event' fires.
+  ev '(async () => { for (const type of ["mouseDown", "mouseUp"]) win.webContents.sendInputEvent({ type, x: 6, y: 6, button: "left", clickCount: 1 });
+    await new Promise((r) => setTimeout(r, 300)); return page("window.__vitrine.openExternal(\"mailto:smoke@example.invalid\"); true"); })()' >/dev/null
+  sleep 0.5
+  check "mailto: right after a real click is allowed" grep -qF 'opening externally (vitrine page): mailto:…' "$log"
+  ev 'page("window.__vitrine.openExternal(\"mailto:smoke@example.invalid\"); true")' >/dev/null
+  sleep 0.5
+  check "the click is used up: a second mailto: is refused" test "$(grep -cF 'not opening mailto:… externally (vitrine page): no recent click' "$log")" -ge 2
+  cp /tmp/xdg-open.log "$D/xdg-open.log" 2>/dev/null
+  check "the OS handler got exactly the two allowed URLs ($(tr '\n' ';' </tmp/xdg-open.log 2>/dev/null))" \
+    test "$(cut -d' ' -f2- /tmp/xdg-open.log 2>/dev/null)" = $'http://127.0.0.1:9999/\nmailto:smoke@example.invalid'
   quit_app down
   check_logs down
 }
 
 scenario_tray() {
   # Tray badge byte order, unread count from the title, keep-alive hide and focus.
+  #
+  # Keep-alive windows hide on close only while a StatusNotifier host (Waybar's tray) owns
+  # org.kde.StatusNotifierWatcher on the session bus; tray.ts asks busctl, gdbus or dbus-send.
+  # The container has no bus, so the first launch gets a stand-in busctl on PATH that answers
+  # NameHasOwner with "b true". The second launch has none: closing must quit instead.
+  mkdir -p /tmp/fakebus
+  printf '#!/bin/sh\necho "b true"\n' >/tmp/fakebus/busctl
+  chmod +x /tmp/fakebus/busctl
   mkdir -p /tmp/site
   printf '<!doctype html><title>Tray</title><p>tray probe</p>' >/tmp/site/index.html
   asnode -e '
@@ -430,11 +494,14 @@ url = "http://127.0.0.1:8099/"
 domains = ["127.0.0.1"]
 tray = true
 keep-alive = true'
-  launch tray || {
+  local log="$VITRINE_HOME/state/logs/tray.log"
+  PATH="/tmp/fakebus:$PATH" launch tray || {
     kill $http
     return
   }
   wait_loaded 1
+  check_show tray
+  check "StatusNotifier host seen (stand-in busctl): closing hides to the tray" grep -q 'tray host present: closing hides to the tray' "$log"
   # A 1×1 bitmap [0, 0, 255, 255] read back through PNG: red means Electron bitmaps are BGRA.
   order=$(ev "(() => { const img = electron.nativeImage.createFromBitmap(Buffer.from([0, 0, 255, 255]), { width: 1, height: 1 });
     const back = electron.nativeImage.createFromBuffer(img.toPNG()).toBitmap(); return { png: img.toDataURL(), bitmap: [...back] }; })()")
@@ -456,7 +523,86 @@ keep-alive = true'
   check "focus shows it again" truthy "$(ctl tray status | jget 'o.visible === true')"
   quit_app tray
   check_logs tray
+
+  # No StatusNotifier host: a hidden window would have no way back, so close quits (exit 0).
+  local top=$D rc
+  D=$top/no-host
+  mkdir -p "$D"
+  launch tray || {
+    D=$top
+    kill $http
+    return
+  }
+  wait_loaded 1
+  sleep 1 # the host check is asynchronous
+  check "no StatusNotifier host: the log says closing will quit" grep -q 'closing will quit' "$log"
+  ev 'win.close()' >/dev/null 2>&1
+  if timeout 20 tail --pid="$APP_PID" -f /dev/null; then
+    wait "$APP_PID"
+    rc=$?
+    check "no host: closing a keep-alive window quits cleanly (exit code $rc)" test "$rc" -eq 0
+  else
+    fail "no host: still running 20 s after the window was closed; killing"
+    kill -9 "$APP_PID" 2>/dev/null
+  fi
+  APP_PID=
+  check "no host: control socket removed" test ! -e "$VITRINE_HOME/run/control-tray.sock"
+  check_logs tray
+  D=$top
   kill $http 2>/dev/null
+}
+
+scenario_launcher() {
+  # `vitrine run` through the CLI's launcher (src/cli/launcher.ts), as from a terminal, a
+  # .desktop file or a niri bind: a detached Electron, watched for up to 1.5 s for an early
+  # exit, and the command returns as soon as the app's control socket appears.
+  # The CLI runs under Electron-as-Node here (the image has no Node), where it would take
+  # itself for the packaged build; the wrapper hides process.versions.electron, so it finds
+  # node_modules/electron and dist/main/main.js exactly as under plain Node.
+  cat >/tmp/node-mode-cli.js <<'JS'
+delete process.versions.electron;
+if (process.versions.electron) { process.stderr.write('cannot hide process.versions.electron\n'); process.exit(99); }
+require('/vitrine/bin/vitrine.js');
+JS
+  vtn() { ELECTRON_RUN_AS_NODE=1 VITRINE_DEBUG=1 ELECTRON_ENABLE_LOGGING=1 timeout 30 "$E" /tmp/node-mode-cli.js "$@"; }
+  write_config '[theme]
+source = "builtin"
+fallback = "vitrine-dusk"'
+  local rc out pid t0 ms stdio="$VITRINE_HOME/state/logs/lab.stdio.log"
+  # 1. Without --no-sandbox, Chromium aborts at once in this container (no user namespaces, no
+  #    setuid chrome-sandbox): the launcher must say so with the log tail, not "Started".
+  out=$(vtn run lab 2>&1)
+  rc=$?
+  printf '%s\n' "$out" >"$D/run-sandboxed.txt"
+  check "early exit detected (exit $rc): $(grep -o 'lab [A-Za-z0-9 ]* during start-up' <<<"$out" | head -1)" \
+    bash -c '[[ $1 -ne 0 && $1 -ne 99 ]] && grep -q "during start-up" <<<"$2"' _ "$rc" "$out"
+  check "the report quotes Chromium's reason (sandbox)" grep -qi 'sandbox' "$D/run-sandboxed.txt"
+  pkill -f '/vitrine/dist/main/main.js run lab' 2>/dev/null # in case it did not die
+  # 2. With the switch: returns once the control socket answers, well before the 1.5 s cap.
+  t0=$(date +%s%N)
+  out=$(VITRINE_ELECTRON_FLAGS="--no-sandbox ${ELECTRON_FLAGS:-} --inspect=127.0.0.1:9229" vtn run lab 2>&1)
+  rc=$?
+  ms=$((($(date +%s%N) - t0) / 1000000))
+  printf '%s\n' "$out" >"$D/run.txt"
+  check "run: \"Started\", exit $rc, returned after ${ms} ms" bash -c '[[ $1 -eq 0 ]] && grep -q "^Started lab" <<<"$2"' _ "$rc" "$out"
+  pid=$(grep -o 'pid [0-9]*' <<<"$out" | head -1 | cut -d' ' -f2)
+  check "control socket answers" bash -c 'ELECTRON_RUN_AS_NODE=1 timeout 30 "$1" /vitrine/bin/vitrine.js ctl lab status >/dev/null' _ "$E"
+  check "window shown and page loaded" wait_loaded 1
+  check_show lab
+  # 3. A second run focuses the running app over its control socket: no second Electron.
+  out=$(vtn run lab 2>&1)
+  rc=$?
+  check "second run: \"already running; focused it\" (exit $rc)" bash -c '[[ $1 -eq 0 ]] && grep -q "already running; focused it" <<<"$2"' _ "$rc" "$out"
+  ctl lab quit >/dev/null 2>&1 || fail "quit command failed"
+  if [[ -n $pid ]] && timeout 20 tail --pid="$pid" -f /dev/null; then
+    pass "the detached app exits on quit"
+  else
+    fail "the detached app (pid ${pid:-?}) is still running 20 s after quit"
+    pkill -9 -f '/vitrine/dist/main/main.js run lab' 2>/dev/null
+  fi
+  check "control socket removed on quit" test ! -e "$VITRINE_HOME/run/control-lab.sock"
+  cp "$stdio" "$D/electron.log" 2>/dev/null # Electron's output, for check_logs' preload scan
+  check_logs lab
 }
 
 scenario_hero() {
@@ -466,6 +612,8 @@ scenario_hero() {
   # re-themes the open window live.
   local palette opacity spec tab w h dir
   launch lab || return
+  check "window shown and page loaded" wait_loaded 1
+  check_show lab
   for palette in vitrine-dusk vitrine-dawn; do
     for opacity in 0.78 0.62; do
       write_config "[theme]
@@ -498,6 +646,7 @@ source = \"builtin\"
 fallback = \"$palette\""
   launch google-messages --url https://messages.google.com/web/authentication || return
   check "window shown and page loaded" wait_loaded 8
+  check_show google-messages
   ev 'win.setSize(1100, 820)' >/dev/null
   sleep 4
   ctl google-messages status >"$D/status.json"
@@ -620,7 +769,15 @@ JS
 
 inside_main() {
   export HOME=/tmp/home
-  export BROWSER=true # shell.openExternal → xdg-open → $BROWSER: don't start the image's Chrome
+  # shell.openExternal runs `xdg-open <url>` (`xdg-email` for mailto:) from PATH. With DISPLAY
+  # set, the image's xdg-open asks the x-scheme-handler default, Google Chrome, before it looks
+  # at $BROWSER, so a real browser would start inside the container. Stubs record the call in
+  # /tmp/xdg-open.log ("<tool> <url>") instead.
+  mkdir -p /tmp/stubs
+  printf '#!/bin/sh\nprintf "%%s %%s\\n" "${0##*/}" "$*" >>/tmp/xdg-open.log\n' >/tmp/stubs/xdg-open
+  cp /tmp/stubs/xdg-open /tmp/stubs/xdg-email
+  chmod +x /tmp/stubs/xdg-open /tmp/stubs/xdg-email
+  export PATH="/tmp/stubs:$PATH" BROWSER=true
   mkdir -p "$HOME"
   : >/out/summary.txt
   {
@@ -656,6 +813,7 @@ inside_main() {
       offline) scenario_offline ;;
       hero) scenario_hero ;;
       tray) scenario_tray ;;
+      launcher) scenario_launcher ;;
       gmessages) scenario_gmessages vitrine-dusk dark ;;
       gmessages-dawn) scenario_gmessages vitrine-dawn light ;;
       *) fail "unknown scenario" ;;

@@ -45,9 +45,10 @@ releases have no `include`, so you would paste the generated rules into your con
 ### Can Vitrine break my niri config?
 
 It never edits `config.kdl`. It writes its own file and prints the `include` line for you to
-add. The rules are generated only with features your niri version understands, the include is
-`optional=true` so a missing file is harmless, and `vitrine niri --write --check` runs
-`niri validate` before you rely on it. If you downgrade niri, regenerate.
+add. The rules are generated only with features your niri version understands, bind keys niri
+wouldn't parse are left out, `vitrine niri --write` runs `niri validate` on the new file
+before it replaces the old one, and the include is `optional=true`, so a missing file is
+harmless. If you downgrade niri, regenerate.
 
 ### Why should the include go near the end of my config?
 
@@ -84,13 +85,15 @@ focus = "outlook"
 running it again is harmless. See [niri.md](niri.md#autostart).
 
 For a single app, `spawn-at-startup` can also run it directly, using the same command your
-launcher uses (the `Exec=` line in `~/.local/share/applications/vitrine-<id>.desktop`):
+launcher uses (the `Exec=` line in `~/.local/share/applications/vitrine-<id>.desktop`, with
+absolute paths):
 
 ```kdl
-spawn-at-startup "vitrine" "run" "google-messages"
+spawn-at-startup "/usr/bin/node" "/home/you/src/vitrine/bin/vitrine.js" "run" "google-messages"
 ```
 
-The app opens its window normally; close it to send a keep-alive app to the tray.
+The app opens its window normally; close it to send a keep-alive app to the tray (once your
+bar's tray is up).
 
 ## Theming
 
@@ -178,7 +181,14 @@ subdomains.
 ### How do I quit an app that hides to the tray?
 
 From its tray menu (Quit), or `vitrine ctl <id> quit`. Set `keep-alive = false` to make
-closing quit it.
+closing quit it. Without a tray host (no `tray` module in your bar), closing always quits.
+
+### A call won't start from a pop-out, or a Teams or Zoom link does nothing.
+
+Both are deliberate limits. Camera, microphone and screen sharing go only to the app's main
+window, so start calls there. Links to other applications (`msteams:`, `zoommtg:`) need a
+click in the window within the last 10 seconds; click the link again.
+[troubleshooting.md](troubleshooting.md#calls-meeting-links-and-pop-outs) has the details.
 
 ### Why is there no quit shortcut?
 

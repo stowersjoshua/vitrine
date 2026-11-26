@@ -110,6 +110,12 @@ busctl --user call org.freedesktop.portal.Desktop /org/freedesktop/portal/deskto
 The portal isn't watched for changes. After changing the accent, run
 `vitrine ctl <id> reload-theme` (or restart the app).
 
+A missing or broken portal backend can make D-Bus calls hang, so an app gives the portal 0.8 s
+in all. If it doesn't answer in time, the app keeps the palette it started with (the cached
+one from its last run, see [below](#the-first-paint), or the built-in one), says so in its
+log, and asks the portal once more 5 seconds later. (`vitrine doctor` waits up to 5 s, so
+a slow portal shows up there as a palette warning.)
+
 ### file
 
 `source = "file"` reads `theme.file` (`~` is expanded; a relative path is relative to the
@@ -164,6 +170,14 @@ Open windows re-theme by themselves, within a fraction of a second, when:
 Files are watched through their directories, so atomic replacements (as matugen and editors
 do) are caught, and a file that doesn't exist yet is picked up when it appears.
 `vitrine ctl <id> reload-theme` forces a reload.
+
+### The first paint
+
+A window is shown only once its page has painted *and* the theme CSS is in place (or 1.5 s
+after the first paint at the latest), so a page doesn't flash white before the glass appears.
+To have CSS ready at once, each app starts from the palette the same `[theme]` settings
+produced last time, cached in `~/.cache/vitrine/last-palette.json`, or else the built-in
+palette, and recolours if the real source turns out different.
 
 ## The glass layer model
 

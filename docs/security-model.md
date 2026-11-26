@@ -267,3 +267,26 @@ again where they leave:
 - **Icon fetches** refuse local and private addresses by name and literal IP, but a public
   host name that resolves to a private address is not caught. The fetch is a blind GET: the
   page never sees the response.
+
+## What these rules cost
+
+Some things a browser tab would allow don't work, on purpose:
+
+- **Calls start in the main window.** A pop-out window on the app's own domain gets only full
+  screen and clipboard writes, so a call or screen share started from it is denied. Teams,
+  Meet, Discord and Slack run their calls in the main window.
+- **Third-party iframes get no camera or microphone**, even when the app delegates them (a
+  third-party Teams app, for example). Embedded video can still go full screen, and copy
+  buttons still work.
+- **App links need a fresh click.** A page that launches `msteams:` or `zoommtg:` more than 10
+  seconds after the click that started it (after a slow request, say) is refused, and the log
+  says so. Click the link again.
+- **Long federated sign-ins** that pass through more than 6 unknown hosts, or take more than
+  10 minutes, are cut off. List the hosts in `auth-domains` to lift the limit for them.
+- **A runtime directory with group or other permissions** is refused rather than repaired:
+  the app runs without a control socket (so `vitrine ctl`, `focus` over the socket and the
+  Waybar module can't reach it) and logs the `chmod 700` to run.
+- **Downloads are silent** (no dialog), within the limits above.
+
+Passkey and WebAuthn prompts don't go through the permission handler, so they work on
+sign-in pages.

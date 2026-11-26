@@ -15,17 +15,19 @@ Vitrine never edits your `config.kdl`.
 
 ```sh
 vitrine niri                    # print the KDL (same as --print)
-vitrine niri --write            # write it to ~/.config/niri/vitrine.kdl
-vitrine niri --write --check    # …and run `niri validate` on it
+vitrine niri --write            # validate it, then write it to ~/.config/niri/vitrine.kdl
+vitrine niri --write --check    # …and validate your whole niri config with it included
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--print` | Print the KDL. The default when neither `--write` nor `--check` is given. |
-| `--write` | Write the rules file atomically, then report whether your niri config includes it. |
+| `--write` | Write the rules to a temporary file next to the rules file, check it with `niri validate -c` (when `niri` is on your PATH), and only then rename it into place, atomically. A file niri rejects is never put in place, and neither is one while two apps share a bind. Then report whether your niri config includes it. |
 | `--check` | Validate the generated rules with `niri validate -c`. With `--write`, also validate your whole config once it includes the file. |
-| `--force` | Overwrite a rules file that Vitrine didn't generate. |
+| `--force` | Overwrite a rules file that Vitrine didn't generate; write despite a duplicate bind (without the second one) or a failed validation. |
 | `--niri-version X.Y` | Generate for this niri version instead of the one detected. |
+
+Without `niri` on your PATH, `--write` writes the file unvalidated and says so.
 
 The rules file defaults to `~/.config/niri/vitrine.kdl`; change it with `rules-file` in the
 `[niri]` table of `config.toml` (a relative path is relative to the niri config directory).
@@ -168,8 +170,8 @@ understands:
 The target version is, in order: `--niri-version`, the running niri (asked over IPC through
 `$NIRI_SOCKET`), the output of `niri --version`, and otherwise 26.04, the newest release
 Vitrine knows. If you downgrade niri, regenerate (`vitrine niri --write`, or
-`--niri-version 25.11`). `--check` runs `niri validate` on the result, so you find out before
-niri does.
+`--niri-version 25.11`). `--write` runs `niri validate` on the result before it replaces the
+file, so a mismatch is caught before niri loads it.
 
 ## Keybinds
 
@@ -192,11 +194,21 @@ binds {
 }
 ```
 
-`vitrine focus <id>` asks niri over IPC for a window with app-id `vitrine-<id>` and focuses
-it. That is a compositor action, so it works regardless of focus-stealing rules. If there is
-no such window (the app isn't running, or it is hidden in the tray), it runs the app; a
-running app gets the request through its single-instance lock and shows its window. `focus`
-loads almost nothing, so it is quick enough for a key.
+`vitrine focus <id>` first asks the app over its control socket to show and focus its window,
+which also brings back a window hidden in the tray; the app focuses it through niri IPC, a
+compositor action that works regardless of focus-stealing rules. If the app has no control
+socket (it isn't running, or its control server is down), `focus` asks niri for a window
+with app-id `vitrine-<id>`, and if there is none it runs the app. A launch that fails is reported with a desktop notification (through `notify-send`),
+since a keybind has no terminal. `focus` loads almost nothing, so it is quick enough for a
+key.
+
+**Key names.** A bind is checked before it goes into the file, because one key niri can't
+parse makes it reject the whole config. Modifiers must be niri's (`Mod`, `Super` or `Win`,
+`Ctrl` or `Control`, `Alt`, `Shift`, `ISO_Level3_Shift` or `Mod5`, `ISO_Level5_Shift`), and
+the key a keysym niri knows: letters, digits, `F1`–`F35`, named keys such as `Return`,
+`Space` or `Page_Down`, keypad keys, `XF86…` media keys. A bind needs a modifier unless the key
+is an `XF86…` key or `F13`–`F35`. A bad bind (`Mod+Shft+O`, `Mod+Shift+Enter`) is reported
+with a suggestion and left out.
 
 **Launcher paths.** niri runs `spawn` without a shell and with its own environment, which
 often lacks your shell's PATH additions. Vitrine therefore writes absolute paths:
@@ -216,7 +228,8 @@ The same launcher starts the commented-out `spawn-at-startup` lines for profiles
 **Conflicts.** Binds from an included file merge with yours; for a key bound in both places
 the later definition wins, so a Vitrine bind overrides one of yours that comes before the
 include. `vitrine niri --write` warns about each clash. Two apps with the same key are caught
-at generation time: the second is skipped with a warning.
+at generation time: the second is skipped with a warning, and `--write` refuses to write the
+file until you fix it (or pass `--force`).
 
 To bind by hand instead, use the same command:
 

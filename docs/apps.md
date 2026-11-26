@@ -149,16 +149,16 @@ bind = "Mod+Shift+G"
 | `domains` | `[]` | Hosts that stay inside the app window; the start URL's host is always added |
 | `auth-domains` | `[]` | Extra sign-in hosts (on top of the built-in list) |
 | `adapter` | `"generic"` | `fluent`, `material`, `generic`, `none`, or a list applied in order |
-| `css` | `[]` | Your CSS files, injected after the adapters |
+| `css` | `[]` | Your CSS files, injected after the adapters (local files only; URLs are ignored with a warning) |
 | `inline-css` | none | CSS injected last |
 | `opacity` | `[theme] opacity` | Glass opacity for this app, 0.15 to 1 |
 | `theming` | `true` | `false` keeps the site's own look |
 | `user-agent` | `"chrome"` | `"chrome"`, `"electron"`, or a literal user-agent string |
-| `permissions` | `["notifications", "clipboard-sanitized-write"]` | Granted without asking; everything else is denied |
+| `permissions` | `["notifications", "clipboard-sanitized-write"]` | Granted without asking to the app's own pages in its main window; everything else is denied ([Permissions](#permissions)) |
 | `tray` | `false` | A tray icon with the unread count |
-| `keep-alive` | `false` | Closing the window hides it instead of quitting |
+| `keep-alive` | `false` | With `tray = true`: closing the window hides it to the tray instead of quitting, while a tray host is running |
 | `badge-pattern` | built-in title patterns | Regex for the unread count; the first capture group is the count |
-| `icon` | the site's manifest icon | A file path or URL, fetched by `vitrine install` |
+| `icon` | the site's manifest or page icon, else its `favicon.ico` | A file path or URL (PNG, SVG or ICO), fetched by `vitrine install` |
 | `description` | none | Launcher comment |
 | `categories` | `["Network"]` | freedesktop menu categories |
 | `zoom` | `1.0` | Default zoom factor, 0.25 to 5 |
@@ -168,7 +168,8 @@ bind = "Mod+Shift+G"
 | `enabled` | `true` | `false` hides the app |
 
 `[apps.<id>.niri]` takes `column-width` (a fraction of the output width), `workspace`,
-`floating`, `blur` and `bind`; see [niri.md](niri.md#the-generated-kdl-explained).
+`floating`, `blur` and `bind`; see [niri.md](niri.md#the-generated-kdl-explained). A `bind`
+niri wouldn't accept is reported and ignored ([niri.md](niri.md#keybinds)).
 
 [config.example.toml](config.example.toml) documents the same keys inline, and
 [config.schema.json](config.schema.json) drives editor completion.
@@ -182,7 +183,7 @@ Every navigation and every `window.open()` is checked against the app's domains:
 | a host in `domains` | stays in the window | an in-app popup window |
 | a sign-in host (`auth-domains`, or the built-in list) | stays in the window | an in-app popup window |
 | any other `http(s)` URL | opens in your browser | opens in your browser |
-| `mailto:`, `tel:`, `msteams:`, `zoommtg:`, `slack:`… | your default handler | your default handler |
+| `mailto:`, `tel:`, `msteams:`, `zoommtg:`, `slack:`… | your default handler, after a click | your default handler, after a click |
 | `blob:` created by the app's own pages, `about:blank` | stays | an in-app popup window, if the page that opened it is on one of the app's domains |
 | `data:`, `blob:` of any other origin | blocked | blocked |
 | `javascript:`, `file:`, `chrome:`, `devtools:`, `view-source:`, `ws:`… | blocked | blocked |
@@ -293,22 +294,28 @@ External-protocol links from inside frames (`msteams:`, `zoommtg:`) follow the r
   `(3) Inbox`, `[3] Inbox`, `Inbox (3) - Gmail`, `Inbox (1,234)`, `Chat | 3 new`,
   `3 unread messages`, and a leading `•` or `●` (unread, count unknown). For anything else set
   `badge-pattern`, a regex whose first capture group is the count, e.g. `'^\((\d+)\)'`.
-- `keep-alive = true` hides the window on close. A tray click, `vitrine focus <id>` or
-  `vitrine run <id>` brings it back.
+- `keep-alive = true` (with `tray = true`) hides the window on close instead of quitting.
+  Each app checks for a tray host (a StatusNotifierWatcher on the session bus) at start-up and
+  every 30 seconds; while there is none, closing quits, so a window never disappears with no
+  way back. A tray click, `vitrine focus <id>` or `vitrine run <id>` brings a hidden window
+  back, over the app's control socket.
 - `vitrine waybar` sums the unread counts of every running app into one Waybar custom module,
   with a per-app tooltip; `vitrine focus --unread` opens the app with the most unread. See
   [integrations/waybar](integrations/waybar/README.md).
 - Notifications need the `notifications` permission. Ctrl+Alt+D, the tray menu or
   `vitrine ctl <id> dnd` toggles do-not-disturb for one app; notifications are dropped while
-  it is on.
+  it is on. An app shows at most 10 notifications per 10 seconds; past that the newest one is
+  held back and shown once there is room, ending in "(+N more)".
 
 ## Profiles, downloads and the user agent
 
 - **Profiles.** Each app has its own browser profile (cookies, storage, cache) in
   `~/.local/share/vitrine/apps/<id>/`. `vitrine uninstall <id> --purge` deletes it.
 - **Downloads** go straight to your downloads folder (`XDG_DOWNLOAD_DIR`, usually
-  `~/Downloads`) under a unique name. A notification appears when one finishes; clicking it
-  shows the file.
+  `~/Downloads`) under a unique name, never overwriting a file. A notification appears when
+  one finishes; clicking it shows the file. A download that no click led to is announced when
+  it starts, and at most 4 run at once and 20 start per minute (more are cancelled, with a
+  notification).
 - **User agent.** `user-agent = "chrome"` (the default) presents a plain Chrome user agent,
   without Electron or Vitrine tokens, and matching client hints, because some sites refuse
   unknown browsers. `"electron"` keeps Electron's own; any other string is used verbatim.

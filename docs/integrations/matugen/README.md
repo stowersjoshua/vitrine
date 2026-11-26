@@ -23,7 +23,8 @@ windows when the file changes.
 
    No `post_hook` is needed: Vitrine watches the output file. If you set `XDG_CACHE_HOME`
    (or `VITRINE_HOME`), use `$XDG_CACHE_HOME/vitrine/palette-matugen.json`
-   (`$VITRINE_HOME/cache/palette-matugen.json`) instead. `vitrine doctor` prints the path.
+   (`$VITRINE_HOME/cache/palette-matugen.json`) instead. While the file is missing,
+   `vitrine theme --source matugen` prints the path it looks for.
 
 3. Run matugen as usual, for example:
 

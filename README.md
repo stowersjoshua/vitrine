@@ -25,8 +25,9 @@ app.
   <img alt="Vitrine windows on niri, re-themed from the wallpaper, with blur behind the glass" src="docs/media/hero.png">
 </p>
 
-> **Status: 0.1, early.** Built for niri 26.04 and Electron 45. The Outlook and Teams
-> mappings for signed-in views are still being refined (see [Limitations](#limitations)).
+> **Status: 0.1, early.** Built for niri 26.04 and Electron 45, but not yet tried on a live
+> niri session, and the Outlook and Teams mappings for signed-in views are still being
+> refined (see [Limitations](#limitations)).
 
 ## Features
 
@@ -42,10 +43,12 @@ app.
   Theme Lab. Override any key, hide presets, or run a second copy for another account.
 - **One app-id per app.** Each app is its own Electron process with Wayland app-id
   `vitrine-<id>`, its own browser profile and its own single-instance lock.
-- **niri focus keybinds.** `vitrine focus <id>` focuses the window through niri IPC, or
-  launches the app. Set `bind = "Mod+Shift+O"` and it lands in the generated `binds {}`.
+- **niri focus keybinds.** `vitrine focus <id>` raises the running app (over its control
+  socket, or through niri IPC), or launches it. Set `bind = "Mod+Shift+O"` and it lands in the
+  generated `binds {}`; a key niri wouldn't accept is reported and left out.
 - **Tray and unread badges.** A StatusNotifierItem icon (Waybar's tray) with the unread count
-  drawn into it, read from the page title. Mail and chat apps hide to the tray on close.
+  drawn into it, read from the page title. Mail and chat apps hide to the tray on close while
+  a tray host is running, and quit when there is none.
 - **A Waybar module.** `vitrine waybar --watch` streams the unread counts of every running app
   to a Waybar custom module (`✉3 💬2`, a per-app tooltip, `unread`, `idle` and `dnd` classes),
   and `vitrine focus --unread` as its `on-click` opens the app with the most unread. Ready to
@@ -65,9 +68,10 @@ app.
   palette, so mappings can be tuned without signing in to anything.
 - **`vitrine add` from any PWA manifest.** Name, start URL, scope, icon and theme colour come
   from the site's web app manifest. The theme adapter is guessed from the page's CSS.
-- **`vitrine doctor`.** Checks Wayland, niri, the generated rules and include, Electron,
-  portals, PipeWire, the notification daemon, the tray host, the palette, the config and the
-  launchers, with a fix for each problem.
+- **`vitrine doctor`.** Checks Wayland, niri, the generated rules and include, Node, Electron
+  (its shared libraries and the Chromium sandbox), portals, PipeWire, the notification daemon
+  and libnotify, the tray host, the palette, the config and the launchers, with a fix for
+  each problem.
 - **Scriptable.** `vitrine ctl <id> <command>` talks to a running app over a private Unix
   socket: reload, re-theme, toggle glass, set opacity, take a screenshot and more.
 
@@ -117,33 +121,53 @@ PKGBUILD lives in [packaging/aur](packaging/aur) (untested). See
 
 ## Quick start
 
-```sh
-git clone https://github.com/stowersjoshua/vitrine.git
-cd vitrine
-npm ci                    # installs dependencies; postinstall downloads Electron 45
-npm run build
-npm link                  # puts `vitrine` on your PATH; or run ./bin/vitrine.js directly
+1. **Install and build.**
 
-vitrine doctor                                  # check Wayland, niri, Electron, portals, palette…
-vitrine niri --write --check                    # window rules → ~/.config/niri/vitrine.kdl
-vitrine install outlook teams google-messages   # launchers and icons (also portal identity)
-```
+   ```sh
+   git clone https://github.com/stowersjoshua/vitrine.git
+   cd vitrine
+   npm ci           # dependencies; Vitrine's postinstall then downloads Electron 45 (~100 MB)
+   npm run build
+   npm link         # puts `vitrine` on your PATH; or run ./bin/vitrine.js directly
+   ```
 
-`vitrine niri --write` validates the rules with `niri validate` before writing them, and
-prints one line to add near the **end** of `~/.config/niri/config.kdl`, after your own window
-rules. Add it before the first run: without the rules the transparent window gets a solid
-border slab behind it and no blur.
+2. **Check the environment.** Fix anything marked ✗; warnings about the niri rules, the
+   include and the launchers are expected now and go away in the next steps.
 
-```kdl
-include optional=true "vitrine.kdl"
-```
+   ```sh
+   vitrine doctor
+   ```
 
-niri reloads included files by itself. Then open the Theme Lab, which needs no sign-in:
+3. **Write the niri rules and include them.** This checks the rules with `niri validate`
+   before it replaces `~/.config/niri/vitrine.kdl`:
 
-```sh
-vitrine run lab
-vitrine run outlook       # then sign in as usual
-```
+   ```sh
+   vitrine niri --write --check
+   ```
+
+   Then add the line it prints near the **end** of `~/.config/niri/config.kdl`, after your
+   own window rules. niri reloads included files by itself.
+
+   ```kdl
+   include optional=true "vitrine.kdl"
+   ```
+
+   Do this before the first run: without the rules the transparent window gets a solid
+   border slab behind it, square corners and no blur.
+
+4. **Install launchers and icons** (the portal also needs them to identify an app for screen
+   sharing):
+
+   ```sh
+   vitrine install outlook teams google-messages
+   ```
+
+5. **Open the Theme Lab**, which needs no sign-in, then a real app:
+
+   ```sh
+   vitrine run lab
+   vitrine run outlook       # then sign in as usual
+   ```
 
 Next steps: set up a palette source ([docs/theming.md](docs/theming.md)), give apps keybinds
 ([docs/niri.md](docs/niri.md#keybinds)), and read
@@ -155,22 +179,24 @@ Next steps: set up a palette source ([docs/theming.md](docs/theming.md)), give a
 | --- | --- | --- | --- | --- |
 | `outlook` | Outlook mail | Fluent 2 | yes | |
 | `outlook-calendar` | Outlook Calendar | Fluent 2 | | |
-| `teams` | Microsoft Teams | Fluent 2 | yes | camera, microphone, screen sharing |
+| `teams` | Microsoft Teams | Fluent 2 | yes | calls |
 | `microsoft-todo` | Microsoft To Do | Fluent 2 | | |
-| `google-messages` | Google Messages | Material 3 | yes | microphone and camera (voice messages) |
+| `google-messages` | Google Messages | Material 3 | yes | camera, microphone, full screen (voice and video messages) |
 | `gmail` | Gmail | Material 3 | yes | |
 | `google-calendar` | Google Calendar | Material 3 | | |
-| `google-chat` | Google Chat | Material 3 | yes | microphone and camera |
-| `google-meet` | Google Meet | Material 3 | | camera, microphone, screen sharing |
-| `whatsapp` | WhatsApp | generic | yes | microphone and camera |
-| `discord` | Discord | generic | yes | camera, microphone, screen sharing |
-| `slack` | Slack | generic | yes | camera, microphone, screen sharing |
-| `notion` | Notion | generic | | |
+| `google-chat` | Google Chat | Material 3 | yes | camera, microphone |
+| `google-meet` | Google Meet | Material 3 | | calls |
+| `whatsapp` | WhatsApp | generic | yes | camera, microphone, full screen |
+| `discord` | Discord | generic | yes | calls |
+| `slack` | Slack | generic | yes | calls |
+| `notion` | Notion | generic | | full screen |
 | `linear` | Linear | generic | | |
-| `lab` | Vitrine Theme Lab | Fluent 2 + Material 3 | | (local page, no sign-in) |
+| `lab` | Vitrine Theme Lab | Fluent 2 + Material 3 | | nothing (local page, no sign-in) |
 
-Every app except the Theme Lab also gets notifications and clipboard writes. Anything else is
-denied until you add it to `permissions`. `vitrine list` shows what is configured, installed and running;
+**Calls** means camera, microphone, screen sharing, speaker selection, clipboard reads and full
+screen. Every app except the Theme Lab also gets notifications and clipboard writes. Anything
+else is denied until you add it to `permissions`, and permissions go only to the app's own
+pages in its main window. `vitrine list` shows what is configured, installed and running;
 [docs/apps.md](docs/apps.md) covers overrides, custom apps and link routing.
 
 ## Keyboard shortcuts
@@ -193,15 +219,16 @@ Ctrl+Shift+O is the camera in Teams), so they sit on F-keys and Ctrl+Alt.
 | Ctrl+Alt+D | Do not disturb (suppress this app's notifications) |
 | Ctrl+Alt+S | Screenshot of the page, transparency included |
 
-There is no quit shortcut: use niri's `close-window`. Mail and chat apps hide to the tray
-when closed; quit them from the tray menu or with `vitrine ctl <id> quit`.
+There is no quit shortcut: use niri's `close-window`. While a tray host is running, mail and
+chat apps hide to the tray when closed; quit them from the tray menu or with
+`vitrine ctl <id> quit`.
 
 ## CLI
 
 | Command | What it does |
 | --- | --- |
 | `vitrine run <id> [--url URL] [--devtools] [-f]` | Launch an app, or bring a running one forward |
-| `vitrine focus <id>` | Focus through niri IPC, or launch (for keybinds) |
+| `vitrine focus <id>` | Focus a running app (control socket, then niri IPC), or launch it (for keybinds) |
 | `vitrine focus --unread [--apps A,B]` | Focus the running app with the most unread; nothing if none (Waybar `on-click`) |
 | `vitrine up [<profile>] [--list]` | Start the apps of a profile that aren't running yet (default: the `default` profile) |
 | `vitrine down [<profile>]` | Quit the running apps of a profile |
@@ -265,8 +292,9 @@ icons = { outlook = "✉", teams = "💬" }
   [docs/config.example.toml](docs/config.example.toml), which documents every key.
 - Keep the `#:schema` line first: editors with Taplo or Even Better TOML then complete and
   document every key from [docs/config.schema.json](docs/config.schema.json).
-- A typo never stops an app: unknown keys are reported with a suggestion, and bad values fall
-  back to their defaults. `vitrine config` and `vitrine doctor` list the problems.
+- A typo never stops an app: unknown keys are reported with a suggestion (or the table they
+  belong in), and bad values fall back to their defaults. `vitrine run` and `vitrine install`
+  print a one-line warning; `vitrine config` and `vitrine doctor` list the problems.
 - After changing apps or `[niri]` settings, run `vitrine niri --write` (and
   `vitrine install <id>` for new apps).
 
@@ -286,6 +314,22 @@ The default, `auto`, tries matugen, wallust, pywal, the portal and then the buil
 
 ## Limitations
 
+- **Not yet seen on a real niri session.** CI and the smoke test boot Electron under Xvfb
+  (X11). Wayland transparency, niri's blur and window rules, the Waybar tray, notification
+  clicks and portal screen sharing follow niri's and Electron's documented behaviour but
+  haven't been seen working yet. If something is off, start with `vitrine doctor` and
+  [docs/troubleshooting.md](docs/troubleshooting.md).
+- **Calls run in the main window.** Pop-out windows, even on the app's own domains, get only
+  full screen and clipboard writes, so a call or screen share started from a pop-out is
+  denied. Iframes from other sites inside an app (third-party Teams apps, for example) get no
+  camera or microphone, even when the app delegates them.
+- **App links need a recent click.** `msteams:`, `zoommtg:` and other non-web links open
+  only within 10 seconds of a click or key press in that window, one per click. A page that
+  launches one after a long wait is refused (and logged). From an iframe they work only when
+  the frame is on the app's domains.
+- **Long federated sign-ins.** A sign-in that bounces through hosts Vitrine doesn't know
+  stays in the window for at most 6 such pages or 10 minutes. If yours is cut off, list your
+  identity provider's hosts in the app's `auth-domains`.
 - **Microsoft Conditional Access and Intune.** Tenants that require a compliant or managed
   device may only allow Microsoft Edge on Linux. Vitrine presents itself as Chrome and cannot
   satisfy device compliance, so such tenants will refuse the sign-in.
@@ -306,7 +350,8 @@ The default, `auto`, tries matugen, wallust, pywal, the portal and then the buil
   `css` files and `inline-css` too.
 - **Smaller things.** The window turns opaque while DevTools are open (Electron). niri 26.04
   draws a black backdrop behind fullscreen windows. Screen sharing is video only. niri's
-  `popups {}` rules don't reach menus drawn inside the page.
+  `popups {}` rules don't reach menus drawn inside the page. Without a tray host, closing a
+  mail or chat app quits it instead of hiding it.
 
 ## FAQ highlights
 
@@ -324,13 +369,13 @@ More in [docs/faq.md](docs/faq.md).
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md): install, first run, launchers, the niri include, a palette, profiles
+- [Getting started](docs/getting-started.md): install, `doctor`, the niri include, first run, launchers, a palette, profiles, Waybar
 - [niri](docs/niri.md): the generated rules, blur and xray, version gating, keybinds, autostart, screencasting
 - [Waybar](docs/integrations/waybar/README.md): a custom module with unread counts, and its CSS
 - [Theming](docs/theming.md): palette sources, the glass model, adapters, your own CSS, the Theme Lab
 - [Apps](docs/apps.md): presets, `vitrine add`, custom apps, link routing, permissions
 - [Troubleshooting](docs/troubleshooting.md): app-ids, XWayland, blur, logs, screen sharing, `doctor`
-- [Security model](docs/security-model.md): sandboxing, the bridge, the link policy, permissions
+- [Security model](docs/security-model.md): sandboxing, the bridge, the link policy, permissions, downloads, the control socket
 - [FAQ](docs/faq.md)
 - [Architecture](docs/ARCHITECTURE.md) and [brand guide](docs/brand.md)
 

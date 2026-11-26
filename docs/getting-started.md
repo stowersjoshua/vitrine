@@ -1,7 +1,7 @@
 # Getting started
 
 This guide takes you from nothing to themed, blurred app windows on niri: install Vitrine,
-check the environment, include the niri rules, open a first window, add launchers and connect
+check the environment, include the niri rules, add launchers, open a first window and connect
 a palette.
 
 ## 1. Install
@@ -83,7 +83,8 @@ vitrine niri --write --check
 This writes `~/.config/niri/vitrine.kdl` and prints the line to add to your niri config. The
 file is checked with `niri validate` *before* it replaces the old one (niri reloads included
 files at once, and a file it can't parse would cost you your whole niri config at the next
-login), and `--check` then validates your full config with it included. Put the line near the
+login); if niri rejects it, the old file stays and the command fails. Once your config
+includes the file, `--check` also validates your full config with it. Put the line near the
 **end** of `~/.config/niri/config.kdl`, after your own window rules, so Vitrine's rules win for
 Vitrine windows:
 
@@ -107,10 +108,43 @@ bind = "Mod+Shift+O"
 bind = "Mod+Shift+M"
 ```
 
-A bind niri might not accept (an unknown modifier or key name, a key bound twice) is reported,
-and `--write` refuses to write until it is fixed (`--force` writes the rules without it).
+A bind niri wouldn't accept (an unknown modifier or key name, such as `Mod+Shft+O` or
+`Mod+Shift+Enter` instead of `Mod+Shift+Return`) is reported with a suggestion and left out of
+the file. A key given to two apps makes `--write` refuse until you fix it (`--force` writes
+the rules without the second bind).
 
-## 4. First run
+## 4. Desktop entries
+
+Install launchers for the apps you use before their first run, so their tray, window and
+notification icons are the app's own from the start:
+
+```sh
+vitrine install outlook teams google-messages
+vitrine install --all          # or every configured app
+```
+
+For each app this writes `~/.local/share/applications/vitrine-<id>.desktop` and an icon in
+`~/.local/share/icons/hicolor/`. Icons are fetched from the site at install time; Vitrine
+never bundles third-party logos. When the start page redirects to a sign-in page (Outlook,
+often) or offers no PNG or SVG, the site's public `favicon.ico` is converted to PNG instead;
+failing that you get Vitrine's own icon and a warning that says why. Set `icon = "<url or
+path>"` for the app to choose one. The tray, window and notification icons use the same
+installed PNG (Electron can't load SVG, so an SVG-only site gets a PNG installed next to it
+when it has one). Use `--offline` to skip the download (you get the configured icon, or
+Vitrine's own).
+
+The launcher matters for more than your app menu. The `.desktop` file name has to match the
+window's Wayland app-id, `vitrine-<id>`. xdg-desktop-portal uses that file to identify the app
+for screen sharing, and docks use it for badges. Install a launcher for every app you share
+your screen from.
+
+The `Exec=` line uses absolute paths (`<node> <checkout>/bin/vitrine.js run outlook`), because
+launchers and niri run without your shell's PATH additions (nvm, volta, `~/.npm-global/bin`).
+If you move the checkout or switch Node versions, run `vitrine install --all` and
+`vitrine niri --write` again; `vitrine doctor` flags launchers whose program is gone. To write
+a plain `vitrine` instead, set `VITRINE_LAUNCHER=vitrine` while installing.
+
+## 5. First run
 
 ```sh
 vitrine run lab
@@ -142,34 +176,6 @@ with no way back. Bring a hidden window back with a tray click, `vitrine focus <
 
 `vitrine list` shows every configured app, whether it has a launcher and whether it is
 running. The 15 presets are in [apps.md](apps.md#presets).
-
-## 5. Desktop entries
-
-```sh
-vitrine install outlook teams google-messages
-vitrine install --all          # or every configured app
-```
-
-For each app this writes `~/.local/share/applications/vitrine-<id>.desktop` and an icon in
-`~/.local/share/icons/hicolor/`. Icons are fetched from the site at install time; Vitrine
-never bundles third-party logos. When the start page redirects to a sign-in page (Outlook,
-often) or offers no PNG or SVG, the site's public `favicon.ico` is converted to PNG instead;
-failing that you get Vitrine's own icon and a warning that says why. Set `icon = "<url or
-path>"` for the app to choose one. The tray, window and notification icons use the same
-installed PNG (Electron can't load SVG, so an SVG-only site gets a PNG installed next to it
-when it has one). Use `--offline` to skip the download (you get the configured icon, or
-Vitrine's own).
-
-The launcher matters for more than your app menu. The `.desktop` file name has to match the
-window's Wayland app-id, `vitrine-<id>`. xdg-desktop-portal uses that file to identify the app
-for screen sharing, and docks use it for badges. Install a launcher for every app you share
-your screen from.
-
-The `Exec=` line uses absolute paths (`<node> <checkout>/bin/vitrine.js run outlook`), because
-launchers and niri run without your shell's PATH additions (nvm, volta, `~/.npm-global/bin`).
-If you move the checkout or switch Node versions, run `vitrine install --all` and
-`vitrine niri --write` again; `vitrine doctor` flags launchers whose program is gone. To write
-a plain `vitrine` instead, set `VITRINE_LAUNCHER=vitrine` while installing.
 
 ## 6. Connect a palette
 
@@ -282,8 +288,9 @@ module config and CSS to paste.
 | Surface census reports | `~/.local/state/vitrine/inspect/` |
 | Screenshots | `~/.local/state/vitrine/screenshots/` |
 | matugen and wallust palettes | `~/.cache/vitrine/palette-matugen.json`, `palette-wallust.json` |
+| Last palette (themes the first paint) | `~/.cache/vitrine/last-palette.json` |
 | Launchers | `~/.local/share/applications/vitrine-<id>.desktop` |
-| Icons | `~/.local/share/icons/hicolor/<size>/apps/vitrine-<id>.png` |
+| Icons | `~/.local/share/icons/hicolor/<size>/apps/vitrine-<id>.png` (SVGs in `scalable/apps/`, odd sizes in `~/.local/share/vitrine/icons/`) |
 | niri rules | `~/.config/niri/vitrine.kdl` (`[niri] rules-file`) |
 | Control sockets | `$XDG_RUNTIME_DIR/vitrine/control-<id>.sock` |
 

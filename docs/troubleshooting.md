@@ -81,15 +81,27 @@ Fixes:
   | `x11` | always pass `--ozone-platform=x11` (XWayland), e.g. to compare behaviour |
   | `auto` | pass nothing and let Electron decide (it follows `XDG_SESSION_TYPE`) |
 
-Other launch-time variables:
+## Environment variables
+
+Every variable Vitrine reads:
 
 | Variable | Effect |
 | --- | --- |
+| `VITRINE_OZONE` | `wayland`, `x11` or `auto` ([above](#running-under-xwayland-by-mistake)) |
 | `VITRINE_ELECTRON_FLAGS="--flag …"` | Extra Chromium switches for every launch (an `--ozone-platform` here wins over `VITRINE_OZONE`) |
 | `VITRINE_ELECTRON=/path/to/electron` | Use this Electron binary instead of the one in `node_modules` |
 | `VITRINE_DISABLE_GPU=1` | Turn off hardware acceleration (for black or blank windows on some GPU drivers) |
-| `VITRINE_LAUNCHER="vitrine"` | What `vitrine install` and `vitrine niri` write into launchers and binds, instead of absolute paths |
+| `VITRINE_LAUNCHER="vitrine"` | What `vitrine install` and `vitrine niri` write into launchers, binds and autostart lines, instead of absolute paths |
 | `VITRINE_LAUNCH_WAIT_MS=1500` | How long `vitrine run` watches a new Electron for an early exit (0 turns the watch off) |
+| `VITRINE_DEBUG=1` | Debug lines in the app log, mirrored to stderr; stack traces and explanations in the CLI ([below](#logs)) |
+| `VITRINE_CONFIG=/path/config.toml` | Use this config file |
+| `VITRINE_HOME=/some/dir` | Keep *everything* (config, profiles, logs, launchers, icons, niri rules, sockets) under one directory, for testing |
+| `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`, `XDG_RUNTIME_DIR` | Honoured for every path (absolute values only) |
+| `NIRI_SOCKET`, `NIRI_CONFIG` | niri's IPC socket, and the niri config Vitrine looks in for the include line |
+| `PYWAL_CACHE_DIR` | Where pywal's `colors.json` is |
+| `VISUAL`, `EDITOR` | The editor for `vitrine config --edit` (else nano, else vi) |
+| `NO_COLOR`, `FORCE_COLOR` | Turn the CLI's colours off or on |
+| `ELECTRON_SKIP_BINARY_DOWNLOAD=1` | Makes `npm ci` skip the Electron download (`npx install-electron --no` fetches it later) |
 
 ## A tinted or solid background behind the window
 
@@ -137,9 +149,9 @@ app was started in the background (`vitrine run`, a launcher, a niri bind, `vitr
 whatever Electron and Chromium print themselves (GPU, Wayland and crash messages) goes to
 `<id>.stdio.log` next to it, which each launch rotates to `<id>.stdio.log.1` past 5 MB, so a
 long-running app never loses its Chromium output to a rotation. The app's own log has the
-Electron and Chrome versions, Wayland
-and niri detection, the palette source, permission denials, link decisions and errors. URLs
-are logged there without query strings and page titles only by length; the stdio log is not
+Electron and Chrome versions, Wayland and niri detection, the palette source, permission
+denials, link decisions and errors. URLs are logged there as scheme and host only
+(`https://outlook.office.com/…`) and page titles only by length; the stdio log is not
 filtered. Read a log before you post it.
 
 For more detail:
@@ -223,6 +235,8 @@ The app picks up a new icon when it restarts.
 - Run the bind's command in a terminal, exactly as it appears in the generated
   `~/.config/niri/vitrine.kdl`. If the program path no longer exists, the checkout or Node
   moved: run `vitrine niri --write` (and `vitrine install --all`) again.
+- Check that the bind made it into the file. A key niri wouldn't accept (`Mod+Shft+O`,
+  `Mod+Shift+Enter`) is left out, and `vitrine config` shows why with a suggestion.
 - Check that the key isn't also bound elsewhere; `vitrine niri --write` warns about clashes
   with your config.
 - `VITRINE_DEBUG=1 vitrine focus <id>` explains IPC failures. A stale `NIRI_SOCKET` (a
@@ -231,11 +245,34 @@ The app picks up a new icon when it restarts.
 ## Signing in
 
 - **A sign-in popup opens in the browser, or the login bounces out.** Add your identity
-  provider's host to `auth-domains` ([apps.md](apps.md#sign-in)).
+  provider's host to `auth-domains` ([apps.md](apps.md#sign-in)). The same fixes a federated
+  sign-in that is cut off part-way: without `auth-domains`, a chain through hosts Vitrine
+  doesn't know stays in the window for at most 6 such pages or 10 minutes.
 - **"Your browser is not supported."** Keep `user-agent = "chrome"` (the default).
 - **Microsoft says the device must be managed or compliant, or to use Edge.** Your tenant's
   Conditional Access requires a managed device. Vitrine can't satisfy that; use the
   browser your organisation supports for that app.
+
+## Calls, meeting links and pop-outs
+
+- **A call or screen share from a pop-out window is denied.** Pop-outs get only full screen
+  and clipboard writes; start the call from the app's main window. The log says
+  `permission denied: media for …`.
+- **A third-party app inside Teams can't use the camera or microphone.** Iframes from other
+  sites get no camera or microphone, even when the app delegates them.
+- **A Teams or Zoom link does nothing.** `msteams:`, `zoommtg:` and other non-web links open
+  only within 10 seconds of a click or key press in that window, one per click. If the page
+  takes longer than that before it hands over the link, it is refused (the log says why);
+  click the link again. Schemes that aren't on the safe list
+  ([apps.md](apps.md#opening-things-externally)) never open.
+
+## `vitrine ctl` says the app isn't running, but its window is open
+
+The control socket lives in `$XDG_RUNTIME_DIR/vitrine/`. If that directory isn't yours, is a
+symlink, or is readable by other users, the app refuses to use it, runs without a control
+socket and logs why, with the fix (usually `chmod 700` on it). Without the socket,
+`vitrine ctl`, `vitrine inspect` and the Waybar module can't reach the app, and
+`vitrine focus` falls back to niri IPC. Fix the directory as the log says (or remove it) and restart the app.
 
 ## The AppImage won't start
 

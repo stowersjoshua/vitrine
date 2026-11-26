@@ -39,9 +39,70 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   rotate the same file at different sizes.
 - `css` in an app table takes local files only. URLs are ignored with a warning: the app reads
   the entries from disk anyway, and remote CSS would be a security and privacy risk.
+- `vitrine niri --write` writes to a temporary file, checks it with `niri validate` (when niri
+  is on PATH) and only then replaces the rules file; a rejected file leaves the old one in
+  place. Two apps with the same bind refuse the write. `--force` writes anyway.
+- `vitrine focus` and `vitrine run` reach a running app over its control socket first, so a
+  window hidden in the tray comes back without starting a second Electron ("already running;
+  focused it").
+- Keep-alive apps hide to the tray on close only while a tray host (StatusNotifierWatcher) is
+  running, checked at start-up and every 30 s; without one, closing quits.
+- The starter config's `[theme]`, `[niri]` and `[waybar]` headers are live, so uncommenting a
+  single key works. A key in the wrong table says which table it belongs in.
+
+### Security
+
+- **Permissions are origin- and window-scoped.** A listed permission goes only to `https`
+  pages on the app's domains (or loopback `http`) in its main window. Pop-out windows and
+  cross-origin iframes get only full screen and clipboard writes; sign-in pages, other sites
+  and the About window get nothing. Screen-share requests are checked the same way.
+- **Bounded sign-in leniency.** Off-list hosts reached during a sign-in stay in the window for
+  at most 6 pages or 10 minutes. `data:` documents are blocked; `blob:` and `about:blank`
+  popups need an app-origin opener. Self-service IdPs (Okta, OneLogin, Auth0, B2C, External
+  ID) match only `<tenant>.<suffix>`. Popup titles start with the page's host.
+- **The bridge exists only on app origins** (and `vitrine:` pages), and main re-checks the
+  sender's origin on every message.
+- **External launches need a click.** One gate for every path: the safe-scheme list, then a
+  click or key press in the window within 10 s for anything but `http(s)` (one launch per
+  gesture), then 6 opens per 10 s and 2 a minute without a gesture. `openExternal` in
+  `permissions` no longer widens the list.
+- **Bind validation.** `bind` keys must use niri's modifiers and a known keysym (with
+  suggestions for typos such as `Shft` or `Enter`); a bad one is left out of the KDL, since
+  one unparsable key makes niri reject the whole config.
+- **Untrusted text is cleaned.** App names in KDL comments and bind titles, manifest text
+  (also length-capped), and everything the CLI prints from a site or socket lose control
+  characters, escape sequences and bidi overrides.
+- **Notification limits.** 10 per 10 s per app (the rest coalesced into "(+N more)"); icons
+  capped at 512 KB and 1024 px, checked before decoding, fetched only from public `https` or
+  app hosts; title and body cleaned and clipped.
+- **Download limits.** File names cleaned of invisible and bidi characters and reserved
+  exclusively (nothing is overwritten); at most 4 at once and 20 a minute; a download no click
+  led to is announced.
+- The control socket's runtime directory must be a private, user-owned directory (it is
+  refused, not repaired), and the socket is created under umask 077.
+- The app log records URLs as scheme and host only, and escapes page text, so a page can't
+  forge log lines.
 
 ### Fixed
 
+- **First run.** `npm ci` downloads the Electron binary, through Vitrine's own `postinstall`
+  (Electron 45's package doesn't), and `engines.node` is `>=22.12`, as Electron 45 requires.
+  From a keybind or launcher, a missing binary is reported instead of downloaded silently.
+- `vitrine run` watches a new Electron for 1.5 s (`VITRINE_LAUNCH_WAIT_MS`): an early exit
+  prints the last lines of `<id>.stdio.log` and the exit code, and `vitrine focus` reports it
+  through `notify-send`. Under niri, `run` warns when the rules aren't included yet.
+- The first paint is themed: each app starts from the palette cached in
+  `~/.cache/vitrine/last-palette.json` (or the built-in one), and the window is shown once its
+  CSS is in place. A hanging portal costs at most 0.8 s and is retried once.
+- `vitrine doctor` checks Node, the Electron binary's shared libraries, the Chromium sandbox
+  (user namespaces or a setuid `chrome-sandbox`) and libnotify.
+- Icons: the tray, window and notifications find an installed PNG of any size; an SVG-only
+  site gets a PNG next to it when it has one; a site without a usable icon falls back to its
+  public `favicon.ico` (converted to PNG); a start page that redirects to sign-in is named in
+  the warning.
+- `vitrine run` and `vitrine install` print a one-line warning when the config has problems.
+- `docs/getting-started.md` and the README quick start include the niri rules before the
+  first run.
 - The `vitrine list --help` jq example now filters on `.running != "no"`; `running` is the
   string `"no"`, `"hidden"` or `"window"`, so `select(.running)` matched every app.
 - The `rules-file` comment in the starter config (and `docs/config.example.toml`) shows the

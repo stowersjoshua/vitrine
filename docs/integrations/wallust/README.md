@@ -24,7 +24,8 @@ readable accent becomes the primary colour) and re-themes open windows when the 
 
    If you set `XDG_CACHE_HOME` (or `VITRINE_HOME`), use
    `$XDG_CACHE_HOME/vitrine/palette-wallust.json` (`$VITRINE_HOME/cache/palette-wallust.json`)
-   instead. `vitrine doctor` prints the path.
+   instead. While the file is missing, `vitrine theme --source wallust` prints the path it
+   looks for.
 
 3. Run wallust as usual: `wallust run ~/Pictures/wallpaper.jpg`.
 

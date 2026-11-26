@@ -3,6 +3,9 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # Manual dry run: builds every package and uploads them as workflow artifacts,
+  # without creating a release. Useful for checking packaging before tagging.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -29,6 +32,7 @@ jobs:
           cache: npm
 
       - name: Check that the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           version="$(node -p 'require("./package.json").version')"
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
@@ -59,7 +63,22 @@ jobs:
         run: |
           sha256sum *.AppImage *.deb *.rpm *.pacman *.tar.gz | tee SHA256SUMS
 
+      - name: Upload packages (dry run)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitrine-linux-packages
+          retention-days: 7
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/*.rpm
+            release/*.pacman
+            release/*.tar.gz
+            release/SHA256SUMS
+
       - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true

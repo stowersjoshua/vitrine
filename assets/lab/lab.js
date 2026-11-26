@@ -253,9 +253,16 @@
       e.preventDefault();
       selectTab(tabEls[j].dataset.tab, { focus: true });
     });
-    window.addEventListener('hashchange', () => selectTab(location.hash.slice(1), { updateHash: false }));
-    const initial = location.hash.slice(1) || store.get('vitrine-lab-tab') || 'mail';
-    selectTab(TABS.includes(initial) ? initial : 'mail', { animate: false });
+    window.addEventListener('hashchange', () => {
+      const name = location.hash.slice(1).toLowerCase();
+      if (TABS.includes(name)) selectTab(name, { updateHash: false });
+    });
+    // #mail, #messages, #palette or #glass picks the tab (screenshots and links rely on it);
+    // otherwise the last tab used, otherwise Mail.
+    const fromHash = location.hash.slice(1).toLowerCase();
+    const saved = store.get('vitrine-lab-tab');
+    const initial = TABS.includes(fromHash) ? fromHash : TABS.includes(saved) ? saved : 'mail';
+    selectTab(initial, { animate: false, updateHash: TABS.includes(fromHash) ? false : undefined });
   }
 
   function closeTransient() {

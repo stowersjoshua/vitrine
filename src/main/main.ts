@@ -22,12 +22,13 @@ import { decideLink, isSafeExternal } from '../core/links';
 import { appDataDir, stateDir } from '../core/paths';
 import type { AppSpec } from '../core/types';
 import { resolveUserAgent } from '../core/useragent';
+import { captureWindow } from './capture';
 import { AppContext } from './context';
 import { startControlServer, type ControlServer } from './control';
 import { focusAppWindow } from './focus';
 import { runInspect } from './inspect';
 import { createLogger, type Logger } from './log';
-import { openExternal } from './navigation';
+import { installExternalBridge, openExternal } from './navigation';
 import { Notifications } from './notifications';
 import { handleVitrineProtocol, registerVitrineScheme } from './protocol';
 import { installScreenShare } from './screenshare';
@@ -136,6 +137,21 @@ async function inspectAndNotify(ctx: AppContext, notifications: Notifications): 
   }
 }
 
+async function screenshotAndNotify(ctx: AppContext, notifications: Notifications): Promise<void> {
+  try {
+    const shot = await captureWindow(ctx.liveWindow(), ctx.id, null);
+    ctx.log.info(`screenshot: ${shot.width}×${shot.height} → ${shot.file}`);
+    notifications.notify({
+      title: 'Screenshot saved',
+      body: `${path.basename(shot.file)} (${shot.width}×${shot.height}). Click to show the file.`,
+      onClick: () => shell.showItemInFolder(shot.file),
+    });
+  } catch (err) {
+    ctx.log.warn('screenshot failed', err);
+    notifications.notify({ title: 'Screenshot failed', body: errorMessage(err) });
+  }
+}
+
 /** The second instance's arguments, from additionalData (exact) or its argv (fallback). */
 function forwardedRunArgs(argv: string[], data: unknown): RunArgs | null {
   const fromData = data && typeof data === 'object' ? (data as { argv?: unknown }).argv : undefined;
@@ -155,7 +171,7 @@ function onSecondInstance(ctx: AppContext, fwd: RunArgs | null): void {
 }
 
 async function bootstrap(run: RunArgs, log: Logger, spec: AppSpec, config: AppContext['config'], userAgent: string): Promise<AppContext> {
-  Menu.setApplicationMenu(null); // no default menu, so no stray accelerators (Ctrl+W, Ctrl+R…) besides ours
+  Menu.setApplicationMenu(null); // no default menu, so no stray accelerators (Ctrl+W, Ctrl+R…): those keys belong to the page
 
   const ses = session.fromPartition(`persist:${run.id}`);
   const ctx = new AppContext({ id: run.id, spec, config, log, session: ses, userAgent, devtools: run.devtools });
@@ -173,6 +189,7 @@ async function bootstrap(run: RunArgs, log: Logger, spec: AppSpec, config: AppCo
   notifications.install();
   configureSession(ctx, notifications);
   installScreenShare(ctx);
+  installExternalBridge(ctx);
 
   const theming = new Theming(ctx);
   theming.install();
@@ -182,6 +199,7 @@ async function bootstrap(run: RunArgs, log: Logger, spec: AppSpec, config: AppCo
   const hooks: WindowHooks = {
     loadInMain: (url) => loadInMain(ctx, url, 'window.open'),
     inspect: () => void inspectAndNotify(ctx, notifications),
+    screenshot: () => void screenshotAndNotify(ctx, notifications),
   };
   const win = createMainWindow(ctx, hooks);
   ctx.win = win;
@@ -220,6 +238,7 @@ async function bootstrap(run: RunArgs, log: Logger, spec: AppSpec, config: AppCo
       if (w) toggleDevTools(w.webContents);
     },
     navigate: (url) => loadInMain(ctx, url, 'control'),
+    screenshot: (file) => captureWindow(ctx.liveWindow(), ctx.id, file),
     quit: () => app.quit(),
   })
     .then((server) => {

@@ -1,0 +1,75 @@
+name: Site mapping
+description: An app shows opaque, unreadable or off-colour surfaces that the theme should cover.
+labels: [mapping]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mappings for signed-in views (Outlook, Teams, Messages…) improve with real data from the live page. The **surface census** collects it:
+
+        ```sh
+        vitrine inspect <id>          # summary here, full JSON in ~/.local/state/vitrine/inspect/
+        ```
+
+        or press **Ctrl+Alt+K** in the app. Please run it on the view that looks wrong.
+
+        **Remove personal data before posting.** The report holds CSS selectors, colours and frame URLs (without query strings). URL paths and some selectors can still contain mailbox, folder, message or chat ids, and element ids or `data-*` attributes may contain names or email addresses. Replace them with placeholders like `<id>` or `<name>`.
+
+  - type: input
+    id: app
+    attributes:
+      label: App id
+      placeholder: teams
+    validations:
+      required: true
+
+  - type: input
+    id: view
+    attributes:
+      label: Which view?
+      description: Where in the app the problem shows. Describe it in words; no full URLs.
+      placeholder: Chat list and the open conversation, dark scheme
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What looks wrong?
+      description: Which surface is opaque, unreadable or the wrong colour, and what you expected (which glass level, which palette role).
+    validations:
+      required: true
+
+  - type: textarea
+    id: inspect
+    attributes:
+      label: Output of `vitrine inspect <id>`
+      description: The terminal summary (largest opaque surfaces and token groups), with personal data removed. Excerpts from the JSON report for the surfaces in question are very welcome too.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: theme
+    attributes:
+      label: Theme settings
+      description: Your `[theme]` table (source, scheme, opacity) and any `css` / `inline-css` you use for this app.
+      render: toml
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Optional. Ctrl+Alt+S saves one to ~/.local/state/vitrine/screenshots/. Blur or crop anything personal.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed names, email addresses, message text and ids from everything above.
+          required: true

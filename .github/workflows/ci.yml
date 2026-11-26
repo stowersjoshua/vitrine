@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Tests mock `electron` and the CLI never starts it here, so skip the ~100 MB download.
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+jobs:
+  check:
+    name: Typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  cli:
+    name: CLI smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      # Keep everything Vitrine reads or writes inside a throwaway directory.
+      - name: Sandbox VITRINE_HOME
+        run: echo "VITRINE_HOME=$RUNNER_TEMP/vitrine-home" >> "$GITHUB_ENV"
+
+      - name: vitrine --help
+        run: node bin/vitrine.js --help
+
+      - name: vitrine niri --print
+        run: node bin/vitrine.js niri --print
+
+      - name: vitrine list
+        run: node bin/vitrine.js list
+
+      - name: vitrine theme --css outlook
+        run: node bin/vitrine.js theme --css outlook > /dev/null
+
+      - name: docs/config.example.toml loads without warnings
+        run: VITRINE_CONFIG=docs/config.example.toml node bin/vitrine.js config

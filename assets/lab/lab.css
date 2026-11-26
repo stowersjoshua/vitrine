@@ -1508,6 +1508,13 @@ mws-message-compose {
 }
 .section-title::after { content: ""; flex: 1; height: 1px; background: var(--lab-line); }
 .section-title:first-of-type { margin-top: 8px; }
+.section-note {
+  max-width: 72ch;
+  margin: -2px 0 14px;
+  color: var(--lab-on-surface-variant);
+  line-height: 1.55;
+}
+.section-note kbd { height: 20px; min-width: 22px; padding: 0 5px; font-size: 10.5px; vertical-align: 1px; }
 
 .swatches {
   display: grid;
@@ -1663,13 +1670,16 @@ mws-message-compose {
 .stack {
   display: grid;
   place-items: center;
-  min-height: 330px;
+  min-height: 400px;
   perspective: 1200px;
 }
 .stack-scene {
   position: relative;
   width: 210px;
   height: 210px;
+  /* The panes rise ~190px above the scene's centre once tilted: sit the scene low so the
+     whole stack stays inside the box instead of climbing over the heading. */
+  translate: 0 92px;
   transform: rotateX(58deg) rotateZ(-38deg);
   transform-style: preserve-3d;
 }
@@ -1846,6 +1856,7 @@ mws-message-compose {
 .keys dt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .keys dd { color: var(--lab-on-surface-variant); line-height: 1.45; }
 .keys dd strong { display: block; color: var(--lab-on-surface); font-weight: 620; }
+.keys dd kbd { height: 20px; min-width: 22px; padding: 0 5px; font-size: 10.5px; vertical-align: 1px; }
 .keys .or { margin: 0 4px; font-size: 12px; color: var(--lab-on-surface-variant); }
 kbd {
   display: inline-grid;
@@ -1892,8 +1903,8 @@ kbd {
   .step::after { display: none; }
   .swatches { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
   .glass-hero { padding: 14px; }
-  .stack { min-height: 260px; }
-  .stack-scene { width: 160px; height: 160px; }
+  .stack { min-height: 320px; }
+  .stack-scene { width: 160px; height: 160px; translate: 0 70px; }
   .keys { grid-template-columns: minmax(0, 1fr); }
   .keys dd { border-top: 0; padding-top: 0; }
   .layer { grid-template-columns: 36px minmax(0, 1fr); }

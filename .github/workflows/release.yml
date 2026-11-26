@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # electron-builder is not a devDependency; pin the version it runs with here.
+  ELECTRON_BUILDER_VERSION: 26.18.0
+
+jobs:
+  linux:
+    name: Linux packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check that the tag matches package.json
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+
+      # rpmbuild for the rpm target, bsdtar for the pacman target.
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm libarchive-tools
+
+      # electron-builder downloads its own Electron for the target, so the npm package's
+      # binary isn't needed.
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+      - run: npm run check
+      - run: npm run build
+
+      - name: Build AppImage, deb, rpm, pacman and tar.gz
+        run: npx --yes "electron-builder@${ELECTRON_BUILDER_VERSION}" --config electron-builder.yml --linux --x64 --publish never
+
+      - name: Checksums
+        working-directory: release
+        run: |
+          sha256sum *.AppImage *.deb *.rpm *.pacman *.tar.gz | tee SHA256SUMS
+
+      - name: Publish the GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            release/*.AppImage
+            release/*.deb
+            release/*.rpm
+            release/*.pacman
+            release/*.tar.gz
+            release/SHA256SUMS

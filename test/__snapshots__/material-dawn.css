@@ -380,6 +380,22 @@ body {
   --button-hover-bg-color: rgba(20, 22, 46, 0.08) !important;
   --cdk-overlay-backdrop-bg-color: rgba(0, 0, 0, 0.5) !important;
   --dialog-bg-color: rgba(243, 245, 255, 0.978) !important;
+  --icon-button-color: #575d82 !important;
+  --icon-button-disabled-color: rgba(20, 22, 46, 0.38) !important;
+  --mat-menu-color: #14162e !important;
+  --mat-menu-bg-color-hover: rgba(20, 22, 46, 0.08) !important;
+  --mat-menu-disabled-color: rgba(20, 22, 46, 0.38) !important;
+  --mat-chip-color: #575d82 !important;
+  --mat-chip-bg-color: rgba(225, 229, 244, 0.978) !important;
+  --mat-snackbar-bg-color: #2a2d45 !important;
+  --mat-snackbar-border-color: #2a2d45 !important;
+  --mat-snackbar-action-color: #b6c4ff !important;
+  --mdc-switch-on-track-color: #5563e0 !important;
+  --mdc-switch-on-handle-color: #ffffff !important;
+  --mdc-switch-on-handle-transition-color: #dfe2ff !important;
+  --mdc-switch-off-track-color: #e1e5f4 !important;
+  --mdc-switch-off-handle-color: #7a80a6 !important;
+  --mention-pill-incoming-bg: #e1e5f4 !important;
   --mat-app-background-color: transparent !important;
   --mat-app-text-color: #14162e !important;
   --mat-menu-container-color: rgba(243, 245, 255, 0.978) !important;
@@ -444,6 +460,221 @@ body {
   --mat-list-list-item-label-text-color: #14162e !important;
   --mat-list-list-item-supporting-text-color: #575d82 !important;
   --mat-list-list-item-leading-icon-color: #575d82 !important;
+  --mat-list-list-item-trailing-supporting-text-color: #575d82 !important;
+  --mat-button-filled-state-layer-color: #ffffff !important;
+  --mat-button-filled-ripple-color: rgba(255, 255, 255, 0.12) !important;
+  --mat-button-protected-state-layer-color: #5563e0 !important;
+  --mat-button-protected-ripple-color: rgba(85, 99, 224, 0.12) !important;
+  --mat-button-outlined-state-layer-color: #5563e0 !important;
+  --mat-button-outlined-ripple-color: rgba(85, 99, 224, 0.12) !important;
+  --mat-button-text-state-layer-color: #5563e0 !important;
+  --mat-button-text-ripple-color: rgba(85, 99, 224, 0.12) !important;
+  --mat-button-tonal-state-layer-color: #00382f !important;
+  --mat-checkbox-selected-focus-state-layer-color: #5563e0 !important;
+  --mat-checkbox-selected-hover-state-layer-color: #5563e0 !important;
+  --mat-checkbox-selected-pressed-state-layer-color: #5563e0 !important;
+  --mat-pseudo-checkbox-full-selected-icon-color: #5563e0 !important;
+  --mat-pseudo-checkbox-minimal-selected-checkmark-color: #5563e0 !important;
+  --mat-radio-selected-icon-color: #5563e0 !important;
+  --mat-radio-selected-focus-icon-color: #5563e0 !important;
+  --mat-radio-selected-hover-icon-color: #5563e0 !important;
+  --mat-radio-selected-pressed-icon-color: #5563e0 !important;
+  --mat-radio-checked-ripple-color: #5563e0 !important;
+  --mat-radio-unselected-icon-color: #575d82 !important;
+  --mat-radio-unselected-hover-icon-color: #14162e !important;
+  --mat-radio-unselected-focus-icon-color: #14162e !important;
+  --mat-radio-unselected-pressed-icon-color: #14162e !important;
+  --mat-form-field-filled-caret-color: #5563e0 !important;
+  --mat-form-field-outlined-caret-color: #5563e0 !important;
+  --mat-form-field-filled-focus-active-indicator-color: #5563e0 !important;
+  --mat-form-field-outlined-focus-outline-color: #5563e0 !important;
+  --mat-form-field-filled-focus-label-text-color: #5563e0 !important;
+  --mat-form-field-outlined-focus-label-text-color: #5563e0 !important;
+  --mat-form-field-focus-select-arrow-color: #5563e0 !important;
+  --mat-slide-toggle-selected-focus-track-color: #5563e0 !important;
+  --mat-slide-toggle-selected-hover-track-color: #5563e0 !important;
+  --mat-slide-toggle-selected-pressed-track-color: #5563e0 !important;
+  --mat-slide-toggle-selected-focus-handle-color: #dfe2ff !important;
+  --mat-slide-toggle-selected-hover-handle-color: #dfe2ff !important;
+  --mat-slide-toggle-selected-pressed-handle-color: #dfe2ff !important;
+  --mat-slide-toggle-selected-focus-state-layer-color: #5563e0 !important;
+  --mat-slide-toggle-selected-hover-state-layer-color: #5563e0 !important;
+  --mat-slide-toggle-selected-pressed-state-layer-color: #5563e0 !important;
+  --mat-slide-toggle-selected-icon-color: #1d2152 !important;
+  --mat-slider-focus-handle-color: #5563e0 !important;
+  --mat-slider-hover-handle-color: #5563e0 !important;
+  --mat-slider-ripple-color: #5563e0 !important;
+  --mat-slider-focus-state-layer-color: rgba(85, 99, 224, 0.12) !important;
+  --mat-slider-hover-state-layer-color: rgba(85, 99, 224, 0.08) !important;
+  --mat-slider-label-container-color: #5563e0 !important;
+  --mat-slider-with-tick-marks-active-container-color: #ffffff !important;
+  --mat-slider-with-tick-marks-inactive-container-color: #575d82 !important;
+  --mat-tab-active-indicator-color: #5563e0 !important;
+  --mat-tab-active-focus-indicator-color: #5563e0 !important;
+  --mat-tab-active-hover-indicator-color: #5563e0 !important;
+  --mat-tab-active-label-text-color: #5563e0 !important;
+  --mat-tab-active-focus-label-text-color: #5563e0 !important;
+  --mat-tab-active-hover-label-text-color: #5563e0 !important;
+  --mat-tab-active-ripple-color: #5563e0 !important;
+  --mat-tab-inactive-ripple-color: #14162e !important;
+  --mat-chip-label-text-color: #575d82 !important;
+  --mat-chip-outline-color: #7a80a6 !important;
+  --mat-chip-focus-outline-color: #575d82 !important;
+  --mat-chip-elevated-container-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-chip-elevated-selected-container-color: #c4f3ea !important;
+  --mat-chip-flat-selected-container-color: #c4f3ea !important;
+  --mat-chip-selected-label-text-color: #00382f !important;
+  --mat-chip-hover-state-layer-color: #575d82 !important;
+  --mat-chip-focus-state-layer-color: #575d82 !important;
+}
+
+.mat-mdc-button-base:not(.mat-accent):not(.mat-warn),
+.gmat-mdc-button:not(.mat-accent):not(.mat-warn),
+.mat-mdc-checkbox:not(.mat-accent):not(.mat-warn),
+.mat-mdc-form-field:not(.mat-accent):not(.mat-warn),
+.mat-mdc-slide-toggle:not(.mat-accent):not(.mat-warn),
+.mat-mdc-radio-button:not(.mat-accent):not(.mat-warn),
+.gmat-mdc-radio:not(.mat-accent):not(.mat-warn),
+.mat-mdc-slider:not(.mat-accent):not(.mat-warn),
+.gmat-mdc-slider:not(.mat-accent):not(.mat-warn),
+.mat-mdc-tab-group:not(.mat-accent):not(.mat-warn),
+.mat-mdc-tab-nav-bar:not(.mat-accent):not(.mat-warn),
+.mat-mdc-list-base:not(.mat-accent):not(.mat-warn),
+.mat-mdc-list-option:not(.mat-accent):not(.mat-warn),
+.mdc-list-item__end:not(.mat-accent):not(.mat-warn),
+.mat-mdc-chip:not(.mat-accent):not(.mat-warn),
+.gmat-mdc-chip:not(.mat-accent):not(.mat-warn),
+.mat-primary:not(.mat-accent):not(.mat-warn) {
+  --mat-app-background-color: transparent !important;
+  --mat-app-text-color: #14162e !important;
+  --mat-menu-container-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-menu-item-label-text-color: #14162e !important;
+  --mat-menu-item-icon-color: #575d82 !important;
+  --mat-menu-item-hover-state-layer-color: rgba(20, 22, 46, 0.08) !important;
+  --mat-menu-item-focus-state-layer-color: rgba(20, 22, 46, 0.12) !important;
+  --mat-menu-divider-color: #c9cde6 !important;
+  --mat-dialog-container-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-dialog-subhead-color: #14162e !important;
+  --mat-dialog-supporting-text-color: #575d82 !important;
+  --mat-select-panel-background-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-select-enabled-trigger-text-color: #14162e !important;
+  --mat-select-placeholder-text-color: #575d82 !important;
+  --mat-select-enabled-arrow-color: #575d82 !important;
+  --mat-select-focused-arrow-color: #5563e0 !important;
+  --mat-autocomplete-background-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-option-label-text-color: #14162e !important;
+  --mat-option-selected-state-label-text-color: #5563e0 !important;
+  --mat-option-hover-state-layer-color: rgba(20, 22, 46, 0.08) !important;
+  --mat-option-focus-state-layer-color: rgba(20, 22, 46, 0.12) !important;
+  --mat-option-selected-state-layer-color: rgba(85, 99, 224, 0.12) !important;
+  --mat-tooltip-container-color: #2a2d45 !important;
+  --mat-tooltip-supporting-text-color: #f3f5ff !important;
+  --mat-snack-bar-container-color: #2a2d45 !important;
+  --mat-snack-bar-supporting-text-color: #f3f5ff !important;
+  --mat-snack-bar-button-color: #b6c4ff !important;
+  --mat-card-elevated-container-color: rgba(255, 255, 255, 0.55) !important;
+  --mat-card-outlined-container-color: rgba(247, 248, 254, 0.55) !important;
+  --mat-card-filled-container-color: rgba(225, 229, 244, 0.55) !important;
+  --mat-card-outlined-outline-color: #c9cde6 !important;
+  --mat-card-subtitle-text-color: #575d82 !important;
+  --mat-button-filled-container-color: #5563e0 !important;
+  --mat-button-filled-label-text-color: #ffffff !important;
+  --mat-button-protected-container-color: rgba(243, 245, 255, 0.55) !important;
+  --mat-button-protected-label-text-color: #5563e0 !important;
+  --mat-button-outlined-label-text-color: #5563e0 !important;
+  --mat-button-outlined-outline-color: #7a80a6 !important;
+  --mat-button-text-label-text-color: #5563e0 !important;
+  --mat-button-tonal-container-color: #c4f3ea !important;
+  --mat-button-tonal-label-text-color: #00382f !important;
+  --mat-ripple-color: rgba(20, 22, 46, 0.1) !important;
+  --mat-icon-button-state-layer-color: #14162e !important;
+  --mat-icon-button-ripple-color: rgba(20, 22, 46, 0.12) !important;
+  --mat-focus-indicator-border-color: #5563e0 !important;
+  --mat-checkbox-label-text-color: #14162e !important;
+  --mat-checkbox-selected-icon-color: #5563e0 !important;
+  --mat-checkbox-selected-focus-icon-color: #5563e0 !important;
+  --mat-checkbox-selected-hover-icon-color: #5563e0 !important;
+  --mat-checkbox-selected-pressed-icon-color: #5563e0 !important;
+  --mat-checkbox-selected-checkmark-color: #ffffff !important;
+  --mat-checkbox-unselected-icon-color: #575d82 !important;
+  --mat-slide-toggle-selected-track-color: #5563e0 !important;
+  --mat-slide-toggle-selected-handle-color: #ffffff !important;
+  --mat-slide-toggle-unselected-track-color: #e1e5f4 !important;
+  --mat-slide-toggle-unselected-handle-color: #7a80a6 !important;
+  --mat-slide-toggle-label-text-color: #14162e !important;
+  --mat-progress-spinner-active-indicator-color: #5563e0 !important;
+  --mat-slider-active-track-color: #5563e0 !important;
+  --mat-slider-handle-color: #5563e0 !important;
+  --mat-slider-inactive-track-color: #e1e5f4 !important;
+  --mat-list-list-item-label-text-color: #14162e !important;
+  --mat-list-list-item-supporting-text-color: #575d82 !important;
+  --mat-list-list-item-leading-icon-color: #575d82 !important;
+  --mat-list-list-item-trailing-supporting-text-color: #575d82 !important;
+  --mat-button-filled-state-layer-color: #ffffff !important;
+  --mat-button-filled-ripple-color: rgba(255, 255, 255, 0.12) !important;
+  --mat-button-protected-state-layer-color: #5563e0 !important;
+  --mat-button-protected-ripple-color: rgba(85, 99, 224, 0.12) !important;
+  --mat-button-outlined-state-layer-color: #5563e0 !important;
+  --mat-button-outlined-ripple-color: rgba(85, 99, 224, 0.12) !important;
+  --mat-button-text-state-layer-color: #5563e0 !important;
+  --mat-button-text-ripple-color: rgba(85, 99, 224, 0.12) !important;
+  --mat-button-tonal-state-layer-color: #00382f !important;
+  --mat-checkbox-selected-focus-state-layer-color: #5563e0 !important;
+  --mat-checkbox-selected-hover-state-layer-color: #5563e0 !important;
+  --mat-checkbox-selected-pressed-state-layer-color: #5563e0 !important;
+  --mat-pseudo-checkbox-full-selected-icon-color: #5563e0 !important;
+  --mat-pseudo-checkbox-minimal-selected-checkmark-color: #5563e0 !important;
+  --mat-radio-selected-icon-color: #5563e0 !important;
+  --mat-radio-selected-focus-icon-color: #5563e0 !important;
+  --mat-radio-selected-hover-icon-color: #5563e0 !important;
+  --mat-radio-selected-pressed-icon-color: #5563e0 !important;
+  --mat-radio-checked-ripple-color: #5563e0 !important;
+  --mat-radio-unselected-icon-color: #575d82 !important;
+  --mat-radio-unselected-hover-icon-color: #14162e !important;
+  --mat-radio-unselected-focus-icon-color: #14162e !important;
+  --mat-radio-unselected-pressed-icon-color: #14162e !important;
+  --mat-form-field-filled-caret-color: #5563e0 !important;
+  --mat-form-field-outlined-caret-color: #5563e0 !important;
+  --mat-form-field-filled-focus-active-indicator-color: #5563e0 !important;
+  --mat-form-field-outlined-focus-outline-color: #5563e0 !important;
+  --mat-form-field-filled-focus-label-text-color: #5563e0 !important;
+  --mat-form-field-outlined-focus-label-text-color: #5563e0 !important;
+  --mat-form-field-focus-select-arrow-color: #5563e0 !important;
+  --mat-slide-toggle-selected-focus-track-color: #5563e0 !important;
+  --mat-slide-toggle-selected-hover-track-color: #5563e0 !important;
+  --mat-slide-toggle-selected-pressed-track-color: #5563e0 !important;
+  --mat-slide-toggle-selected-focus-handle-color: #dfe2ff !important;
+  --mat-slide-toggle-selected-hover-handle-color: #dfe2ff !important;
+  --mat-slide-toggle-selected-pressed-handle-color: #dfe2ff !important;
+  --mat-slide-toggle-selected-focus-state-layer-color: #5563e0 !important;
+  --mat-slide-toggle-selected-hover-state-layer-color: #5563e0 !important;
+  --mat-slide-toggle-selected-pressed-state-layer-color: #5563e0 !important;
+  --mat-slide-toggle-selected-icon-color: #1d2152 !important;
+  --mat-slider-focus-handle-color: #5563e0 !important;
+  --mat-slider-hover-handle-color: #5563e0 !important;
+  --mat-slider-ripple-color: #5563e0 !important;
+  --mat-slider-focus-state-layer-color: rgba(85, 99, 224, 0.12) !important;
+  --mat-slider-hover-state-layer-color: rgba(85, 99, 224, 0.08) !important;
+  --mat-slider-label-container-color: #5563e0 !important;
+  --mat-slider-with-tick-marks-active-container-color: #ffffff !important;
+  --mat-slider-with-tick-marks-inactive-container-color: #575d82 !important;
+  --mat-tab-active-indicator-color: #5563e0 !important;
+  --mat-tab-active-focus-indicator-color: #5563e0 !important;
+  --mat-tab-active-hover-indicator-color: #5563e0 !important;
+  --mat-tab-active-label-text-color: #5563e0 !important;
+  --mat-tab-active-focus-label-text-color: #5563e0 !important;
+  --mat-tab-active-hover-label-text-color: #5563e0 !important;
+  --mat-tab-active-ripple-color: #5563e0 !important;
+  --mat-tab-inactive-ripple-color: #14162e !important;
+  --mat-chip-label-text-color: #575d82 !important;
+  --mat-chip-outline-color: #7a80a6 !important;
+  --mat-chip-focus-outline-color: #575d82 !important;
+  --mat-chip-elevated-container-color: rgba(243, 245, 255, 0.978) !important;
+  --mat-chip-elevated-selected-container-color: #c4f3ea !important;
+  --mat-chip-flat-selected-container-color: #c4f3ea !important;
+  --mat-chip-selected-label-text-color: #00382f !important;
+  --mat-chip-hover-state-layer-color: #575d82 !important;
+  --mat-chip-focus-state-layer-color: #575d82 !important;
 }
 
 body {
@@ -493,10 +724,29 @@ mw-nav-drawer-item {
 
 mw-main-landing {
   --main-landing-host-bg-color: rgba(247, 248, 254, 0.55) !important;
+  --main-landing-title-color: #14162e !important;
+  --main-landing-sub-title-color: #575d82 !important;
+  --main-landing-image-fill-color: #5563e0 !important;
 }
 
 mw-landing-page-header {
   --landing-page-header-bg-color: transparent !important;
+  --landing-page-header-border-color: #c9cde6 !important;
+}
+
+mw-landing-page-footer {
+  --landing-page-footer-font-color: #575d82 !important;
+  --landing-page-footer-font-color-hover: #14162e !important;
+}
+
+mw-sign-in-banner {
+  --sign-in-banner-bg-color: rgba(232, 235, 247, 0.55) !important;
+  --sign-in-banner-instructions-font-color: #14162e !important;
+}
+
+mws-icon,
+.google-logo-theme {
+  --logo-text-color: #14162e !important;
 }
 
 mw-new-conversation-container {
@@ -618,6 +868,14 @@ mw-unable-to-connect-container {
 
 mw-welcome-page-container {
   --welcome-page-bg-color: rgba(247, 248, 254, 0.55) !important;
+  --welcome-page-font-color: #14162e !important;
+  --welcome-page-content-font-color: #14162e !important;
+  --welcome-page-subtitle-color: #575d82 !important;
+  --welcome-page-tip-color: #575d82 !important;
+  --welcome-smartphone-color: #575d82 !important;
+  --welcome-page-pair-link-color: #5563e0 !important;
+  --welcome-page-banner-background-color: rgba(85, 99, 224, 0.16) !important;
+  --welcome-page-banner-foreground-color: #5563e0 !important;
 }
 
 mw-messages-setup {

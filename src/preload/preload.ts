@@ -12,12 +12,21 @@
  *    stylesheet (`webFrame.insertCSS(css, { cssOrigin: 'user' })`, so its !important
  *    declarations beat the site's), and swap it on `vitrine:css-update`.
  *
- * 2. Notifications (main frame only): expose a minimal bridge as `window.__vitrine`
+ * 2. Sub-frames: mark `<html>` with `data-vitrine-subframe` (SUBFRAME_ATTR in
+ *    src/core/theme/base.ts), so an iframe's root stays clear instead of painting a second
+ *    glass-0 layer over the one its parent already painted.
+ *
+ * 3. Notifications (main frame only): expose a minimal bridge as `window.__vitrine`
  *    ({ notify, closeNotification, focus }) and install a main-world shim (via
  *    webFrame.executeJavaScript, which page CSP and Trusted Types don't apply to) that
  *    replaces `window.Notification` and `ServiceWorkerRegistration.prototype.showNotification`
  *    so every notification goes through the main process (which can focus the window on niri
  *    and doesn't drop service-worker notifications).
+ *
+ * 4. Vitrine's own pages (main frame, `location.protocol === 'vitrine:'` only) also get
+ *    `__vitrine.openExternal(url)`, for the offline page's "Open in browser". Main validates
+ *    the sender and the URL again (navigation.ts installExternalBridge). Remote pages never
+ *    get it.
  */
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
 
@@ -29,7 +38,29 @@ const CH = {
   notifyEvent: 'vitrine:notify-event',
   notifyPermission: 'vitrine:notify-permission',
   focus: 'vitrine:focus',
+  openExternal: 'vitrine:open-external',
 } as const;
+
+/** = SUBFRAME_ATTR in src/core/theme/base.ts (inlined: a sandboxed preload can't import it). */
+export const SUBFRAME_ATTR = 'data-vitrine-subframe';
+
+// ---------------------------------------------------------------------------------------
+// Sub-frames
+// ---------------------------------------------------------------------------------------
+
+/**
+ * Put SUBFRAME_ATTR on `<html>`. The preload runs before the parser has created `<html>`, and
+ * document.open() or a script can replace it later, so watch the document's own children
+ * (a cheap observer: it never sees anything below the root element).
+ */
+function markSubframe(): void {
+  const mark = (): void => {
+    const el = document.documentElement;
+    if (el && !el.hasAttribute(SUBFRAME_ATTR)) el.setAttribute(SUBFRAME_ATTR, '');
+  };
+  mark();
+  new MutationObserver(mark).observe(document, { childList: true });
+}
 
 // ---------------------------------------------------------------------------------------
 // Theme CSS
@@ -116,6 +147,19 @@ const bridge = {
   },
 };
 
+function isVitrinePage(): boolean {
+  try {
+    return globalThis.location?.protocol === 'vitrine:';
+  } catch {
+    return false;
+  }
+}
+
+/** Only on vitrine: pages. Main checks the sender and isSafeExternal() again. */
+function openExternal(url: unknown): void {
+  if (typeof url === 'string' && url.length <= 8192) ipcRenderer.send(CH.openExternal, url);
+}
+
 function notificationPermission(): 'granted' | 'denied' {
   // Set by main via webPreferences.additionalArguments, so no round trip is needed.
   const argv: readonly string[] = Array.isArray(process.argv) ? process.argv : [];
@@ -142,7 +186,7 @@ function setupNotifications(): void {
       /* page code threw; the shim reports its own errors */
     }
   });
-  contextBridge.exposeInMainWorld('__vitrine', bridge);
+  contextBridge.exposeInMainWorld('__vitrine', isVitrinePage() ? { ...bridge, openExternal } : bridge);
   const permission = notificationPermission();
   const source = `(${notificationShim.toString()})(window, ${JSON.stringify(permission)});`;
   webFrame.executeJavaScript(source).catch(() => undefined);
@@ -398,17 +442,19 @@ function isMainFrame(): boolean {
   try {
     return window.top === window;
   } catch {
-    return false;
+    return false; // cross-origin top, or no window at all (tests)
   }
 }
 
+const mainFrame = isMainFrame();
 try {
   setupCss();
 } catch {
   /* never break the page */
 }
 try {
-  if (isMainFrame()) setupNotifications();
+  if (mainFrame) setupNotifications();
+  else if (typeof document !== 'undefined') markSubframe();
 } catch {
   /* never break the page */
 }

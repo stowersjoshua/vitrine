@@ -134,13 +134,15 @@ export const COMMANDS: readonly CommandHelp[] = [
     usage: ['ctl <id> <command> [json-args]'],
     summary: 'Send a control command to a running app',
     description:
-      'Commands: status, focus, reload, reload-theme, toggle-glass, set-opacity, devtools, inspect, navigate, quit.',
+      'Commands: status, focus, reload, reload-theme, toggle-glass, set-opacity, devtools, inspect, navigate, dnd, screenshot, quit.',
     options: [['--json', 'print the raw response']],
     examples: [
       'vitrine ctl outlook status',
       'vitrine ctl teams toggle-glass',
       `vitrine ctl outlook set-opacity '{"opacity":0.7}'`,
       `vitrine ctl outlook navigate '{"url":"https://outlook.office.com/calendar/"}'`,
+      `vitrine ctl teams dnd '{"on":true}'`,
+      `vitrine ctl outlook screenshot '{"path":"outlook.png"}'`,
     ],
   },
   {

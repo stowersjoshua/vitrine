@@ -335,11 +335,8 @@ export function clampOpacity(n: unknown): number | null {
 // Control protocol
 // ---------------------------------------------------------------------------------------
 
-/**
- * Commands the control server accepts. `dnd` is an extension beyond core/control.ts
- * (args: `{ on?: boolean }`; toggles when omitted) until the contract gains it.
- */
-export const CONTROL_COMMANDS: readonly (ControlCommand | 'dnd')[] = Object.freeze([
+/** Commands the control server accepts (every ControlCommand in core/control.ts). */
+export const CONTROL_COMMANDS: readonly ControlCommand[] = Object.freeze([
   'status',
   'focus',
   'reload',
@@ -349,11 +346,12 @@ export const CONTROL_COMMANDS: readonly (ControlCommand | 'dnd')[] = Object.free
   'devtools',
   'inspect',
   'navigate',
-  'quit',
   'dnd',
-] as const);
+  'screenshot',
+  'quit',
+] satisfies ControlCommand[]);
 
-export type ServerControlRequest = Omit<ControlRequest, 'cmd'> & { cmd: ControlCommand | 'dnd' };
+export type ServerControlRequest = ControlRequest;
 
 export function parseControlRequest(line: string): { ok: true; request: ServerControlRequest } | { ok: false; error: string } {
   let raw: unknown;
@@ -412,8 +410,8 @@ export type ShortcutAction =
   | 'opacity-up'
   | 'opacity-down'
   | 'inspect'
-  | 'quit'
-  | 'close'
+  | 'toggle-dnd'
+  | 'screenshot'
   | 'escape';
 
 /** The fields of Electron's `Input` that shortcut matching looks at. */
@@ -432,19 +430,47 @@ export interface KeyInput {
 const ROLE_ACTIONS: Record<'main' | 'popup' | 'aux', ReadonlySet<ShortcutAction>> = {
   main: new Set<ShortcutAction>([
     'reload', 'reload-hard', 'devtools', 'zoom-in', 'zoom-out', 'zoom-reset', 'back', 'forward', 'copy-url',
-    'open-browser', 'toggle-glass', 'opacity-up', 'opacity-down', 'inspect', 'quit', 'close',
+    'open-browser', 'toggle-glass', 'opacity-up', 'opacity-down', 'inspect', 'toggle-dnd', 'screenshot',
   ]),
   popup: new Set<ShortcutAction>([
     'reload', 'reload-hard', 'devtools', 'zoom-in', 'zoom-out', 'zoom-reset', 'back', 'forward', 'copy-url',
-    'open-browser', 'close',
+    'open-browser',
   ]),
-  aux: new Set<ShortcutAction>(['devtools', 'close', 'escape']),
+  // Vitrine's own small windows (About): Escape closes them like a dialog.
+  aux: new Set<ShortcutAction>(['devtools', 'escape']),
 };
 
+/** Ctrl+Alt+<letter> → action. Letters match the produced character (layout-aware, like Chrome). */
+const CTRL_ALT_LETTERS: Readonly<Record<string, ShortcutAction>> = Object.freeze({
+  r: 'reload',
+  i: 'devtools',
+  g: 'toggle-glass',
+  k: 'inspect',
+  c: 'copy-url',
+  o: 'open-browser',
+  d: 'toggle-dnd',
+  s: 'screenshot',
+});
+
 /**
- * Map a key-down to a Vitrine shortcut, or null to let the page have it. Letters match on
- * the produced character (layout-aware, like Chrome); `=`/`-`/`0` also match on the
- * physical key so zoom and opacity work on layouts where Alt or Shift changes the character.
+ * Map a key-down to a Vitrine shortcut, or null to let the page have it.
+ *
+ * Vitrine never takes a key the web apps use themselves: Ctrl+R (Outlook: reply), Ctrl+Q
+ * (Outlook: mark as read), Ctrl+Shift+O/K/C (Teams: camera, raise hand, call) and friends all
+ * reach the page. Vitrine's own actions live on function keys, Ctrl+Alt+<key>, the
+ * browser-standard zoom keys and Alt+Left/Right. There is no quit or close shortcut: niri's
+ * close-window does that (keep-alive apps hide).
+ *
+ *   F5, Ctrl+Alt+R             reload          Shift+F5, Ctrl+F5   reload ignoring the cache
+ *   F12, Ctrl+Alt+I            devtools
+ *   Ctrl+= / Ctrl+- / Ctrl+0   zoom            Alt+Left / Alt+Right  back / forward
+ *   Ctrl+Alt+G                 toggle glass    Ctrl+Alt+Up / Down    opacity ±0.05
+ *   Ctrl+Alt+K                 inspect         Ctrl+Alt+C            copy the URL
+ *   Ctrl+Alt+O                 open in browser Ctrl+Alt+D            do not disturb
+ *   Ctrl+Alt+S                 screenshot      Escape                close (About window only)
+ *
+ * `=`/`-`/`0` also match on the physical key so zoom works on layouts where Shift changes
+ * the character.
  */
 export function matchShortcut(input: KeyInput, role: 'main' | 'popup' | 'aux'): ShortcutAction | null {
   if (input.type !== 'keyDown' || input.isComposing || input.meta) return null;
@@ -455,28 +481,21 @@ export function matchShortcut(input: KeyInput, role: 'main' | 'popup' | 'aux'): 
   const isZero = key === '0' || code === 'Digit0' || code === 'Numpad0';
   let action: ShortcutAction | null = null;
 
-  if (key === 'F12' && !ctrl && !alt) action = 'devtools';
+  if (key === 'F5' && !alt) {
+    if (!ctrl && !shift) action = 'reload';
+    else action = 'reload-hard'; // Shift+F5, Ctrl+F5
+  } else if (key === 'F12' && !ctrl && !alt && !shift) action = 'devtools';
   else if (key === 'Escape' && !ctrl && !alt && !shift) action = 'escape';
   else if (alt && !ctrl && !shift && key === 'ArrowLeft') action = 'back';
   else if (alt && !ctrl && !shift && key === 'ArrowRight') action = 'forward';
-  else if (ctrl && alt && !shift && isPlus) action = 'opacity-up';
-  else if (ctrl && alt && !shift && isMinus) action = 'opacity-down';
-  else if (ctrl && !alt) {
+  else if (ctrl && alt && !shift) {
+    if (key === 'ArrowUp') action = 'opacity-up';
+    else if (key === 'ArrowDown') action = 'opacity-down';
+    else if (Object.hasOwn(CTRL_ALT_LETTERS, key)) action = CTRL_ALT_LETTERS[key]!;
+  } else if (ctrl && !alt) {
     if (isPlus) action = 'zoom-in';
     else if (isMinus && !shift) action = 'zoom-out';
     else if (isZero && !shift) action = 'zoom-reset';
-    else if (shift) {
-      if (key === 'r') action = 'reload-hard';
-      else if (key === 'i') action = 'devtools';
-      else if (key === 'c') action = 'copy-url';
-      else if (key === 'o') action = 'open-browser';
-      else if (key === 'g') action = 'toggle-glass';
-      else if (key === 'k') action = 'inspect';
-    } else {
-      if (key === 'r') action = 'reload';
-      else if (key === 'q') action = 'quit';
-      else if (key === 'w') action = 'close';
-    }
   }
   return action && ROLE_ACTIONS[role].has(action) ? action : null;
 }
@@ -534,4 +553,29 @@ export function withTimeout<T>(p: Promise<T>, ms: number, message = 'timed out')
     timer = setTimeout(() => reject(new Error(message)), ms);
   });
   return Promise.race([p, t]).finally(() => clearTimeout(timer));
+}
+
+// ---------------------------------------------------------------------------------------
+// Screenshots
+// ---------------------------------------------------------------------------------------
+
+/** `<dir>/<id>-<ISO timestamp>.png`, with the timestamp's `:` and `.` made filename-friendly. */
+export function defaultScreenshotFile(dir: string, id: string, now: Date = new Date()): string {
+  return path.join(dir, `${id}-${now.toISOString().replace(/[:.]/g, '-')}.png`);
+}
+
+/**
+ * Validate a screenshot target from the control socket: absent → null (use the default
+ * location), `~/…` or absolute → that path, anything else → an error message. Relative paths
+ * are refused: the app's working directory is not the CLI's.
+ */
+export function screenshotTarget(raw: unknown, home: string): { ok: true; file: string | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, file: null };
+  if (typeof raw !== 'string' || raw.trim() === '' || raw.includes('\0')) {
+    return { ok: false, error: 'screenshot takes { "path": "<absolute .png path>" } or no arguments' };
+  }
+  const p = raw === '~' ? home : raw.startsWith('~/') ? path.join(home, raw.slice(2)) : raw;
+  if (!path.isAbsolute(p)) return { ok: false, error: `screenshot path must be absolute (got ${JSON.stringify(raw.slice(0, 80))})` };
+  if (p.endsWith('/') || p.endsWith(`${path.sep}.`) || path.resolve(p) === path.resolve(home)) return { ok: false, error: 'screenshot path must name a file' };
+  return { ok: true, file: path.resolve(p) };
 }

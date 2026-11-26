@@ -22,7 +22,7 @@ body{margin:0;min-height:100vh;display:grid;place-items:center}
 main{max-width:30em;margin:1em;padding:1.5em 2em;border-radius:14px;background:color-mix(in srgb,Canvas 70%,transparent);text-align:center}
 h1{font-size:1.3em;margin:0 0 .4em}p{margin:.3em 0;opacity:.8}</style></head>
 <body><main><h1>Can't reach ${name}</h1><p>${escapeHtml(description || 'The page failed to load.')}</p>
-<p>${retry ? 'Retrying in 15 seconds.' : ''} Press Ctrl+R to reload.</p></main></body></html>`;
+<p>${retry ? 'Retrying in 15 seconds.' : ''} Press F5 to reload.</p></main></body></html>`;
 }
 
 export function attachErrorPage(ctx: AppContext, wc: WebContents): void {

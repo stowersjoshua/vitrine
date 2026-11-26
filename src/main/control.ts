@@ -7,38 +7,41 @@
  * it. The socket is chmod 600 (and its directory 700), and removed on quit.
  *
  * Commands: status, focus, reload, reload-theme, toggle-glass, set-opacity, devtools,
- * inspect, navigate, quit, plus `dnd` ({ on?: boolean }), an extension not yet in the
- * core/control.ts union.
+ * inspect, navigate, dnd ({ on?: boolean }, toggles when omitted), screenshot
+ * ({ path?: string } → { file, width, height }), quit.
  */
 import * as fs from 'node:fs';
 import * as net from 'node:net';
 import * as path from 'node:path';
 import { controlSocketPath, type ControlResponse, type ControlStatus } from '../core/control';
 import { decideLink } from '../core/links';
+import { homeDir } from '../core/paths';
 import type { AppContext } from './context';
-import { clampOpacity, errorMessage, parseControlRequest, type ServerControlRequest } from './util';
+import { clampOpacity, errorMessage, parseControlRequest, screenshotTarget, type ServerControlRequest } from './util';
 
 export interface ControlActions {
   focus(): Promise<void>;
   reload(): void;
   devtools(): void;
   navigate(url: string): void;
+  /** Capture the main window to `file` (null: the default screenshots folder). */
+  screenshot(file: string | null): Promise<{ file: string; width: number; height: number }>;
   quit(): void;
 }
 
 const MAX_REQUEST_BYTES = 64 * 1024;
 const IDLE_TIMEOUT_MS = 30_000;
 
-export type ExtendedStatus = ControlStatus & { dnd: boolean; visible: boolean };
-
-export function controlStatus(ctx: AppContext): ExtendedStatus {
+export function controlStatus(ctx: AppContext): ControlStatus {
   const win = ctx.liveWindow();
   let url = '';
   let title = ctx.spec.name;
+  let visible = false;
   try {
     if (win) {
       url = win.webContents.getURL();
       title = win.getTitle();
+      visible = win.isVisible();
     }
   } catch {
     /* window going away */
@@ -56,7 +59,7 @@ export function controlStatus(ctx: AppContext): ExtendedStatus {
     chrome: process.versions.chrome ?? '',
     uptimeSec: Math.round((Date.now() - ctx.startedAt) / 1000),
     dnd: ctx.dnd,
-    visible: win?.isVisible() ?? false,
+    visible,
   };
 }
 
@@ -99,14 +102,19 @@ export async function dispatchControl(ctx: AppContext, actions: ControlActions, 
       actions.navigate(url);
       return { ok: true };
     }
+    case 'dnd': {
+      if (args.on !== undefined && typeof args.on !== 'boolean') return { ok: false, error: 'dnd takes { "on": true | false } (or nothing to toggle)' };
+      ctx.setDnd(typeof args.on === 'boolean' ? args.on : !ctx.dnd);
+      return { ok: true, result: { dnd: ctx.dnd } };
+    }
+    case 'screenshot': {
+      const target = screenshotTarget(args.path, homeDir());
+      if (!target.ok) return { ok: false, error: target.error };
+      return { ok: true, result: await actions.screenshot(target.file) };
+    }
     case 'quit':
       setTimeout(() => actions.quit(), 50); // reply first
       return { ok: true };
-    case 'dnd': {
-      const on = typeof args.on === 'boolean' ? args.on : !ctx.dnd;
-      ctx.setDnd(on);
-      return { ok: true, result: { dnd: ctx.dnd } };
-    }
     default:
       return { ok: false, error: `unknown command "${String((req as { cmd: unknown }).cmd)}"` };
   }

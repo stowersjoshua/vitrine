@@ -14,7 +14,7 @@
  * navigation is external (the `w = open(''); w.location = url` pattern) is closed after the
  * link is handed to the browser, so no empty window is left behind.
  */
-import { shell, type BrowserWindow, type BrowserWindowConstructorOptions, type WebContents } from 'electron';
+import { ipcMain, shell, type BrowserWindow, type BrowserWindowConstructorOptions, type WebContents } from 'electron';
 import { isSafeExternal } from '../core/links';
 import type { AppContext } from './context';
 import { windowIconPath } from './icons';
@@ -46,6 +46,34 @@ export function openExternal(ctx: AppContext, url: string, why: string): boolean
   ctx.log.info(`opening externally (${why}): ${redactUrl(url)}`);
   shell.openExternal(url).catch((err: unknown) => ctx.log.warn('shell.openExternal failed', err));
   return true;
+}
+
+export const BRIDGE_CHANNELS = Object.freeze({ openExternal: 'vitrine:open-external' });
+
+/**
+ * `__vitrine.openExternal(url)`, for Vitrine's own pages only (the offline page's "Open in
+ * browser"). The preload exposes it only when `location.protocol === 'vitrine:'`; main checks
+ * again that the message comes from the top-level document of one of our windows and that
+ * the document is a vitrine: page, then applies isSafeExternal() and the rate limit. Remote
+ * pages never get the method, and a forged message from one is dropped here.
+ */
+export function installExternalBridge(ctx: AppContext): void {
+  ipcMain.on(BRIDGE_CHANNELS.openExternal, (e, url: unknown) => {
+    if (typeof url !== 'string' || url.length > 8192) return;
+    const ours = [ctx.liveWindow(), ctx.aboutWin].some((w) => w !== null && !w.isDestroyed() && w.webContents === e.sender);
+    let vitrinePage = false;
+    try {
+      const frame = e.senderFrame;
+      vitrinePage = frame !== null && !frame.detached && frame.parent === null && frame.url.toLowerCase().startsWith('vitrine:');
+    } catch {
+      /* frame gone */
+    }
+    if (!ours || !vitrinePage) {
+      ctx.log.warn('bridge: refused openExternal from a page that is not one of Vitrine\'s own');
+      return;
+    }
+    openExternal(ctx, url, 'vitrine page');
+  });
 }
 
 export function popupOptions(ctx: AppContext): BrowserWindowConstructorOptions {

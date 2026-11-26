@@ -65,6 +65,7 @@ const actions: ControlActions & Record<string, ReturnType<typeof vi.fn>> = {
   reload: vi.fn(),
   devtools: vi.fn(),
   navigate: vi.fn(),
+  screenshot: vi.fn(async (file: string | null) => ({ file: file ?? '/state/screenshots/demo.png', width: 1200, height: 800 })),
   quit: vi.fn(),
 };
 
@@ -103,7 +104,7 @@ describe('control server', () => {
   it('answers status', async () => {
     const res = JSON.parse(await request(sockPath, '{"cmd":"status"}\n'));
     expect(res.ok).toBe(true);
-    expect(res.result).toMatchObject({ id: 'demo', pid: process.pid, unread: 3, glass: true, opacity: 0.78, paletteSource: 'builtin:test', dnd: false });
+    expect(res.result).toMatchObject({ id: 'demo', pid: process.pid, unread: 3, glass: true, opacity: 0.78, paletteSource: 'builtin:test', dnd: false, visible: false });
     expect(res.result.uptimeSec).toBeGreaterThanOrEqual(4);
   });
 
@@ -126,9 +127,24 @@ describe('control server', () => {
     expect(JSON.parse(await request(sockPath, '{"cmd":"set-opacity","args":{"opacity":0.5}}\n'))).toEqual({ ok: true, result: { opacity: 0.5 } });
     expect(JSON.parse(await request(sockPath, '{"cmd":"set-opacity","args":{"opacity":"x"}}\n')).ok).toBe(false);
     expect(JSON.parse(await request(sockPath, '{"cmd":"dnd","args":{"on":true}}\n'))).toEqual({ ok: true, result: { dnd: true } });
+    expect(JSON.parse(await request(sockPath, '{"cmd":"dnd"}\n'))).toEqual({ ok: true, result: { dnd: false } });
+    expect(JSON.parse(await request(sockPath, '{"cmd":"dnd","args":{"on":"yes"}}\n')).ok).toBe(false);
     expect(JSON.parse(await request(sockPath, '{"cmd":"reload-theme"}\n')).ok).toBe(true);
     expect(ctx.theming.reload).toHaveBeenCalled();
     expect(JSON.parse(await request(sockPath, '{"cmd":"inspect"}\n')).result.app).toBe('demo');
+  });
+
+  it('takes screenshots to the default folder or an absolute path', async () => {
+    expect(JSON.parse(await request(sockPath, '{"cmd":"screenshot"}\n'))).toEqual({
+      ok: true,
+      result: { file: '/state/screenshots/demo.png', width: 1200, height: 800 },
+    });
+    expect(actions.screenshot).toHaveBeenLastCalledWith(null);
+    expect(JSON.parse(await request(sockPath, '{"cmd":"screenshot","args":{"path":"/tmp/x.png"}}\n')).result.file).toBe('/tmp/x.png');
+    const rel = JSON.parse(await request(sockPath, '{"cmd":"screenshot","args":{"path":"x.png"}}\n'));
+    expect(rel.ok).toBe(false);
+    expect(rel.error).toMatch(/absolute/);
+    expect(actions.screenshot).toHaveBeenCalledTimes(2);
   });
 
   it('only navigates to in-app URLs', async () => {

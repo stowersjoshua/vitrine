@@ -2,19 +2,23 @@
  * Keyboard shortcuts (via before-input-event: there is no visible menu) and the page
  * context menu.
  *
- *   Ctrl+R / Ctrl+Shift+R     reload / reload ignoring cache
- *   F12, Ctrl+Shift+I         DevTools (detached; the window turns opaque while they're open)
- *   Ctrl+= Ctrl+- Ctrl+0      zoom in / out / reset to the app's zoom
- *   Alt+Left / Alt+Right      back / forward
- *   Ctrl+Shift+C              copy the current URL
- *   Ctrl+Shift+O              open the current URL in the default browser
- *   Ctrl+Shift+G              toggle glass
- *   Ctrl+Alt+= / Ctrl+Alt+-   opacity ±0.05
- *   Ctrl+Shift+K              surface census (inspect) → JSON file + notification
- *   Ctrl+Q                    quit
- *   Ctrl+W                    hide (keep-alive apps) or close
+ * Vitrine never takes a key the web apps use: Ctrl+R is Reply in Outlook, Ctrl+Q mark as read,
+ * Ctrl+Shift+O/K/C camera, raise hand and call in Teams. Vitrine's own actions sit on F-keys
+ * and Ctrl+Alt (the table is matchShortcut() in util.ts):
+ *
+ *   F5, Ctrl+Alt+R             reload            Shift+F5, Ctrl+F5      reload ignoring cache
+ *   F12, Ctrl+Alt+I            DevTools (detached)
+ *   Ctrl+= Ctrl+- Ctrl+0       zoom in / out / reset to the app's zoom
+ *   Alt+Left / Alt+Right       back / forward
+ *   Ctrl+Alt+G                 toggle glass      Ctrl+Alt+Up / Down     opacity ±0.05
+ *   Ctrl+Alt+K                 surface census (inspect) → JSON file + notification
+ *   Ctrl+Alt+C                 copy the URL      Ctrl+Alt+O             open it in the browser
+ *   Ctrl+Alt+D                 do not disturb    Ctrl+Alt+S             screenshot (PNG with alpha)
+ *
+ * No quit or close shortcuts: niri's close-window closes (keep-alive apps hide), and the tray
+ * menu quits. Escape closes Vitrine's own About window.
  */
-import { app, clipboard, Menu, type BrowserWindow, type MenuItemConstructorOptions, type WebContents } from 'electron';
+import { clipboard, Menu, type BrowserWindow, type MenuItemConstructorOptions, type WebContents } from 'electron';
 import { isSafeExternal } from '../core/links';
 import type { AppContext } from './context';
 import { openExternal, type WindowRole } from './navigation';
@@ -23,6 +27,8 @@ import { clampOpacity, matchShortcut, nextZoom, redactUrl, type ShortcutAction }
 export interface ShortcutHooks {
   /** Run the surface census and tell the user where the report went. */
   inspect(): void;
+  /** Capture the main window and tell the user where the PNG went. */
+  screenshot(): void;
 }
 
 export function toggleDevTools(wc: WebContents): void {
@@ -81,13 +87,14 @@ function runAction(ctx: AppContext, win: BrowserWindow, role: WindowRole, action
     case 'inspect':
       hooks.inspect();
       break;
-    case 'quit':
-      app.quit();
+    case 'toggle-dnd':
+      ctx.setDnd(!ctx.dnd);
       break;
-    case 'close':
+    case 'screenshot':
+      hooks.screenshot();
+      break;
     case 'escape':
-      if (role === 'main' && ctx.spec.keepAlive) win.hide();
-      else win.close();
+      win.close();
       break;
   }
 }

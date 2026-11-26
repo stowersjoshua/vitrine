@@ -20,6 +20,8 @@ export type ControlCommand =
   | 'devtools' // open detached devtools
   | 'inspect' // → InspectReport (surface census of the live page)
   | 'navigate' // args: { url: string } (must pass decideLink as internal)
+  | 'dnd' // args: { on?: boolean } (omitted = toggle) → { dnd: boolean }
+  | 'screenshot' // args: { path?: string } → { file: string; width: number; height: number } (PNG with alpha)
   | 'quit';
 
 export interface ControlRequest {
@@ -37,6 +39,8 @@ export interface ControlStatus {
   unread: number | null;
   glass: boolean;
   opacity: number;
+  dnd: boolean;
+  visible: boolean;
   paletteSource: string;
   electron: string;
   chrome: string;

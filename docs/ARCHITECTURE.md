@@ -48,8 +48,11 @@ src/
     navigation.ts       setWindowOpenHandler / will-navigate using core/links.
     screenshare.ts      getDisplayMedia → desktopCapturer (PipeWire portal on Wayland).
     tray.ts             Tray icon + unread badge.
-    shortcuts.ts        Keyboard shortcuts via before-input-event; context menu.
+    shortcuts.ts        Keyboard shortcuts via before-input-event (F-keys and Ctrl+Alt only, never
+                        the web apps' own keys); context menu.
     inspect.ts          "Surface census": dump colour tokens and opaque surfaces of the live page.
+    capture.ts          Window screenshots (PNG with alpha) for `ctl screenshot` and Ctrl+Alt+S.
+    control.ts          Control socket server (protocol in core/control.ts).
     errorpage.ts        Branded offline / load-failure page.
   preload/preload.ts    Sandboxed, contextIsolation on. Notification click → focus.
   cli/index.ts          `vitrine` commands (see below). Runs under Node or Electron main.
@@ -71,6 +74,7 @@ vitrine niri [--write] [--print]          generate niri window rules + binds (KD
 vitrine theme [--json|--css <id>]         show resolved palette / generated CSS
 vitrine doctor                            check Wayland, niri version, portals, palette, etc.
 vitrine inspect <id>                      surface census of a running app (needs app open)
+vitrine ctl <id> <cmd> [json]             control a running app (status, screenshot, dnd, …)
 vitrine config [--path|--init|--edit]
 ```
 
@@ -81,5 +85,7 @@ vitrine config [--path|--init|--edit]
 - Core modules export small pure functions; side effects (fs, exec) are isolated in thin
   wrappers that accept injected dependencies where that makes testing easy.
 - Tests live in `test/**/*.test.ts` (vitest). No network in tests.
+- `scripts/smoke-docker.sh` boots the real app under Xvfb in a container and drives it over
+  the control socket (docs/smoke-test.md).
 - No new runtime dependencies without a strong reason (current: `smol-toml`).
 - Never bundle third-party logos. App icons are fetched from the site at install time.

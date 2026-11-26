@@ -497,6 +497,23 @@ describe('material adapter', () => {
     const picker = decls.find((d) => d.prop === '--box-bg-color')!;
     expect(picker.selector.split(',\n')).toEqual(['mws-picker-wrapper', 'mw-reactions-picker-wrapper']);
   });
+  it('re-declares Angular Material tokens on component hosts, leaving accent and warn alone', () => {
+    // GM2 dark theme: `.dark-theme .gmat-mdc-button.mat-primary { --mat-button-filled-container-color: #8ab4f8 }`
+    // beats a value inherited from <body>, so the hosts get the table too.
+    const host = decls.filter((d) => d.selector.includes('.gmat-mdc-button:not(.mat-accent):not(.mat-warn)'));
+    expect(host.find((d) => d.prop === '--mat-button-filled-container-color')!.value).toBe(DAWN.primary);
+    expect(host.find((d) => d.prop === '--mat-button-filled-label-text-color')!.value).toBe(DAWN.onPrimary);
+    expect(host.find((d) => d.prop === '--mat-form-field-outlined-caret-color')!.value).toBe(DAWN.primary);
+    expect(host[0]!.selector.split(',\n')).toContain('.mat-primary:not(.mat-accent):not(.mat-warn)');
+    expect(host[0]!.selector).not.toMatch(/(^|,\n)\.mat-(accent|warn)\b/);
+  });
+  it('themes the public landing and welcome pages', () => {
+    expect(valueOf(decls, '--welcome-page-font-color', 'mw-welcome-page-container')).toBe(DAWN.onSurface);
+    expect(valueOf(decls, '--welcome-page-subtitle-color', 'mw-welcome-page-container')).toBe(DAWN.onSurfaceVariant);
+    expect(valueOf(decls, '--landing-page-footer-font-color', 'mw-landing-page-footer')).toBe(DAWN.onSurfaceVariant);
+    expect(valueOf(decls, '--logo-text-color', 'mws-icon')).toBe(DAWN.onSurface);
+    expect(valueOf(decls, '--mdc-switch-on-track-color', 'body')).toBe(DAWN.primary);
+  });
   it('lifts overlays to glass-3', () => {
     const overlay = decls.filter((d) => d.selector.includes('.cdk-overlay-container'));
     expect(alphaOf(overlay.find((d) => d.prop === '--mat-sys-surface-container')!.value)).toBeGreaterThanOrEqual(0.92);

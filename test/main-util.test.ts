@@ -5,6 +5,7 @@ import {
   appArgv,
   clampOpacity,
   debounce,
+  defaultScreenshotFile,
   errorPageUrl,
   matchShortcut,
   mimeTypeFor,
@@ -16,6 +17,7 @@ import {
   redactUrl,
   resolveAssetPath,
   sanitizeFilename,
+  screenshotTarget,
   shouldShowErrorPage,
   uniqueFilename,
   validateNotifyPayload,
@@ -209,6 +211,7 @@ describe('parseControlRequest', () => {
       request: { cmd: 'set-opacity', args: { opacity: 0.5 } },
     });
     expect(parseControlRequest('{"cmd":"dnd"}')).toMatchObject({ ok: true });
+    expect(parseControlRequest('{"cmd":"screenshot","args":{"path":"/tmp/a.png"}}')).toMatchObject({ ok: true });
   });
   it.each(['nope', '[]', '{}', '{"cmd":"rm -rf"}', '{"cmd":"status","args":[1]}', '{"cmd":7}'])('rejects %s', (line) => {
     expect(parseControlRequest(line).ok).toBe(false);
@@ -246,39 +249,79 @@ describe('matchShortcut', () => {
     ...mods,
   });
   it('maps the documented shortcuts in the main window', () => {
-    expect(matchShortcut(key('r', { control: true }), 'main')).toBe('reload');
-    expect(matchShortcut(key('R', { control: true, shift: true }), 'main')).toBe('reload-hard');
+    expect(matchShortcut(key('F5'), 'main')).toBe('reload');
+    expect(matchShortcut(key('r', { control: true, alt: true }), 'main')).toBe('reload');
+    expect(matchShortcut(key('F5', { shift: true }), 'main')).toBe('reload-hard');
+    expect(matchShortcut(key('F5', { control: true }), 'main')).toBe('reload-hard');
     expect(matchShortcut(key('F12'), 'main')).toBe('devtools');
-    expect(matchShortcut(key('I', { control: true, shift: true }), 'main')).toBe('devtools');
+    expect(matchShortcut(key('i', { control: true, alt: true }), 'main')).toBe('devtools');
     expect(matchShortcut(key('=', { control: true, code: 'Equal' }), 'main')).toBe('zoom-in');
     expect(matchShortcut(key('+', { control: true, shift: true, code: 'Equal' }), 'main')).toBe('zoom-in');
     expect(matchShortcut(key('-', { control: true, code: 'Minus' }), 'main')).toBe('zoom-out');
     expect(matchShortcut(key('0', { control: true, code: 'Digit0' }), 'main')).toBe('zoom-reset');
     expect(matchShortcut(key('ArrowLeft', { alt: true }), 'main')).toBe('back');
     expect(matchShortcut(key('ArrowRight', { alt: true }), 'main')).toBe('forward');
-    expect(matchShortcut(key('C', { control: true, shift: true }), 'main')).toBe('copy-url');
-    expect(matchShortcut(key('O', { control: true, shift: true }), 'main')).toBe('open-browser');
-    expect(matchShortcut(key('G', { control: true, shift: true }), 'main')).toBe('toggle-glass');
-    expect(matchShortcut(key('=', { control: true, alt: true, code: 'Equal' }), 'main')).toBe('opacity-up');
-    expect(matchShortcut(key('-', { control: true, alt: true, code: 'Minus' }), 'main')).toBe('opacity-down');
-    expect(matchShortcut(key('K', { control: true, shift: true }), 'main')).toBe('inspect');
-    expect(matchShortcut(key('q', { control: true }), 'main')).toBe('quit');
-    expect(matchShortcut(key('w', { control: true }), 'main')).toBe('close');
+    expect(matchShortcut(key('g', { control: true, alt: true }), 'main')).toBe('toggle-glass');
+    expect(matchShortcut(key('ArrowUp', { control: true, alt: true }), 'main')).toBe('opacity-up');
+    expect(matchShortcut(key('ArrowDown', { control: true, alt: true }), 'main')).toBe('opacity-down');
+    expect(matchShortcut(key('k', { control: true, alt: true }), 'main')).toBe('inspect');
+    expect(matchShortcut(key('c', { control: true, alt: true }), 'main')).toBe('copy-url');
+    expect(matchShortcut(key('o', { control: true, alt: true }), 'main')).toBe('open-browser');
+    expect(matchShortcut(key('d', { control: true, alt: true }), 'main')).toBe('toggle-dnd');
+    expect(matchShortcut(key('S', { control: true, alt: true }), 'main')).toBe('screenshot');
+  });
+  it("never takes the web apps' own keys", () => {
+    // Outlook: Ctrl+R reply, Ctrl+Shift+R reply all, Ctrl+Q mark as read, Ctrl+W close item.
+    // Teams: Ctrl+Shift+O camera, Ctrl+Shift+K raise hand, Ctrl+Shift+C call, Ctrl+Shift+G/I.
+    for (const k of ['r', 'q', 'w', 'c', 'k', 'o', 'g', 'i']) {
+      expect(matchShortcut(key(k, { control: true }), 'main')).toBeNull();
+      expect(matchShortcut(key(k.toUpperCase(), { control: true, shift: true }), 'main')).toBeNull();
+    }
+    // The old opacity keys (Ctrl+Alt+= / -) and Ctrl+Alt+Shift combos are free too.
+    expect(matchShortcut(key('=', { control: true, alt: true, code: 'Equal' }), 'main')).toBeNull();
+    expect(matchShortcut(key('-', { control: true, alt: true, code: 'Minus' }), 'main')).toBeNull();
+    expect(matchShortcut(key('G', { control: true, alt: true, shift: true }), 'main')).toBeNull();
+    expect(matchShortcut(key('F5', { alt: true }), 'main')).toBeNull();
+    expect(matchShortcut(key('F12', { shift: true }), 'main')).toBeNull();
   });
   it('leaves everything else to the page', () => {
     expect(matchShortcut(key('r'), 'main')).toBeNull();
-    expect(matchShortcut(key('c', { control: true }), 'main')).toBeNull();
-    expect(matchShortcut(key('r', { control: true, meta: true }), 'main')).toBeNull();
-    expect(matchShortcut({ ...key('r', { control: true }), type: 'keyUp' }, 'main')).toBeNull();
-    expect(matchShortcut({ ...key('r', { control: true }), isComposing: true }, 'main')).toBeNull();
+    expect(matchShortcut(key('x', { control: true, alt: true }), 'main')).toBeNull();
+    expect(matchShortcut(key('constructor', { control: true, alt: true }), 'main')).toBeNull();
+    expect(matchShortcut(key('F5', { meta: true }), 'main')).toBeNull();
+    expect(matchShortcut({ ...key('F5'), type: 'keyUp' }, 'main')).toBeNull();
+    expect(matchShortcut({ ...key('r', { control: true, alt: true }), isComposing: true }, 'main')).toBeNull();
     expect(matchShortcut(key('Escape'), 'main')).toBeNull();
   });
+  it('has no quit or close shortcut', () => {
+    for (const role of ['main', 'popup', 'aux'] as const) {
+      expect(matchShortcut(key('q', { control: true }), role)).toBeNull();
+      expect(matchShortcut(key('w', { control: true }), role)).toBeNull();
+      expect(matchShortcut(key('F4', { alt: true }), role)).toBeNull();
+    }
+  });
   it('limits popups and the About window', () => {
-    expect(matchShortcut(key('G', { control: true, shift: true }), 'popup')).toBeNull();
-    expect(matchShortcut(key('q', { control: true }), 'popup')).toBeNull();
-    expect(matchShortcut(key('w', { control: true }), 'popup')).toBe('close');
+    expect(matchShortcut(key('g', { control: true, alt: true }), 'popup')).toBeNull();
+    expect(matchShortcut(key('s', { control: true, alt: true }), 'popup')).toBeNull();
+    expect(matchShortcut(key('F5'), 'popup')).toBe('reload');
+    expect(matchShortcut(key('c', { control: true, alt: true }), 'popup')).toBe('copy-url');
     expect(matchShortcut(key('Escape'), 'aux')).toBe('escape');
-    expect(matchShortcut(key('r', { control: true }), 'aux')).toBeNull();
+    expect(matchShortcut(key('F5'), 'aux')).toBeNull();
+    expect(matchShortcut(key('F12'), 'aux')).toBe('devtools');
+  });
+});
+
+describe('screenshot paths', () => {
+  it('names default captures <id>-<ISO>.png', () => {
+    expect(defaultScreenshotFile('/s', 'outlook', new Date('2026-11-26T03:04:05.678Z'))).toBe('/s/outlook-2026-11-26T03-04-05-678Z.png');
+  });
+  it('accepts absolute and ~ paths, refuses relative ones', () => {
+    expect(screenshotTarget(undefined, '/home/u')).toEqual({ ok: true, file: null });
+    expect(screenshotTarget(null, '/home/u')).toEqual({ ok: true, file: null });
+    expect(screenshotTarget('/tmp/a.png', '/home/u')).toEqual({ ok: true, file: '/tmp/a.png' });
+    expect(screenshotTarget('/tmp/x/../a.png', '/home/u')).toEqual({ ok: true, file: '/tmp/a.png' });
+    expect(screenshotTarget('~/shots/a.png', '/home/u')).toEqual({ ok: true, file: '/home/u/shots/a.png' });
+    for (const bad of ['a.png', '', '   ', 7, {}, '/tmp/', '~', '~/', '/tmp/a\u0000.png']) expect(screenshotTarget(bad, '/home/u').ok).toBe(false);
   });
 });
 

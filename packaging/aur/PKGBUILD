@@ -1,0 +1,188 @@
+# Maintainer: JustJosh <https://github.com/stowersjoshua>
+#
+# UNTESTED. This PKGBUILD has not been built or installed on Arch yet. Expect to adjust it;
+# please report what you had to change.
+#
+# Layout
+#   /usr/lib/vitrine/{bin,dist,assets,package.json}   the app, as in a source checkout
+#   /usr/lib/vitrine/node_modules/smol-toml            the one runtime dependency
+#   /usr/lib/vitrine/node_modules/electron             Electron, see below
+#   /usr/bin/vitrine -> /usr/lib/vitrine/bin/vitrine.js
+#
+# The CLI runs under the system Node, exactly as in a checkout, so `vitrine focus` (bound to
+# niri keys) starts fast. Only `vitrine run` starts Electron, which the CLI finds as the
+# `electron` npm package next to itself: node_modules/electron/{package.json,path.txt,dist/}
+# (findElectron() in src/cli/launcher.ts). Launchers and niri binds written by
+# `vitrine install` / `vitrine niri --write` then contain
+# `/usr/bin/node /usr/lib/vitrine/bin/vitrine.js …`, which stays valid across upgrades.
+#
+# Electron: system package or bundled
+#   Vitrine targets Electron 45 (package.json: ^45.4.1). Electron 45 changed how screen
+#   capture permissions are reported, and Vitrine relies on that, so an older Electron is not
+#   a drop-in replacement.
+#   - _system_electron=1: depend on Arch's ${_electron} and point
+#     node_modules/electron/dist at /usr/lib/${_electron}. Smaller, and Arch keeps
+#     Electron patched.
+#   - _system_electron=0: bundle the upstream Electron binary that `npm ci` downloads.
+#   As of 2026-11-26, [extra] ships electron44 (and `electron` is 44) but no electron45, so
+#   the default is to bundle. Flip _system_electron to 1 once `pacman -Si electron45` works,
+#   and regenerate .SRCINFO (makepkg --printsrcinfo > .SRCINFO).
+
+pkgname=vitrine-git
+_pkgname=vitrine
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+pkgdesc='Web apps, behind glass: frameless, translucent web app windows for the niri compositor'
+arch=('x86_64' 'aarch64')
+url='https://github.com/stowersjoshua/vitrine'
+license=('MIT')
+
+_electron=electron45
+_system_electron=0
+
+# libnotify is loaded at run time for notifications, whichever Electron is used.
+depends=('nodejs' 'libnotify')
+makedepends=('git' 'npm')
+optdepends=(
+  'niri: the compositor Vitrine is made for (window rules, blur, focus over IPC)'
+  'xdg-desktop-portal-gnome: screen sharing on niri'
+  'pipewire: screen sharing'
+  'matugen: wallpaper palettes'
+  'wallust: wallpaper palettes'
+  'python-pywal: wallpaper palettes'
+)
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+# Nothing to strip in JavaScript, and stripping a prebuilt Chromium binary only risks breaking it.
+options=('!strip' '!debug')
+source=("$_pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+if (( _system_electron )); then
+  depends+=("$_electron")
+else
+  # What the upstream Electron binary links against or loads at run time.
+  depends+=(
+    'alsa-lib'
+    'at-spi2-core'
+    'gtk3'
+    'libcups'
+    'libxss'
+    'libxtst'
+    'mesa'
+    'nss'
+    'util-linux-libs'
+    'xdg-utils'
+  )
+fi
+
+pkgver() {
+  cd "$_pkgname"
+  if git describe --long --tags --abbrev=7 >/dev/null 2>&1; then
+    git describe --long --tags --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+  else
+    # No release tag yet: <package.json version>.r<commits>.g<hash>
+    printf '%s.r%s.g%s' \
+      "$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' package.json)" \
+      "$(git rev-list --count HEAD)" \
+      "$(git rev-parse --short=7 HEAD)"
+  fi
+}
+
+build() {
+  cd "$_pkgname"
+  # Keep npm's and Electron's download caches inside the build directory.
+  export npm_config_cache="$srcdir/npm-cache"
+  export electron_config_cache="$srcdir/electron-cache"
+  export npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false
+
+  # Full install for the build (TypeScript). This needs the network: npm fetches the
+  # dependencies, and in bundle mode electron's install script downloads Electron itself.
+  if (( _system_electron )); then
+    export ELECTRON_SKIP_BINARY_DOWNLOAD=1
+  fi
+  npm ci
+  npm run build
+
+  # Runtime dependencies only, in a separate tree: without devDependencies there is no
+  # TypeScript, vitest or resvg in the package. Install scripts aren't needed (smol-toml is
+  # plain JavaScript).
+  rm -rf "$srcdir/runtime"
+  mkdir -p "$srcdir/runtime"
+  cp package.json package-lock.json "$srcdir/runtime/"
+  (cd "$srcdir/runtime" && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --omit=dev --ignore-scripts)
+}
+
+check() {
+  cd "$_pkgname"
+  npm test
+}
+
+package() {
+  cd "$_pkgname"
+  local dest="$pkgdir/usr/lib/$_pkgname"
+
+  install -d "$dest"
+  cp -r --no-preserve=ownership bin dist assets package.json "$dest/"
+  find "$dest/dist" -name '*.map' -delete
+  cp -r --no-preserve=ownership "$srcdir/runtime/node_modules" "$dest/"
+  chmod 755 "$dest/bin/vitrine.js"
+
+  # Electron, where the CLI looks for it.
+  local e="$dest/node_modules/electron"
+  install -d "$e"
+  install -m644 node_modules/electron/package.json "$e/package.json"
+  if (( _system_electron )); then
+    # path.txt names the binary inside dist/; dist/ is the system Electron.
+    printf 'electron' > "$e/path.txt"
+    ln -s "/usr/lib/$_electron" "$e/dist"
+  else
+    install -m644 node_modules/electron/path.txt "$e/path.txt"
+    cp -r --no-preserve=ownership node_modules/electron/dist "$e/dist"
+    # Chromium uses unprivileged user namespaces for its sandbox when it can (the default on
+    # Arch kernels) and only falls back to this setuid helper where they are disabled, as on
+    # linux-hardened. Without the setuid bit Electron refuses to start there.
+    if [[ -f "$e/dist/chrome-sandbox" ]]; then
+      chmod 4755 "$e/dist/chrome-sandbox"
+    fi
+  fi
+
+  install -d "$pkgdir/usr/bin"
+  ln -s "/usr/lib/$_pkgname/bin/vitrine.js" "$pkgdir/usr/bin/vitrine"
+
+  # Icons, and a launcher for the Theme Lab. Web apps get their own launchers from
+  # `vitrine install <id>` (in ~/.local/share/applications, named after their app-id).
+  local size
+  for size in 16 24 32 48 64 96 128 256 512; do
+    install -Dm644 "assets/brand/png/icon-$size.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/vitrine.png"
+  done
+  install -Dm644 assets/brand/logo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/vitrine.svg"
+  install -Dm644 assets/brand/logo-symbolic.svg \
+    "$pkgdir/usr/share/icons/hicolor/symbolic/apps/vitrine-symbolic.svg"
+  for size in 128 256; do
+    install -Dm644 "assets/brand/png/lab-$size.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/vitrine-lab.png"
+  done
+  install -Dm644 assets/brand/lab.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/vitrine-lab.svg"
+
+  # Named after the Lab's Wayland app-id (vitrine-lab), like the launchers `vitrine install`
+  # writes; a user-level copy from `vitrine install lab` takes precedence over this one.
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/vitrine-lab.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Vitrine Theme Lab
+GenericName=Theme preview
+Comment=Preview how Vitrine re-themes Fluent and Material interfaces
+Exec=/usr/bin/vitrine run lab
+Icon=vitrine-lab
+Terminal=false
+Categories=Utility;
+Keywords=vitrine;theme;palette;glass;niri;
+StartupWMClass=vitrine-lab
+EOF
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  cp -r --no-preserve=ownership docs "$pkgdir/usr/share/doc/$pkgname/"
+}

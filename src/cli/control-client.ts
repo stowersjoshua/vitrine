@@ -21,6 +21,8 @@ export const CONTROL_COMMANDS: readonly ControlCommand[] = Object.freeze([
   'devtools',
   'inspect',
   'navigate',
+  'dnd',
+  'screenshot',
   'quit',
 ] satisfies ControlCommand[]);
 

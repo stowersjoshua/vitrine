@@ -297,25 +297,42 @@
         </ol>
 
         <h3 class="section-title" id="gl-keys">Shortcuts</h3>
+        <p class="section-note">Vitrine keeps to <kbd>Ctrl</kbd><kbd>Alt</kbd> and the function keys, so the web app keeps its own shortcuts: <kbd>Ctrl</kbd><kbd>R</kbd> still replies in Outlook and <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>O</kbd> still turns the camera on in Teams. Close a window with niri’s close-window; apps that keep running hide to the tray.</p>
         <dl class="keys" aria-labelledby="gl-keys">
           <div>
-            <dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></dt>
+            <dt><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>G</kbd></dt>
             <dd><strong>Toggle glass</strong>Switch the window between translucent and fully opaque.</dd>
           </div>
           <div>
-            <dt><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>=</kbd><span class="or">/</span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>-</kbd></dt>
-            <dd><strong>Opacity up / down</strong>Make the glass more or less opaque. The values on this page follow along.</dd>
+            <dt><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd aria-label="Up">↑</kbd><span class="or">/</span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd aria-label="Down">↓</kbd></dt>
+            <dd><strong>Opacity up / down</strong>Make the glass more or less opaque, in steps of 5%. The values on this page follow along.</dd>
           </div>
           <div>
-            <dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>K</kbd></dt>
+            <dt><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>K</kbd></dt>
             <dd><strong>Inspect</strong>Run a surface census: list the page’s colour tokens and any surfaces that are still opaque.</dd>
           </div>
           <div>
-            <dt><kbd>Ctrl</kbd><kbd>R</kbd></dt>
-            <dd><strong>Reload</strong>Reload the page. The theme is injected again on load.</dd>
+            <dt><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>S</kbd></dt>
+            <dd><strong>Screenshot</strong>Save the window as a PNG with its transparency, ready to composite over a wallpaper.</dd>
           </div>
           <div>
-            <dt><kbd>F12</kbd></dt>
+            <dt><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>D</kbd></dt>
+            <dd><strong>Do not disturb</strong>Silence this app’s notifications until you turn it off again.</dd>
+          </div>
+          <div>
+            <dt><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>C</kbd><span class="or">/</span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>O</kbd></dt>
+            <dd><strong>Copy link / open in browser</strong>Copy the current page’s address, or open it in your default browser.</dd>
+          </div>
+          <div>
+            <dt><kbd>F5</kbd><span class="or">/</span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>R</kbd></dt>
+            <dd><strong>Reload</strong>Reload the page; <kbd>Shift</kbd><kbd>F5</kbd> skips the cache. The theme is injected again on load.</dd>
+          </div>
+          <div>
+            <dt><kbd>Ctrl</kbd><kbd>=</kbd><span class="or">/</span><kbd>Ctrl</kbd><kbd>-</kbd><span class="or">/</span><kbd>Ctrl</kbd><kbd>0</kbd></dt>
+            <dd><strong>Zoom</strong>Zoom in, out, or back to the app’s own zoom level. <kbd>Alt</kbd><kbd aria-label="Left">←</kbd> and <kbd>Alt</kbd><kbd aria-label="Right">→</kbd> go back and forward.</dd>
+          </div>
+          <div>
+            <dt><kbd>F12</kbd><span class="or">/</span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>I</kbd></dt>
             <dd><strong>Developer tools</strong>Open Chromium’s devtools for this window.</dd>
           </div>
         </dl>

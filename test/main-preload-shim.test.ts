@@ -11,7 +11,8 @@ const electronMock = vi.hoisted(() => ({
 }));
 vi.mock('electron', () => electronMock);
 
-import { notificationShim } from '../src/preload/preload';
+import { SUBFRAME_ATTR as BASE_SUBFRAME_ATTR } from '../src/core/theme/base';
+import { notificationShim, SUBFRAME_ATTR } from '../src/preload/preload';
 
 // Snapshot what the preload did at import, before any per-test mock reset.
 const atImport = {
@@ -62,6 +63,9 @@ describe('preload setup', () => {
     expect(atImport.invoke).toEqual(['vitrine:css']);
     expect(atImport.on).toEqual(['vitrine:css-update']);
     expect(atImport.exposed).toBe(0);
+  });
+  it('marks sub-frames with the attribute the base CSS keys on', () => {
+    expect(SUBFRAME_ATTR).toBe(BASE_SUBFRAME_ATTR);
   });
 });
 

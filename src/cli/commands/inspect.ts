@@ -117,6 +117,10 @@ export async function runCtl(args: string[], ctx: CliContext): Promise<number> {
     }
     if (cmdArgs === null || typeof cmdArgs !== 'object' || Array.isArray(cmdArgs)) throw new UsageError('arguments must be a JSON object, e.g. \'{"opacity":0.7}\'');
   }
+  // The app's working directory is not ours: send screenshot paths absolute.
+  if (cmd === 'screenshot' && typeof cmdArgs?.path === 'string' && cmdArgs.path !== '' && !cmdArgs.path.startsWith('~') && !path.isAbsolute(cmdArgs.path)) {
+    cmdArgs = { ...cmdArgs, path: path.resolve(ctx.cwd, cmdArgs.path) };
+  }
   const res = await sendControl(id, { cmd, ...(cmdArgs ? { args: cmdArgs } : {}) }, { env: ctx.env, timeoutMs: 15_000 }).catch(notRunning);
   if (values.json) {
     ctx.stdout.write(`${JSON.stringify(res, null, 2)}\n`);

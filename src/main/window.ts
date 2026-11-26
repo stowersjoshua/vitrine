@@ -28,8 +28,10 @@ export const PRELOAD_PATH = path.join(__dirname, '../preload/preload.js');
 export interface WindowHooks {
   /** Load a URL in the main window. */
   loadInMain(url: string): void;
-  /** Run the surface census (Ctrl+Shift+K). */
+  /** Run the surface census (Ctrl+Alt+K). */
   inspect(): void;
+  /** Capture the main window to the screenshots folder (Ctrl+Alt+S). */
+  screenshot(): void;
 }
 
 /** Navigation policy, shortcuts, context menu and beforeunload handling for any of our windows. */
@@ -42,10 +44,24 @@ export function decorateWindow(ctx: AppContext, win: BrowserWindow, role: Window
       decorateWindow(ctx, child, 'popup', hooks);
     },
   });
-  attachShortcuts(ctx, win, role, { inspect: hooks.inspect });
+  attachShortcuts(ctx, win, role, { inspect: hooks.inspect, screenshot: hooks.screenshot });
   attachContextMenu(ctx, win);
   // "Leave site?" prompts: always allow leaving (closing, reloading, navigating away).
   wc.on('will-prevent-unload', (event) => event.preventDefault());
+  // A broken preload means no theme and no notification bridge: make it loud.
+  wc.on('preload-error', (_event, preloadPath, error) => ctx.log.error(`preload ${path.basename(preloadPath)} failed`, error));
+  // Script errors in Vitrine's own pages (lab, offline, About) go to the log. Remote pages'
+  // consoles stay out of it: they are noisy and may contain personal data.
+  wc.on('console-message', (details) => {
+    try {
+      if (details.level !== 'error') return;
+      const source = details.sourceId || details.frame?.url || '';
+      if (!source.toLowerCase().startsWith('vitrine:')) return;
+      ctx.log.warn(`page error (${source.split(/[?#]/)[0]}:${details.lineNumber}): ${details.message.slice(0, 300)}`);
+    } catch {
+      /* frame gone */
+    }
+  });
 }
 
 export function createMainWindow(ctx: AppContext, hooks: WindowHooks): BrowserWindow {

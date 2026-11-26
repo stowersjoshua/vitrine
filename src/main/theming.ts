@@ -13,6 +13,12 @@
  *   vitrine:css         invoke, renderer → main   → { css, version }
  *   vitrine:css-update  main → every frame        { css, version }
  *
+ * Colour scheme: `nativeTheme.themeSource` follows the palette's scheme, so the page's
+ * `prefers-color-scheme` agrees with the glass it is painted on. Sites that follow the system
+ * (Google Messages' public pages, Teams and Outlook when set to follow the OS) then render
+ * their own dark or light variant, and whatever text colour the adapters don't remap still
+ * contrasts with the glass. With theming off it is left to the system.
+ *
  * Live reload: the palette's source files, the config file and the user CSS files are watched
  * through their *directories* (editors and matugen replace files atomically, which a file
  * watch would miss), debounced 150 ms; a missing directory is watched through its nearest
@@ -20,7 +26,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, nativeTheme, type IpcMainInvokeEvent } from 'electron';
 import { loadConfig, resolveApp } from '../core/config';
 import { buildCss, themeContext } from '../core/theme';
 import { loadPalette } from '../core/palette';
@@ -265,12 +271,24 @@ export class Theming implements ThemingService {
       }
     }
     if (spec.inlineCss) parts.push(`/* vitrine: inline-css */\n${spec.inlineCss}`);
+    this.applyScheme(spec.theming === false || !this.palette ? 'system' : this.palette.scheme);
     const css = parts.join('\n');
     if (css === this.css && topOnly === this.topOnly) return;
     this.css = css;
     this.topOnly = topOnly;
     this.version++;
     this.push();
+  }
+
+  /** Make `prefers-color-scheme` match the palette (see the header). */
+  private applyScheme(source: 'system' | 'dark' | 'light'): void {
+    try {
+      if (nativeTheme.themeSource === source) return;
+      nativeTheme.themeSource = source;
+      this.ctx.log.debug(`theme: prefers-color-scheme follows ${source}`);
+    } catch (err) {
+      this.ctx.log.once('native-theme', 'warn', 'theme: could not set the colour scheme', err);
+    }
   }
 
   private updateWatches(): void {

@@ -42,11 +42,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "start": "npm run build && electron dist/main/main.js",
-    "preview": "npm run build && electron dist/main/main.js run preview",
+    "start": "npm run build && electron dist/main/main.js run lab",
+    "preview": "npm run build && electron dist/main/main.js run lab",
     "brand": "node scripts/render-brand.mjs",
-    "dist": "npm run build && electron-builder --linux",
-    "check": "npm run typecheck && npm test"
+    "dist": "npm run build && npx --yes electron-builder@26.18.0 --config electron-builder.yml --linux --publish never",
+    "check": "npm run typecheck && npm test",
+    "smoke": "bash scripts/smoke-docker.sh",
+    "hero": "node scripts/make-hero.mjs"
   },
   "dependencies": {
     "smol-toml": "^1.9.1"

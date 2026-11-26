@@ -1,0 +1,98 @@
+# electron-builder configuration for Vitrine's Linux packages.
+#
+# electron-builder is not a devDependency; CI runs a pinned version:
+#   npm ci && npm run build
+#   npx --yes electron-builder@26.18.0 --config electron-builder.yml --linux --x64 --publish never
+# The rpm target needs `rpmbuild` and the pacman target `bsdtar` on the build machine.
+# See packaging/README.md.
+#
+# The packaged binary is also the CLI: main.ts runs every command except `run <id>` (or a bare
+# `<id>`) as the CLI and exits, so `/opt/Vitrine/vitrine doctor` works. `vitrine install` and
+# `vitrine niri` then write that binary (or $APPIMAGE) into launchers and niri binds.
+
+appId: io.github.stowersjoshua.vitrine
+productName: Vitrine
+copyright: Copyright © 2026 JustJosh
+
+directories:
+  # Not the default "dist": that is where tsc writes the app itself.
+  output: release
+
+files:
+  - dist/**
+  - assets/**
+  - package.json
+# Production dependencies (smol-toml) are added from node_modules automatically. They are pure
+# JavaScript, so nothing needs rebuilding against Electron's headers.
+npmRebuild: false
+
+# Everything stays in app.asar; nothing needs asarUnpack. Assets are only read in-process:
+# vitrine:// pages and images through fs (src/main/protocol.ts resolves them relative to
+# dist/main inside the archive), and tray, window and notification icons are decoded into
+# nativeImage before Electron hands them to the desktop. `vitrine install` copies bundled icons
+# with fs too, which Electron serves from the archive. Nothing passes an asset path to another
+# program.
+asar: true
+
+linux:
+  executableName: vitrine
+  icon: assets/brand/png/icon-512.png
+  category: Network
+  synopsis: Web apps, behind glass
+  # Debian/RPM need a maintainer with an address; package.json's author has none.
+  maintainer: JustJosh <stowersjoshua@users.noreply.github.com>
+  vendor: JustJosh
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+    - target: rpm
+      arch: [x64]
+    - target: pacman
+      arch: [x64]
+    - target: tar.gz
+      arch: [x64]
+  # Used by targets without their own pattern below (tar.gz).
+  artifactName: ${name}-${version}-linux-${arch}.${ext}
+  # The one desktop entry a package installs opens the Theme Lab. Launching the bare binary
+  # only prints the CLI help, and every web app gets its own vitrine-<id>.desktop from
+  # `vitrine install <id>`, which must match its Wayland app-id for portal identity.
+  executableArgs: [run, lab]
+  desktop:
+    entry:
+      Name: Vitrine Theme Lab
+      GenericName: Theme preview
+      # The Lab window's Wayland app-id, so docks and switchers match it to this entry.
+      StartupWMClass: vitrine-lab
+      Keywords: vitrine;theme;palette;glass;niri;
+
+appImage:
+  artifactName: ${name}-${version}-${arch}.${ext}
+  # Overrides electron-builder's AppImage default, which would add --no-sandbox to the
+  # desktop entry. Vitrine keeps Chromium's sandbox on; see docs/troubleshooting.md.
+  executableArgs: [run, lab]
+
+deb:
+  artifactName: ${name}_${version}_${arch}.${ext}
+
+rpm:
+  artifactName: ${name}-${version}.${arch}.${ext}
+
+pacman:
+  artifactName: ${name}-${version}-${arch}.${ext}
+  # electron-builder's default list names http-parser and libappindicator-gtk3, which are no
+  # longer in the Arch repositories, so the package would not install. These are what the
+  # prebuilt Electron binary links against or loads at run time (libnotify for notifications).
+  depends:
+    - alsa-lib
+    - at-spi2-core
+    - gtk3
+    - libcups
+    - libnotify
+    - libxss
+    - libxtst
+    - mesa
+    - nss
+    - util-linux-libs
+    - xdg-utils

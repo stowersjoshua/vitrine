@@ -171,6 +171,8 @@ describe('individual checks', () => {
     const { config: cfg } = config();
     expect(checkTray(healthyBus, cfg).level).toBe('ok');
     expect(checkTray({ names: [], activatable: [] }, cfg)).toMatchObject({ level: 'warn', detail: expect.stringMatching(/google-messages/) });
+    // Without a tray host a keep-alive app quits on close; nothing is left hidden to raise.
+    expect(checkTray({ names: [], activatable: [] }, cfg).fix).toMatch(/closing a keep-alive app quits it/);
     const noTray = config(Object.keys(cfg.apps).map((id) => `[apps.${id}]\ntray = false\n`).join('\n')).config;
     expect(checkTray({ names: [], activatable: [] }, noTray).detail).toBe('no app uses the tray');
   });

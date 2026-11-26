@@ -4,10 +4,17 @@
  *
  * The client does not half-close after writing: a Node server with the default
  * `allowHalfOpen: false` would end its side on our FIN before it could reply.
+ *
+ * Before connecting, the socket's directory (the runtime dir) is checked with
+ * checkPrivateDir: a real directory owned by us that no one else can write to. Otherwise
+ * another user could have put their own socket there (the `/tmp/vitrine-<uid>` fallback is
+ * predictable) and would receive our requests, e.g. a `navigate` URL or a screenshot path,
+ * and answer them. The client refuses with an 'insecure' ControlError instead.
  */
 import * as fs from 'node:fs';
 import * as net from 'node:net';
-import { runtimeDir } from '../core/paths';
+import * as path from 'node:path';
+import { checkPrivateDir, runtimeDir } from '../core/paths';
 import { controlSocketPath, type ControlCommand, type ControlRequest, type ControlResponse, type ControlStatus } from '../core/control';
 import type { Env } from '../core/paths';
 
@@ -31,7 +38,7 @@ export function isControlCommand(s: string): s is ControlCommand {
   return (CONTROL_COMMANDS as readonly string[]).includes(s);
 }
 
-export type ControlErrorCode = 'not-running' | 'timeout' | 'protocol' | 'connect' | 'closed';
+export type ControlErrorCode = 'not-running' | 'timeout' | 'protocol' | 'connect' | 'closed' | 'insecure';
 
 export class ControlError extends Error {
   constructor(
@@ -48,12 +55,24 @@ export interface ControlOptions {
   socketPath?: string;
   /** Default 15 s (an inspect census of a big page takes a while). */
   timeoutMs?: number;
+  /** Expected owner of the socket's directory, for tests. Default: this process's user. */
+  uid?: number;
+}
+
+function notRunning(id: string, socketPath: string): ControlError {
+  return new ControlError('not-running', `${id} is not running (no control socket at ${socketPath}). Start it with \`vitrine run ${id}\`.`);
 }
 
 /** Send one request to app `id` and resolve with its response (ok or not). Rejects on transport failure. */
 export function sendControl<T = unknown>(id: string, request: ControlRequest, opts: ControlOptions = {}): Promise<ControlResponse<T>> {
   const socketPath = opts.socketPath ?? controlSocketPath(id, (opts.env ?? process.env) as NodeJS.ProcessEnv);
   const timeoutMs = opts.timeoutMs ?? 15_000;
+  const dir = checkPrivateDir(path.dirname(socketPath), { forbiddenMode: 0o022, ...(opts.uid !== undefined ? { uid: opts.uid } : {}) });
+  if (!dir.ok) {
+    return Promise.reject(
+      dir.missing ? notRunning(id, socketPath) : new ControlError('insecure', `not connecting to ${id}'s control socket: ${dir.error}`),
+    );
+  }
   return new Promise((resolve, reject) => {
     let settled = false;
     let buf = '';
@@ -81,13 +100,9 @@ export function sendControl<T = unknown>(id: string, request: ControlRequest, op
       else finish(() => reject(new ControlError('closed', `${id} closed the control connection without replying`)));
     });
     sock.on('error', (err: NodeJS.ErrnoException) => {
-      const notRunning = err.code === 'ENOENT' || err.code === 'ECONNREFUSED';
+      const gone = err.code === 'ENOENT' || err.code === 'ECONNREFUSED';
       finish(() =>
-        reject(
-          notRunning
-            ? new ControlError('not-running', `${id} is not running (no control socket at ${socketPath}). Start it with \`vitrine run ${id}\`.`)
-            : new ControlError('connect', `cannot reach ${id} at ${socketPath}: ${err.code ?? err.message}`),
-        ),
+        reject(gone ? notRunning(id, socketPath) : new ControlError('connect', `cannot reach ${id} at ${socketPath}: ${err.code ?? err.message}`)),
       );
     });
 

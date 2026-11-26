@@ -18,7 +18,7 @@
           "default": "auto"
         },
         "file": {
-          "description": "Palette file used when source = \"file\": a Vitrine palette JSON, or CSS defining --vitrine-* or Material (--md-sys-color-*) custom properties. `~` is expanded.",
+          "description": "Palette file used when source = \"file\": a Vitrine palette JSON, matugen's own JSON (`matugen … --json hex`), pywal's colors.json, or a CSS file defining --vitrine-* or Material (--md-sys-color-*, --mat-sys-*, --gm3-sys-color-*) custom properties. A .css, .scss or .less file is read as CSS and a .json file as JSON; anything else is JSON when it starts with `{`. `~` is expanded; a relative path is relative to the config file.",
           "type": "string"
         },
         "scheme": {
@@ -238,7 +238,7 @@
           ]
         },
         "auth-domains": {
-          "description": "Extra sign-in hosts allowed in the app (SSO redirects, OAuth popups). Common identity providers are always allowed.",
+          "description": "Extra sign-in hosts allowed in the app (SSO redirects, OAuth popups). Microsoft, Google, Apple, Duo and Ping sign-in hosts are always allowed. Okta, OneLogin, Auth0 and Entra B2C / External ID are allowed only as a tenant host, <tenant>.<suffix> with exactly one label in front (acme.okta.com, acme.us.auth0.com; not www.okta.com or login.acme.okta.com): list any other host of theirs here.",
           "oneOf": [
             { "$ref": "#/definitions/hostPattern" },
             { "type": "array", "items": { "$ref": "#/definitions/hostPattern" } }
@@ -296,12 +296,12 @@
           "default": ["notifications", "clipboard-sanitized-write"]
         },
         "tray": {
-          "description": "Show a StatusNotifierItem tray icon with the unread count.",
+          "description": "Show a StatusNotifierItem tray icon with the unread count (needs a tray host such as Waybar's tray module).",
           "type": "boolean",
           "default": false
         },
         "keep-alive": {
-          "description": "Closing the window hides it instead of quitting.",
+          "description": "Closing the window hides it to the tray instead of quitting. Needs tray = true and a running tray host (a StatusNotifierWatcher, e.g. Waybar's tray module); without one, closing quits.",
           "type": "boolean",
           "default": false
         },

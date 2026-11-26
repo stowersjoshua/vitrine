@@ -6,6 +6,7 @@
  * Command modules are loaded lazily so `vitrine focus` (bound to keys) only pays for what
  * it uses: no TOML parser, presets or theme engine on its fast path.
  */
+import { envFlag } from '../core/env';
 import { CliError, UsageError, defaultContext, packageVersion, type CliContext } from './context';
 import { ALIASES, COMMANDS, commandHelp, findCommand, globalHelp } from './help';
 import { RUN_IN_PROCESS } from './launcher';
@@ -130,7 +131,7 @@ export async function runCli(argv: readonly string[], ctx: CliContext = defaultC
       ctx.stderr.write(`${err.fail} ${e.message}\n`);
       return e.exitCode;
     }
-    const debug = ctx.env.VITRINE_DEBUG !== undefined && ctx.env.VITRINE_DEBUG !== '';
+    const debug = envFlag('VITRINE_DEBUG', ctx.env);
     ctx.stderr.write(`vitrine ${name}: ${debug && e instanceof Error ? e.stack : (e as Error)?.message ?? String(e)}\n`);
     return 1;
   }

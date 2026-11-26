@@ -169,13 +169,53 @@ export function allPaths(o?: PathOptions): Record<string, string> {
 // Private directories
 // ---------------------------------------------------------------------------------------
 
-/** The parts of `node:fs` that {@link ensurePrivateDir} uses (injectable for tests). */
+/** The parts of `node:fs` that {@link ensurePrivateDir} and {@link checkPrivateDir} use (injectable for tests). */
 export interface PrivateDirFs {
   mkdirSync(p: string, opts: { mode: number; recursive?: boolean }): unknown;
   lstatSync(p: string): { isDirectory(): boolean; isSymbolicLink(): boolean; uid: number; mode: number };
 }
 
 export type PrivateDirResult = { ok: true } | { ok: false; error: string };
+
+/** A failed {@link checkPrivateDir}; `missing` when the directory doesn't exist at all. */
+export type DirCheckResult = { ok: true } | { ok: false; error: string; missing?: boolean };
+
+/**
+ * Check, without creating or changing anything, that `dir` is a real directory (not a
+ * symlink, checked with `lstat`) owned by `uid` (default: this process's user) with none of
+ * the `forbiddenMode` bits set. The default, 0o077, is what {@link ensurePrivateDir} needs
+ * (mode 0700); 0o022 only rules out group- and world-writable, which is enough for a client
+ * about to connect to a socket in it: nobody else can have planted or replaced that socket.
+ */
+export function checkPrivateDir(
+  dir: string,
+  opts: { fs?: Pick<PrivateDirFs, 'lstatSync'>; uid?: number; forbiddenMode?: number } = {},
+): DirCheckResult {
+  const fsx = opts.fs ?? fs;
+  const uid = opts.uid ?? (typeof process.getuid === 'function' ? process.getuid() : undefined);
+  const forbidden = opts.forbiddenMode ?? 0o077;
+  let st: ReturnType<PrivateDirFs['lstatSync']>;
+  try {
+    st = fsx.lstatSync(dir);
+  } catch (err) {
+    const missing = (err as NodeJS.ErrnoException).code === 'ENOENT';
+    return { ok: false, error: missing ? `${dir} does not exist` : `cannot check ${dir}: ${(err as Error).message}`, missing };
+  }
+  const fix = 'Remove it, or set XDG_RUNTIME_DIR to your private runtime directory (normally /run/user/<uid>).';
+  if (st.isSymbolicLink()) return { ok: false, error: `${dir} is a symbolic link, not a directory; refusing to use it. ${fix}` };
+  if (!st.isDirectory()) return { ok: false, error: `${dir} is not a directory; refusing to use it. ${fix}` };
+  if (uid !== undefined && st.uid !== uid) {
+    return { ok: false, error: `${dir} belongs to another user (uid ${st.uid}, you are ${uid}); refusing to use it. ${fix}` };
+  }
+  if ((st.mode & forbidden) !== 0) {
+    const what = (st.mode & forbidden & 0o055) === 0 ? 'writable by other users' : 'accessible to other users';
+    return {
+      ok: false,
+      error: `${dir} is ${what} (mode ${(st.mode & 0o777).toString(8).padStart(3, '0')}); refusing to use it. Run \`chmod 700 ${dir}\` if it is yours, or remove it.`,
+    };
+  }
+  return { ok: true };
+}
 
 /**
  * Make sure `dir` exists and is private: a real directory (not a symlink), owned by `uid`
@@ -189,8 +229,6 @@ export type PrivateDirResult = { ok: true } | { ok: false; error: string };
  */
 export function ensurePrivateDir(dir: string, opts: { fs?: PrivateDirFs; uid?: number } = {}): PrivateDirResult {
   const fsx: PrivateDirFs = opts.fs ?? fs;
-  const uid = opts.uid ?? (typeof process.getuid === 'function' ? process.getuid() : undefined);
-  const fail = (error: string): PrivateDirResult => ({ ok: false, error });
   try {
     fsx.mkdirSync(path.dirname(dir), { recursive: true, mode: 0o700 });
   } catch {
@@ -199,22 +237,7 @@ export function ensurePrivateDir(dir: string, opts: { fs?: PrivateDirFs; uid?: n
   try {
     fsx.mkdirSync(dir, { mode: 0o700 });
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') return fail(`cannot create ${dir}: ${(err as Error).message}`);
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') return { ok: false, error: `cannot create ${dir}: ${(err as Error).message}` };
   }
-  let st: ReturnType<PrivateDirFs['lstatSync']>;
-  try {
-    st = fsx.lstatSync(dir);
-  } catch (err) {
-    return fail(`cannot check ${dir}: ${(err as Error).message}`);
-  }
-  const fix = 'Remove it, or set XDG_RUNTIME_DIR to your private runtime directory (normally /run/user/<uid>).';
-  if (st.isSymbolicLink()) return fail(`${dir} is a symbolic link, not a directory; refusing to use it. ${fix}`);
-  if (!st.isDirectory()) return fail(`${dir} is not a directory; refusing to use it. ${fix}`);
-  if (uid !== undefined && st.uid !== uid) {
-    return fail(`${dir} belongs to another user (uid ${st.uid}, you are ${uid}); refusing to use it. ${fix}`);
-  }
-  if ((st.mode & 0o077) !== 0) {
-    return fail(`${dir} is accessible to other users (mode ${(st.mode & 0o777).toString(8).padStart(3, '0')}); refusing to use it. Run \`chmod 700 ${dir}\` if it is yours, or remove it.`);
-  }
-  return { ok: true };
+  return checkPrivateDir(dir, { fs: fsx, ...(opts.uid !== undefined ? { uid: opts.uid } : {}) });
 }

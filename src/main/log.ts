@@ -1,6 +1,7 @@
 /**
  * A tiny file logger: `stateDir()/logs/<id>.log`, rotated to `<id>.log.1` at 1 MB.
- * `VITRINE_DEBUG=1` adds debug lines and mirrors everything to stderr.
+ * `VITRINE_DEBUG=1` adds debug lines and mirrors everything to stderr (0, false, no and off
+ * turn it off again, as in the CLI: see envFlag in src/core/env.ts).
  *
  * This file has one writer, this logger: it reopens the path for every line, so rotation
  * never strands it. Electron's and Chromium's own output (the process's stdout and stderr)
@@ -15,6 +16,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { envFlag } from '../core/env';
 import { errorMessage } from './util';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -77,9 +79,9 @@ export function fdIsFile(fd: number, file: string): boolean {
   }
 }
 
+/** VITRINE_DEBUG through {@link envFlag}: off when unset, '', 0, false, no or off; on otherwise. */
 export function isDebugEnv(env: NodeJS.ProcessEnv = process.env): boolean {
-  const v = env.VITRINE_DEBUG;
-  return v !== undefined && v !== '' && v !== '0' && v.toLowerCase() !== 'false';
+  return envFlag('VITRINE_DEBUG', env);
 }
 
 export function createLogger(opts: LoggerOptions): Logger {

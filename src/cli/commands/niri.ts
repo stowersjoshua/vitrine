@@ -5,7 +5,9 @@
  * whole config: on reload niri keeps the old one and shows an error, but at the next login it
  * starts with its built-in defaults (no outputs, no binds). So `--write` never puts an
  * unvalidated file in place:
- *   1. a config with bind warnings (a key niri may reject, a duplicate) is refused;
+ *   1. a config whose binds the generator had to skip (two apps with the same key) is
+ *      refused. A key niri would reject never gets this far: loadConfig drops it with a
+ *      config warning, which is printed first, so the missing bind is visible;
  *   2. the rules go to a temp file next to the target and, when `niri` is on PATH, are
  *      checked with `niri validate -c <temp>`;
  *   3. only then is the temp file renamed over the rules file (atomic).
@@ -77,7 +79,11 @@ async function validate(ctx: CliContext, file: string): Promise<{ ok: boolean; o
   return { ok: r.code === 0 && !r.error, output: r.error ? `${r.error} ${output}`.trim() : output };
 }
 
-/** Warnings about binds (bad keys, duplicates): these refuse `--write` without `--force`. */
+/**
+ * The generator's warnings about binds it skipped: these refuse `--write` without `--force`.
+ * For a config from loadConfig that means duplicates only (invalid keys were already dropped
+ * there, with a config warning); a hand-built config can still have a bad key here.
+ */
 export function bindWarnings(result: NiriKdlResult): string[] {
   const own = (result as NiriKdlResult & { bindWarnings?: unknown }).bindWarnings;
   if (Array.isArray(own)) return own.filter((w): w is string => typeof w === 'string');
@@ -111,6 +117,8 @@ export async function run(args: string[], ctx: CliContext): Promise<number> {
   const home = homeDir({ env: ctx.env });
   const env = ctx.env;
 
+  // Config warnings first (stderr, so --print's stdout stays pure KDL): a bind key niri would
+  // reject is dropped at load time, and this is where the user sees that it's missing.
   const { config, warnings: configWarnings } = loadConfig({ env });
   for (const w of configWarnings) ctx.stderr.write(`${e.warn} config: ${w}\n`);
   const detected = await detectNiriVersion(ctx, values['niri-version']);
@@ -135,9 +143,11 @@ export async function run(args: string[], ctx: CliContext): Promise<number> {
     }
     const badBinds = bindWarnings(result);
     if (badBinds.length > 0 && !values.force) {
+      const n = badBinds.length;
       throw new CliError(
-        `not writing ${tildify(rulesFile, home)}: fix the bind warning${badBinds.length === 1 ? '' : 's'} above in your Vitrine config ` +
-          '(a key niri rejects would break your niri config at the next login), or use --force to write the rules without those binds.',
+        `not writing ${tildify(rulesFile, home)}: fix the bind warning${n === 1 ? '' : 's'} above in your Vitrine config ` +
+          `(two apps can't share a key; give ${n === 1 ? 'one of them' : 'each duplicate'} a different bind or remove it), ` +
+          `or use --force to write the rules without the skipped bind${n === 1 ? '' : 's'}.`,
       );
     }
     if (existing === result.text) {

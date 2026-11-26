@@ -375,7 +375,7 @@ export function checkTray(bus: BusNames | undefined, config: VitrineConfig): Che
     'tray',
     title,
     `no tray host, but ${trayApps.length} app(s) use one (${trayApps.slice(0, 4).join(', ')}${trayApps.length > 4 ? ', …' : ''})`,
-    'Add a tray to your bar (Waybar: the "tray" module). Keep-alive apps closed to the tray can still be raised with `vitrine focus <id>`.',
+    'Add a tray to your bar (Waybar: the "tray" module). Until a tray host is running, closing a keep-alive app quits it instead of hiding it to the tray.',
   );
 }
 

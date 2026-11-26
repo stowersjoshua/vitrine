@@ -110,6 +110,29 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `vitrine version --help` no longer promises a Chrome version, which only Electron knows.
 - Theme Lab: in narrow reading panes the sender address moves to its own line and is cut with
   an ellipsis, instead of breaking mid-word.
+- `vitrine niri --help` and the `--write` refusal describe what actually blocks a write: two
+  apps with the same bind key (`--force` writes without the duplicate). A key niri would
+  reject is dropped when the config loads; its config warning is printed first by
+  `niri --print` and `--write`, so the missing bind is visible.
+- `vitrine doctor`'s tray hint no longer says keep-alive apps can still be raised without a
+  tray host: until one is running, closing a keep-alive app quits it.
+- Starter config, `docs/config.example.toml` and `docs/config.schema.json`: `keep-alive`
+  needs `tray = true` and a running tray host (a StatusNotifierWatcher such as Waybar's tray
+  module), otherwise closing quits; Okta, OneLogin, Auth0 and Entra B2C / External ID are
+  allowed only as `<tenant>.<suffix>` hosts; `theme.file` lists every format it reads (Vitrine
+  palette JSON, matugen JSON, pywal `colors.json`, CSS with `--vitrine-*`, `--md-sys-color-*`,
+  `--mat-sys-*` or `--gm3-sys-color-*` properties).
+- The CLI checks the runtime directory before it connects to an app's control socket: it must
+  be a real directory owned by you and not group- or world-writable. Otherwise the command
+  refuses (`vitrine ctl` says why) instead of talking to a socket someone else could have
+  planted.
+- App `name` and `description` from the config are cleaned to one line of plain text (at most
+  64 and 300 characters, with a warning), so control characters and line breaks from a
+  hand-edited or `vitrine add`-generated config never reach `.desktop` files, the niri rules'
+  comments or window titles.
+- `vitrine run --help` documents `VITRINE_OZONE=wayland|x11|auto`.
+- `VITRINE_DEBUG` is read the same way by the CLI and the app: unset, empty, `0`, `false`, `no`
+  and `off` are off, anything else is on (the CLI used to treat `0` as on).
 
 ## [0.1.0] - 2026-11-26
 

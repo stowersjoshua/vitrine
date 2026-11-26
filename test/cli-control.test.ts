@@ -125,6 +125,42 @@ describe('control client', () => {
     expect(await probeStatus('outlook', { VITRINE_HOME: vh })).toMatchObject({ id: 'outlook', pid: 77 });
     expect(await probeStatus('teams', { VITRINE_HOME: vh })).toBeUndefined();
   });
+
+  it('a missing runtime directory means not running', async () => {
+    const err = await sendControl('outlook', { cmd: 'status' }, { env: { VITRINE_HOME: path.join(tmp, 'nowhere') } }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'not-running' });
+  });
+
+  it('refuses to connect when the runtime directory is writable by others, or not ours', async () => {
+    const other = path.join(tmp, 'shared');
+    const sock = controlSocketPath('outlook', { VITRINE_HOME: other } as NodeJS.ProcessEnv);
+    fs.mkdirSync(path.dirname(sock), { recursive: true });
+    let connections = 0;
+    const server = net.createServer((c) => {
+      connections++;
+      c.on('error', () => {});
+      c.resume(); // read the request, so the connection can end and close() below won't wait
+      c.end(`${JSON.stringify({ ok: true, result: { id: 'outlook' } })}\n`);
+    });
+    servers.push(server);
+    await new Promise<void>((r) => server.listen(sock, r));
+    try {
+      fs.chmodSync(path.dirname(sock), 0o775);
+      const err = await sendControl('outlook', { cmd: 'status' }, { env: { VITRINE_HOME: other } }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ControlError);
+      expect(err).toMatchObject({ code: 'insecure', message: expect.stringMatching(/writable by other users \(mode 775\)/) });
+      expect(await probeStatus('outlook', { VITRINE_HOME: other })).toBeUndefined();
+
+      fs.chmodSync(path.dirname(sock), 0o755); // readable is fine: nobody else can plant a socket
+      expect(await sendControl('outlook', { cmd: 'status' }, { env: { VITRINE_HOME: other } })).toMatchObject({ ok: true });
+      const uid = (process.getuid?.() ?? 0) + 1;
+      const notOurs = await sendControl('outlook', { cmd: 'status' }, { env: { VITRINE_HOME: other }, uid }).catch((e: unknown) => e);
+      expect(notOurs).toMatchObject({ code: 'insecure', message: expect.stringMatching(/belongs to another user/) });
+      expect(connections).toBe(1);
+    } finally {
+      fs.chmodSync(path.dirname(sock), 0o700);
+    }
+  });
 });
 
 describe('vitrine ctl', () => {

@@ -671,6 +671,40 @@ bind = "Mod+G"
       expect(config.apps.outlook!.css).toEqual([]);
       expect(warnings).toHaveLength(1);
     });
+
+    it('name and description are one line of plain text, without control characters', () => {
+      // TOML escapes: a newline, an ESC colour sequence, a bell, a bidi override and a tab.
+      const r = app(
+        'name = "Evil\\nName=x\\u001b[31m red\\u0007 \\u202Eoverride"\n' +
+          'description = "line one\\r\\nExec=rm -rf ~\\tend\\u2028more"',
+      );
+      const x = r.config.apps.x!;
+      expect(x.name).toBe('Evil Name=x red override');
+      expect(x.description).toBe('line one Exec=rm -rf ~ end more');
+      expect(x.name + x.description!).not.toMatch(/[\p{Cc}\u2028\u2029\u202a-\u202e]/u);
+      expect(r.warnings).toEqual([
+        'apps.x.name: control characters or line breaks removed',
+        'apps.x.description: control characters or line breaks removed',
+      ]);
+    });
+
+    it('name is cut to 64 characters and description to 300, with a warning', () => {
+      const r = app(`name = "${'N'.repeat(80)}"\ndescription = "${'d'.repeat(400)}"`);
+      const x = r.config.apps.x!;
+      expect(Array.from(x.name)).toHaveLength(64);
+      expect(x.name.endsWith('…')).toBe(true);
+      expect(Array.from(x.description!)).toHaveLength(300);
+      expect(r.warnings).toEqual(['apps.x.name: longer than 64 characters; shortened', 'apps.x.description: longer than 300 characters; shortened']);
+    });
+
+    it('a name with nothing visible keeps the default; ordinary spacing is tidied silently', () => {
+      const blank = app('name = "\\u0007\\u001b[0m"');
+      expect(blank.config.apps.x!.name).toBe('X');
+      expect(blank.warnings).toEqual(['apps.x.name: control characters or line breaks removed', 'apps.x.name: has no visible characters; using the default name']);
+      const spaced = app('name = "  My   Tool "\ndescription = " A  tool "');
+      expect(spaced.config.apps.x).toMatchObject({ name: 'My Tool', description: 'A tool' });
+      expect(spaced.warnings).toEqual([]);
+    });
   });
 });
 

@@ -167,6 +167,23 @@ describe('help', () => {
     expect(stdout.text).not.toContain('select(.running)');
   });
 
+  it('run --help documents every VITRINE_OZONE value electronFlags accepts', async () => {
+    const { ctx, stdout } = testCtx();
+    expect(await runCli(['run', '--help'], ctx)).toBe(0);
+    const text = stdout.text.replace(/\s+/g, ' ');
+    expect(text).toContain('VITRINE_OZONE=wayland|x11|auto');
+    expect(electronFlags({ VITRINE_OZONE: 'wayland' })).toEqual(['--ozone-platform=wayland']);
+  });
+
+  it('niri --help: invalid bind keys are ignored with a config warning, duplicates block --write', async () => {
+    const { ctx, stdout } = testCtx();
+    expect(await runCli(['niri', '--help'], ctx)).toBe(0);
+    const text = stdout.text.replace(/\s+/g, ' ');
+    expect(text).toContain('refuses when two apps share a bind key');
+    expect(text).toContain('A bind key niri would reject is ignored, with a config warning');
+    expect(text).toContain('write despite duplicate binds');
+  });
+
   it('version: help and output agree about Chrome under plain Node', async () => {
     const help = testCtx();
     expect(await runCli(['version', '--help'], help.ctx)).toBe(0);

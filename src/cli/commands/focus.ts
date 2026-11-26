@@ -17,6 +17,7 @@
 import { parseArgs } from 'node:util';
 import { focusApp, niriSocketPath } from '../../core/niri-ipc';
 import { wmClass } from '../../core/desktop';
+import { envFlag } from '../../core/env';
 import { UsageError, type CliContext } from '../context';
 import { focusRunningApp, notifyDesktop, stdioLogFile } from '../launcher';
 
@@ -35,7 +36,7 @@ export function parseAppList(value: string, flag = '--apps'): string[] {
 }
 
 function debug(ctx: CliContext, message: string): void {
-  if (ctx.env.VITRINE_DEBUG) ctx.stderr.write(`vitrine focus: ${message}\n`);
+  if (envFlag('VITRINE_DEBUG', ctx.env)) ctx.stderr.write(`vitrine focus: ${message}\n`);
 }
 
 /** Report a failed launch from a keybind (no terminal) as a desktop notification. */

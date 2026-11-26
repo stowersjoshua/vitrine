@@ -25,7 +25,8 @@ export const COMMANDS: readonly CommandHelp[] = [
       '(a missing library, a refused sandbox), the last lines of its output are printed and the exit code is non-zero. ' +
       'An app that is already running (even hidden in the tray) is focused instead. The app logs to ' +
       '~/.local/state/vitrine/logs/<id>.log; what Electron and Chromium print goes to <id>.stdio.log next to it. ' +
-      'Adds --ozone-platform=wayland when WAYLAND_DISPLAY is set (override with VITRINE_OZONE=x11|auto).',
+      'Adds --ozone-platform=wayland when WAYLAND_DISPLAY is set. VITRINE_OZONE=wayland|x11|auto overrides that: ' +
+      'wayland or x11 forces the platform, auto leaves the choice to Electron.',
     options: [
       ['--url URL', 'open this URL instead of the start page (must belong to the app)'],
       ['--devtools', 'open detached developer tools'],
@@ -132,15 +133,16 @@ export const COMMANDS: readonly CommandHelp[] = [
       'Generates one window rule per app (rounded corners, clipping, no border slab behind the transparent window, ' +
       'blur) plus focus keybinds, gated on the running niri version. --write checks the file with `niri validate` ' +
       'before it replaces the rules file (niri live-reloads it, and an invalid file would cost you your whole niri ' +
-      'config at the next login), refuses when a bind has a warning, and prints the include line to add to your ' +
-      'niri config; your config.kdl is never edited. With [profiles] configured, ' +
+      'config at the next login), refuses when two apps share a bind key, and prints the include line to add to your ' +
+      'niri config; your config.kdl is never edited. A bind key niri would reject is ignored, with a config warning ' +
+      'printed first. With [profiles] configured, ' +
       'the file ends with a commented-out spawn-at-startup line per profile (`vitrine up <profile>`), to copy into ' +
       'your config.',
     options: [
       ['--print', 'print the KDL (the default)'],
       ['--write', 'validate, then write the rules file (atomically)'],
       ['--check', 'validate with `niri validate` (also the full niri config once it includes the rules)'],
-      ['--force', "overwrite a rules file Vitrine didn't generate; write despite bind warnings or a failed validation"],
+      ['--force', "overwrite a rules file Vitrine didn't generate; write despite duplicate binds (skipping them) or a failed validation"],
       ['--niri-version X.Y', 'generate for this niri version instead of the running one'],
     ],
     examples: ['vitrine niri', 'vitrine niri --write --check'],

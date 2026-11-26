@@ -37,8 +37,11 @@
 #   "builtin"   always the "fallback" palette
 # source = "auto"
 
-# A Vitrine palette JSON, or a CSS file defining --vitrine-* or Material
-# (--md-sys-color-*) custom properties. Used when source = "file".
+# Palette file, used when source = "file". One of: a Vitrine palette JSON; matugen's own
+# JSON ("matugen ... --json hex"); pywal's colors.json; or a CSS file defining --vitrine-*
+# or Material (--md-sys-color-*, --mat-sys-*, --gm3-sys-color-*) custom properties.
+# A .css, .scss or .less file is read as CSS, a .json file as JSON; anything else is JSON
+# when it starts with "{". A relative path is relative to this file.
 # file = "~/.config/vitrine/palette.json"
 
 # "auto" follows the palette (or the portal's light/dark preference).
@@ -188,7 +191,10 @@
 # domains = ["grafana.example.com"]
 
 # Extra sign-in hosts allowed in the app (SSO redirects and OAuth popups). Microsoft,
-# Google, Apple, Okta, Duo, OneLogin, Auth0 and Ping sign-in pages are always allowed.
+# Google, Apple, Duo and Ping sign-in hosts are always allowed. Okta, OneLogin, Auth0
+# and Entra B2C / External ID are allowed only as a tenant host, <tenant>.<suffix> with
+# exactly one label in front: acme.okta.com or acme.us.auth0.com, not www.okta.com or
+# login.acme.okta.com. List any other host of theirs (a custom sign-in domain) here.
 # auth-domains = ["sso.example.com"]
 
 # How the palette is mapped onto the site: "fluent" (Microsoft apps), "material"
@@ -217,8 +223,10 @@
 # "clipboard-read", "clipboard-sanitized-write", "fullscreen", "geolocation".
 # permissions = ["notifications", "clipboard-sanitized-write"]
 
-# A tray icon with the unread count (Waybar and other StatusNotifier hosts), and
-# closing the window hides it instead of quitting.
+# tray: a tray icon with the unread count (Waybar and other StatusNotifier hosts).
+# keep-alive: closing the window hides it to the tray instead of quitting. It needs
+# "tray = true" and a running tray host (a StatusNotifierWatcher, e.g. Waybar's "tray"
+# module); without one, closing quits.
 # tray = true
 # keep-alive = true
 

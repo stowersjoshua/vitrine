@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createLogger, isDebugEnv, sanitizeLogText } from '../src/main/log';
+import { envFlag } from '../src/core/env';
 
 const dirs: string[] = [];
 function tmp(): string {
@@ -70,6 +71,18 @@ describe('createLogger', () => {
     expect(isDebugEnv({ VITRINE_DEBUG: '1' })).toBe(true);
     expect(isDebugEnv({ VITRINE_DEBUG: '0' })).toBe(false);
     expect(isDebugEnv({})).toBe(false);
+  });
+
+  it('reads VITRINE_DEBUG like the CLI does (envFlag): "", 0, false, no and off are off', () => {
+    for (const v of ['', '0', 'false', 'FALSE', 'no', 'No', 'off', ' off ']) {
+      expect(isDebugEnv({ VITRINE_DEBUG: v }), JSON.stringify(v)).toBe(false);
+      expect(envFlag('VITRINE_DEBUG', { VITRINE_DEBUG: v }), JSON.stringify(v)).toBe(false);
+    }
+    for (const v of ['1', 'true', 'yes', 'on', 'verbose', '2']) {
+      expect(isDebugEnv({ VITRINE_DEBUG: v }), v).toBe(true);
+      expect(envFlag('VITRINE_DEBUG', { VITRINE_DEBUG: v }), v).toBe(true);
+    }
+    expect(envFlag('VITRINE_DEBUG', {})).toBe(false);
   });
 });
 

@@ -28,6 +28,7 @@ import { configDir, configFile, expandHome, niriConfigDir, type Env, type PathOp
 import { hostMatchesAny, LAB_APP_ID, VITRINE_SCHEME } from './links';
 import { compileBadgePattern } from './title';
 import { validateBindKey } from './bindkey';
+import { hasUnsafeChars, singleLine } from './text';
 import { DEFAULT_WAYBAR, formatPlaceholders, WAYBAR_PLACEHOLDERS } from './waybar';
 import { getPreset, PRESETS } from '../presets';
 
@@ -666,6 +667,23 @@ function baseApp(id: string): AppSpec {
 
 type OptionalStringField = 'inlineCss' | 'badgePattern' | 'icon' | 'description';
 
+/** Longest app name and description kept; longer ones are cut (with "…"). */
+export const APP_NAME_MAX = 64;
+export const APP_DESCRIPTION_MAX = 300;
+
+/**
+ * One line of plain text for a name or description that ends up in .desktop files, KDL
+ * comments, window titles and notifications: control characters and newlines become spaces,
+ * escape sequences and bidi controls go, whitespace collapses, and it is cut to `max`
+ * characters. Warns when that changed more than the surrounding whitespace.
+ */
+function cleanLine(ctx: Ctx, where: string, s: string, max: number): string {
+  const out = singleLine(s, max);
+  if (hasUnsafeChars(s)) ctx.warn(where, 'control characters or line breaks removed');
+  else if (Array.from(singleLine(s)).length > max) ctx.warn(where, `longer than ${max} characters; shortened`);
+  return out;
+}
+
 type Entries = ReturnType<Ctx['entries']>;
 
 /** Apply the user's `[apps.<id>]` entries onto `app` (mutates and returns it). */
@@ -690,7 +708,10 @@ function applyAppTable(ctx: Ctx, where: string, app: AppSpec, entries: Entries):
         break; // handled by buildConfig
       case 'name': {
         const s = ctx.nonEmpty(w, v);
-        if (s !== undefined) app.name = s;
+        if (s === undefined) break;
+        const name = cleanLine(ctx, w, s, APP_NAME_MAX);
+        if (name !== '') app.name = name;
+        else ctx.warn(w, 'has no visible characters; using the default name');
         break;
       }
       case 'url': {
@@ -779,7 +800,7 @@ function applyAppTable(ctx: Ctx, where: string, app: AppSpec, entries: Entries):
         });
         break;
       case 'description':
-        setOptional('description', w, v, (s) => s.trim());
+        setOptional('description', w, v, (s) => cleanLine(ctx, w, s, APP_DESCRIPTION_MAX) || undefined);
         break;
       case 'categories': {
         const list = ctx.stringList(w, v);
@@ -1210,8 +1231,11 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 #   "builtin"   always the "fallback" palette
 # source = "auto"
 
-# A Vitrine palette JSON, or a CSS file defining --vitrine-* or Material
-# (--md-sys-color-*) custom properties. Used when source = "file".
+# Palette file, used when source = "file". One of: a Vitrine palette JSON; matugen's own
+# JSON ("matugen ... --json hex"); pywal's colors.json; or a CSS file defining --vitrine-*
+# or Material (--md-sys-color-*, --mat-sys-*, --gm3-sys-color-*) custom properties.
+# A .css, .scss or .less file is read as CSS, a .json file as JSON; anything else is JSON
+# when it starts with "{". A relative path is relative to this file.
 # file = "~/.config/vitrine/palette.json"
 
 # "auto" follows the palette (or the portal's light/dark preference).
@@ -1361,7 +1385,10 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 # domains = ["grafana.example.com"]
 
 # Extra sign-in hosts allowed in the app (SSO redirects and OAuth popups). Microsoft,
-# Google, Apple, Okta, Duo, OneLogin, Auth0 and Ping sign-in pages are always allowed.
+# Google, Apple, Duo and Ping sign-in hosts are always allowed. Okta, OneLogin, Auth0
+# and Entra B2C / External ID are allowed only as a tenant host, <tenant>.<suffix> with
+# exactly one label in front: acme.okta.com or acme.us.auth0.com, not www.okta.com or
+# login.acme.okta.com. List any other host of theirs (a custom sign-in domain) here.
 # auth-domains = ["sso.example.com"]
 
 # How the palette is mapped onto the site: "fluent" (Microsoft apps), "material"
@@ -1390,8 +1417,10 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 # "clipboard-read", "clipboard-sanitized-write", "fullscreen", "geolocation".
 # permissions = ["notifications", "clipboard-sanitized-write"]
 
-# A tray icon with the unread count (Waybar and other StatusNotifier hosts), and
-# closing the window hides it instead of quitting.
+# tray: a tray icon with the unread count (Waybar and other StatusNotifier hosts).
+# keep-alive: closing the window hides it to the tray instead of quitting. It needs
+# "tray = true" and a running tray host (a StatusNotifierWatcher, e.g. Waybar's "tray"
+# module); without one, closing quits.
 # tray = true
 # keep-alive = true
 

@@ -15,7 +15,7 @@ import { appToToml, parseConfig } from '../src/core/config';
 import { decideLink, hostMatches, isAppOrigin, isAuthHost, isTenantAuthHost } from '../src/core/links';
 import { buildDraft, parseHtmlHead, parseManifest } from '../src/core/manifest';
 import { generateNiriKdl, kdlComment, stripKdlComments, validateBindKey } from '../src/core/niri';
-import { ensurePrivateDir, type PrivateDirFs } from '../src/core/paths';
+import { checkPrivateDir, ensurePrivateDir, type PrivateDirFs } from '../src/core/paths';
 import { singleLine, stripEscapeSequences, terminalSafe } from '../src/core/text';
 import { sanitizeCensus } from '../src/main/inspect';
 import {
@@ -456,6 +456,23 @@ describe('L1: the runtime directory must be private', () => {
     const r = ensurePrivateDir(dir, { fs: fakeFs(entry).fsx, uid: 1000 });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toMatch(why);
+  });
+
+  it('checkPrivateDir only looks: a missing directory is reported, not created', () => {
+    const { fsx, made } = fakeFs({});
+    const missing: PrivateDirFs = { ...fsx, lstatSync: () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); } };
+    expect(checkPrivateDir(dir, { fs: missing, uid: 1000 })).toMatchObject({ ok: false, missing: true });
+    expect(made).toEqual([]);
+  });
+
+  it('checkPrivateDir with forbiddenMode 0o022 (the control client) accepts 0755 but not group- or world-writable', () => {
+    const check = (mode: number, uid = 1000) => checkPrivateDir(dir, { fs: fakeFs({ exists: true, mode, uid }).fsx, uid: 1000, forbiddenMode: 0o022 });
+    expect(check(0o700)).toEqual({ ok: true });
+    expect(check(0o755)).toEqual({ ok: true });
+    expect(check(0o775)).toMatchObject({ ok: false, error: expect.stringMatching(/writable by other users \(mode 775\)/) });
+    expect(check(0o757)).toMatchObject({ ok: false, error: expect.stringMatching(/writable by other users/) });
+    expect(check(0o700, 1001)).toMatchObject({ ok: false, error: expect.stringMatching(/belongs to another user/) });
+    expect(checkPrivateDir(dir, { fs: fakeFs({ exists: true, link: true }).fsx, uid: 1000, forbiddenMode: 0o022 }).ok).toBe(false);
   });
 
   it('on the real filesystem: refuses 0755, accepts 0700, refuses a symlink', () => {

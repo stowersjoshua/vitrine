@@ -43,9 +43,10 @@ export const COMMON_AUTH_DOMAINS: readonly string[] = Object.freeze([
   'autologon.microsoftazuread-sso.com', // seamless SSO
   'mysignins.microsoft.com', // MFA "more information required" registration
   'account.activedirectory.windowsazure.com', // legacy MFA setup
+  'passwordreset.microsoftonline.com', // "Forgot my password" (self-service password reset)
   'login.microsoftonline.us', // GCC High / DoD
   'login.partner.microsoftonline.cn', // 21Vianet
-  // Google
+  // Google (plus accounts.google.<country>: GOOGLE_COUNTRY_DOMAINS below)
   'accounts.google.com',
   'accounts.youtube.com', // cookie hop during Google sign-in
   'gds.google.com', // sign-in interstitials (recovery info, passkey prompts)
@@ -89,6 +90,29 @@ export const TENANT_AUTH_SUFFIXES: readonly string[] = Object.freeze([
   'b2clogin.com', // Entra B2C
   'ciamlogin.com', // Entra External ID
 ]);
+
+/**
+ * Google's country domains (google.com/supported_domains, without google.com). After a Google
+ * sign-in the browser is redirected through `accounts.google.<country>/accounts/SetSID` (and
+ * accounts.youtube.com) to set the session cookie on the user's regional domain. Only the
+ * `accounts.` host of each is a sign-in host; `www.google.<country>` is not.
+ */
+export const GOOGLE_COUNTRY_DOMAINS: readonly string[] = Object.freeze(
+  `ad ae com.af com.ag al am co.ao com.ar as at com.au az ba com.bd be bf bg com.bh bi bj
+  com.bn com.bo com.br bs bt co.bw by com.bz ca cd cf cg ch ci co.ck cl cm cn com.co co.cr
+  com.cu cv com.cy cz de dj dk dm com.do dz com.ec ee com.eg es com.et fi com.fj fm fr ga ge
+  gg com.gh com.gi gl gm gr com.gt gy com.hk hn hr ht hu co.id ie co.il im co.in iq is it je
+  com.jm jo co.jp co.ke com.kh ki kg co.kr com.kw kz la com.lb li lk co.ls lt lu lv com.ly
+  co.ma md me mg mk ml com.mm mn com.mt mu mv mw com.mx com.my co.mz com.na com.ng com.ni ne
+  nl no com.np nr nu co.nz com.om com.pa com.pe com.pg com.ph com.pk pl pn com.pr ps pt
+  com.py com.qa ro ru rw com.sa com.sb sc se com.sg sh si sk com.sl sn so sm sr st com.sv td
+  tg co.th com.tj tl tm tn to com.tr tt com.tw co.tz com.ua co.ug co.uk com.uy co.uz com.vc
+  co.ve co.vi com.vn vu ws rs co.za co.zm co.zw cat`
+    .trim()
+    .split(/\s+/),
+);
+
+const GOOGLE_ACCOUNTS_HOSTS: ReadonlySet<string> = new Set(GOOGLE_COUNTRY_DOMAINS.map((d) => `accounts.google.${d}`));
 
 /** Is `host` exactly `<one label>.<suffix>` for a {@link TENANT_AUTH_SUFFIXES} entry? */
 export function isTenantAuthHost(host: string): boolean {
@@ -184,9 +208,17 @@ export function hostMatchesAny(host: string, patterns: readonly string[]): boole
   return patterns.some((p) => hostMatches(host, p));
 }
 
-/** Is `host` an identity provider for this app (its auth-domains, the common list, or a tenant host)? */
+/**
+ * Is `host` an identity provider for this app (its auth-domains, the common list, a tenant
+ * host, or a Google country accounts host)?
+ */
 export function isAuthHost(host: string, app?: Pick<AppSpec, 'authDomains'>): boolean {
-  return hostMatchesAny(host, app?.authDomains ?? []) || hostMatchesAny(host, COMMON_AUTH_DOMAINS) || isTenantAuthHost(host);
+  return (
+    hostMatchesAny(host, app?.authDomains ?? []) ||
+    hostMatchesAny(host, COMMON_AUTH_DOMAINS) ||
+    isTenantAuthHost(host) ||
+    GOOGLE_ACCOUNTS_HOSTS.has(normalizeHost(host))
+  );
 }
 
 function parse(url: string | URL): URL | null {

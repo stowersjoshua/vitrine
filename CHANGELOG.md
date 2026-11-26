@@ -57,7 +57,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cross-origin iframes get only full screen and clipboard writes; sign-in pages, other sites
   and the About window get nothing. Screen-share requests are checked the same way.
 - **Bounded sign-in leniency.** Off-list hosts reached during a sign-in stay in the window for
-  at most 6 pages or 10 minutes. `data:` documents are blocked; `blob:` and `about:blank`
+  at most 6 pages, and only while there was a click or key press in the window in the last
+  10 minutes. `data:` documents are blocked; `blob:` and `about:blank`
   popups need an app-origin opener. Self-service IdPs (Okta, OneLogin, Auth0, B2C, External
   ID) match only `<tenant>.<suffix>`. Popup titles start with the page's host.
 - **The bridge exists only on app origins** (and `vitrine:` pages), and main re-checks the
@@ -85,6 +86,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Sign-in through the hardened link policy** (replayed in `test/sso-flows.test.ts`: Outlook,
+  Teams, Google Messages, Gmail and Calendar, with ADFS, Okta, Duo, personal-account, MFA
+  registration, popup and iframe variants). A federated sign-in page (ADFS, Okta on a company
+  domain) is no longer sent to the browser when you get to it more than 10 minutes after it
+  loaded: the leniency's time limit now restarts with each click or key press in the window
+  (the 6-page limit is unchanged). Microsoft's "Forgot my password"
+  (`passwordreset.microsoftonline.com`) stays in the app instead of opening in the browser as
+  a popup, or being cut off after 6 pages. Google's `accounts.google.<country>` cookie hops
+  are known sign-in hosts.
 - **First run.** `npm ci` downloads the Electron binary, through Vitrine's own `postinstall`
   (Electron 45's package doesn't), and `engines.node` is `>=22.12`, as Electron 45 requires.
   From a keybind or launcher, a missing binary is reported instead of downloaded silently.

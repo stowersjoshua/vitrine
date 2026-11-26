@@ -208,8 +208,10 @@ browser.
 
 These identity providers are allowed in every app, both as redirects in the window and as
 popups: Microsoft Entra ID and Microsoft accounts (including the US government and 21Vianet
-clouds, Azure AD B2C and External ID), Google, Apple, Okta, Duo, OneLogin, Auth0, Ping
-Identity, JumpCloud, CyberArk Identity and RSA SecurID. The list holds only hosts that serve
+clouds, Azure AD B2C and External ID, MFA registration and self-service password reset),
+Google (including the `accounts.google.<country>` hosts a Google sign-in passes through to
+set its cookies), Apple, Okta, Duo, OneLogin, Auth0, Ping Identity, JumpCloud, CyberArk
+Identity and RSA SecurID. The list holds only hosts that serve
 nothing but sign-in pages; a general-purpose site there would make ordinary links to it open
 inside the app. Platforms where anyone can open a tenant (Okta, OneLogin, Auth0, B2C and
 External ID) match only in their tenant shape, such as `acme.okta.com` or `acme.us.auth0.com`.
@@ -217,8 +219,11 @@ External ID) match only in their tenant shape, such as `acme.okta.com` or `acme.
 A company identity provider (ADFS, Keycloak, `sso.example.com`) goes in the app's
 `auth-domains`. Federated sign-in also works without it: once the window is on a sign-in page,
 https redirects stay in the window until they land back on one of the app's domains, for at
-most 6 pages on hosts that are neither the app's nor a known sign-in host, and at most 10
-minutes. If your sign-in needs more, list the hosts in `auth-domains`.
+most 6 pages on hosts that are neither the app's nor a known sign-in host, and until 10 minutes
+pass with no click or key press in the window. A sign-in page left open (the app started at
+login, you got to it an hour later) still works once you type into it; a page nobody touches
+can't keep the leniency alive. If your sign-in needs more pages, list the hosts in
+`auth-domains`.
 
 Sign-in pages, and anything they redirect to, are not the app: they get no permissions (no
 camera, microphone, clipboard or screen sharing) and no notifications.

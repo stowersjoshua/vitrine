@@ -106,10 +106,12 @@ short:
   → back) works without listing every host, https navigations stay in the window while it is
   in a sign-in flow. Because an identity provider will also redirect to whatever address an
   OAuth client registered, including an attacker's, the flow ends when the window lands on
-  the app's domains, after 6 pages on hosts that are neither the app's nor a known sign-in
-  host, or 10 minutes after it began; bouncing through the identity provider again doesn't
-  reset it. Pages reached this way are not the app: no bridge, no notifications, no
-  permissions.
+  the app's domains, or after 6 pages on hosts that are neither the app's nor a known sign-in
+  host; bouncing through the identity provider again doesn't reset that count. It also lapses
+  10 minutes after it began unless you click or type in the window (input the page can't
+  fake), so a sign-in page left open still works when you come back to it, but one nobody
+  touches doesn't keep the leniency. Pages reached this way are not the app: no bridge, no
+  notifications, no permissions.
 - **`blob:`, `about:blank`:** only a `blob:` URL created by one of the app's origins stays in
   the app. An `about:blank` or `blob:` popup takes its opener's origin, so it is closed at
   once unless the frame that opened it is on one of the app's domains: a third-party iframe

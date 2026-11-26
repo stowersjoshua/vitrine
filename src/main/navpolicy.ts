@@ -15,8 +15,10 @@
  *    browser. Because an IdP will also redirect to whatever `redirect_uri` an OAuth client
  *    registered (including an attacker's), the leniency is bounded: it ends on the app's
  *    domains, after {@link AUTH_FLOW_LIMITS}.maxOffListPages pages on unlisted hosts, or
- *    {@link AUTH_FLOW_LIMITS}.ttlMs after the flow began. Pages reached this way are not app
- *    origins: they get no bridge and no permissions.
+ *    {@link AUTH_FLOW_LIMITS}.ttlMs after the flow began or the user last clicked or typed in
+ *    the window, whichever is later (so a sign-in page left open overnight still works once
+ *    you use it, but one nobody touches can't keep the leniency alive). Pages reached this way
+ *    are not app origins: they get no bridge and no permissions.
  *
  * 3. **Permissions.** {@link decidePermission}: only the app's own origins, only in the main
  *    window (popups on the app's origins get a few harmless ones), never identity providers.
@@ -67,7 +69,11 @@ export function decideNavigation(input: NavigationInput): LinkDecision {
 export const AUTH_FLOW_LIMITS = Object.freeze({
   /** Pages on hosts that are neither the app's nor an identity provider, per flow. */
   maxOffListPages: 6,
-  /** A flow ends this long after it began, wherever the window is. */
+  /**
+   * A flow lapses this long after it began, or after the last click, key press or tap in the
+   * window if that came later. Input revives a lapsed flow (within the page budget); a known
+   * identity provider reached after a lapse begins a new flow.
+   */
   ttlMs: 10 * 60_000,
 });
 
@@ -80,7 +86,7 @@ export interface AuthFlowOptions {
 /**
  * Tracks whether a window is in a sign-in flow. Feed it main-frame events:
  * `start` (did-start-navigation, cross-document), `redirect` (will-redirect, after allowing
- * it) and `commit` (did-navigate).
+ * it) and `commit` (did-navigate), and `touch` on user input (a click, key press or tap).
  */
 export class AuthFlowTracker {
   /** The committed main-frame document is part of a sign-in flow (an IdP, or a host reached from one). */
@@ -89,6 +95,8 @@ export class AuthFlowTracker {
   private chain = false;
   /** When the current flow began (0: no flow). */
   private startedAt = 0;
+  /** Last click, key press or tap in the window (0: none). */
+  private lastInput = 0;
   /** Pages committed on unlisted hosts during this flow. */
   private offList = 0;
   private readonly maxOffList: number;
@@ -107,11 +115,21 @@ export class AuthFlowTracker {
   /** In a flow, and the flow is still within its time and page budget. */
   get active(): boolean {
     if (!(this.onIdp || this.chain)) return false;
-    if (this.startedAt !== 0 && this.now() - this.startedAt > this.ttlMs) {
-      this.end();
-      return false;
-    }
+    if (this.lapsed()) return false;
     return this.offList < this.maxOffList;
+  }
+
+  /**
+   * The user clicked, typed or tapped in the window. A sign-in page in use doesn't time out:
+   * the clock restarts (the page budget doesn't). Only real input reaches this, never the page.
+   */
+  touch(): void {
+    this.lastInput = this.now();
+  }
+
+  /** More than ttlMs since the flow began, and since the last input. */
+  private lapsed(): boolean {
+    return this.startedAt !== 0 && this.now() - Math.max(this.startedAt, this.lastInput) > this.ttlMs;
   }
 
   private end(): void {
@@ -121,8 +139,12 @@ export class AuthFlowTracker {
     this.offList = 0;
   }
 
+  /** On a known identity provider: continue the flow, or begin a new one if there is none or it lapsed. */
   private enter(): void {
-    if (this.startedAt === 0) this.startedAt = this.now();
+    if (this.startedAt === 0 || this.lapsed()) {
+      this.startedAt = this.now();
+      this.offList = 0;
+    }
   }
 
   private isIdp(url: string): boolean {
@@ -131,8 +153,9 @@ export class AuthFlowTracker {
   }
 
   start(url: string): void {
-    this.chain = this.onIdp || this.isIdp(url);
-    if (this.chain) this.enter();
+    const idp = this.isIdp(url);
+    this.chain = this.onIdp || idp;
+    if (idp) this.enter();
   }
 
   redirect(url: string): void {

@@ -212,6 +212,10 @@ export function attachNavigation(ctx: AppContext, wc: WebContents, role: WindowR
     decideNavigation({ url, kind, app: ctx.spec, currentUrl: currentUrl(), inAuthFlow: auth.active });
 
   trackActivation(wc);
+  // A sign-in page the user is typing into doesn't time out (navpolicy.ts AuthFlowTracker).
+  wc.on('input-event', (_event, input) => {
+    if (ACTIVATING_INPUT.has(input.type)) auth.touch();
+  });
   if (role === 'popup') showOriginInTitle(wc);
 
   wc.setWindowOpenHandler((details) => {

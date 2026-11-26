@@ -1,0 +1,392 @@
+/*
+ * Shared styles for Vitrine's bundled pages (vitrine://app/…): offline.html and about.html.
+ *
+ * Colours come from the --vitrine-* variables Vitrine injects on :root, with the brand palette as a
+ * fallback so the pages also look right in a plain browser. html and body stay transparent: the
+ * window is transparent and Vitrine paints the glass. pages.js adds html.standalone when
+ * --vitrine-opacity does not resolve, and only then do we paint a wallpaper behind the glass.
+ */
+
+:root {
+  --fb-primary: #8c9bff;
+  --fb-on-primary: #0d0f27;
+  --fb-secondary: #3fe0c9;
+  --fb-tertiary: #d57cf5;
+  --fb-secondary-container: #23285a;
+  --fb-on-secondary-container: #dfe2ff;
+  --fb-surface: #0d0f27;
+  --fb-on-surface: #f3f5ff;
+  --fb-on-surface-variant: #aeb4d8;
+  --fb-surface-container-high: #1d2152;
+  --fb-surface-container-highest: #272c63;
+  --fb-outline: #7c82aa;
+  --fb-outline-variant: #3b4070;
+  --fb-error: #ffb4ab;
+  --fb-shadow: #000000;
+  --fb-glass-0: rgba(13, 15, 39, 0.42);
+  --fb-glass-1: rgba(17, 19, 50, 0.56);
+  --fb-glass-2: rgba(22, 26, 61, 0.68);
+  --fb-glass-3: rgba(29, 33, 82, 0.88);
+  --fb-rim: rgba(255, 255, 255, 0.07);
+  --fb-wall-base: #07081a;
+  --fb-wall:
+    radial-gradient(70% 80% at 0% 100%, rgba(63, 224, 201, 0.5), transparent 70%),
+    radial-gradient(60% 60% at 55% 40%, rgba(140, 155, 255, 0.3), transparent 72%),
+    radial-gradient(70% 80% at 100% 0%, rgba(213, 124, 245, 0.5), transparent 70%),
+    linear-gradient(160deg, #1d2152 0%, #0d0f27 55%, #07081a 100%);
+
+  --pg-primary: var(--vitrine-primary, var(--fb-primary));
+  --pg-on-primary: var(--vitrine-on-primary, var(--fb-on-primary));
+  --pg-secondary: var(--vitrine-secondary, var(--fb-secondary));
+  --pg-tertiary: var(--vitrine-tertiary, var(--fb-tertiary));
+  --pg-secondary-container: var(--vitrine-secondary-container, var(--fb-secondary-container));
+  --pg-on-secondary-container: var(--vitrine-on-secondary-container, var(--fb-on-secondary-container));
+  --pg-surface: var(--vitrine-surface, var(--fb-surface));
+  --pg-on-surface: var(--vitrine-on-surface, var(--fb-on-surface));
+  --pg-on-surface-variant: var(--vitrine-on-surface-variant, var(--fb-on-surface-variant));
+  --pg-surface-container-high: var(--vitrine-surface-container-high, var(--fb-surface-container-high));
+  --pg-surface-container-highest: var(--vitrine-surface-container-highest, var(--fb-surface-container-highest));
+  --pg-outline: var(--vitrine-outline, var(--fb-outline));
+  --pg-outline-variant: var(--vitrine-outline-variant, var(--fb-outline-variant));
+  --pg-error: var(--vitrine-error, var(--fb-error));
+  --pg-shadow: var(--vitrine-shadow, var(--fb-shadow));
+  --pg-glass-1: var(--vitrine-glass-1, var(--fb-glass-1));
+  --pg-glass-2: var(--vitrine-glass-2, var(--fb-glass-2));
+  --pg-glass-3: var(--vitrine-glass-3, var(--fb-glass-3));
+  --pg-radius: var(--vitrine-radius, 14px);
+  --pg-font: var(--vitrine-font, Inter, 'InterVariable', 'Segoe UI', system-ui, sans-serif);
+  --pg-mono: var(--vitrine-mono-font, 'JetBrains Mono', Iosevka, ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace);
+  --pg-line: color-mix(in srgb, var(--pg-outline-variant) 62%, transparent);
+  --pg-tint: color-mix(in srgb, var(--pg-on-surface) 6%, transparent);
+  --pg-rim: var(--fb-rim);
+  --pg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --fb-primary: #5563e0;
+    --fb-on-primary: #ffffff;
+    --fb-secondary: #0e7f71;
+    --fb-tertiary: #a23fd0;
+    --fb-secondary-container: #dde1fb;
+    --fb-on-secondary-container: #1a2160;
+    --fb-surface: #fbfbff;
+    --fb-on-surface: #14162e;
+    --fb-on-surface-variant: #575d82;
+    --fb-surface-container-high: #e7eaf6;
+    --fb-surface-container-highest: #e0e4f2;
+    --fb-outline: #757a9e;
+    --fb-outline-variant: #c6c9de;
+    --fb-error: #ba1a1a;
+    --fb-glass-0: rgba(251, 251, 255, 0.4);
+    --fb-glass-1: rgba(245, 246, 252, 0.56);
+    --fb-glass-2: rgba(255, 255, 255, 0.68);
+    --fb-glass-3: rgba(255, 255, 255, 0.9);
+    --fb-rim: rgba(255, 255, 255, 0.55);
+    --fb-wall-base: #eef1fa;
+    --fb-wall:
+      radial-gradient(70% 80% at 0% 100%, rgba(44, 205, 182, 0.4), transparent 70%),
+      radial-gradient(60% 60% at 55% 40%, rgba(126, 141, 250, 0.24), transparent 72%),
+      radial-gradient(70% 80% at 100% 0%, rgba(200, 108, 235, 0.36), transparent 70%),
+      linear-gradient(160deg, #f7f8fe 0%, #eef1fa 60%, #e4e8f6 100%);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: transparent;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  font-family: var(--pg-font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--pg-on-surface);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Not under Vitrine: a soft wallpaper. The var() wrapper turns it off by itself once Vitrine's variables exist. */
+html.standalone {
+  color-scheme: dark;
+  background-color: var(--vitrine-opacity, var(--fb-wall-base));
+  background-image: var(--vitrine-opacity, var(--fb-wall));
+  background-attachment: fixed;
+}
+html.standalone body { background-color: var(--vitrine-opacity, var(--fb-glass-0)); }
+html.standalone .glass { -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3); }
+@media (prefers-color-scheme: light) {
+  html.standalone { color-scheme: light; }
+}
+
+.glass {
+  background: var(--pg-glass-2);
+  border: 1px solid var(--pg-line);
+  box-shadow:
+    inset 0 1px 0 var(--pg-rim),
+    0 28px 60px -32px color-mix(in srgb, var(--pg-shadow) 60%, transparent);
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.ico {
+  width: 18px; height: 18px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px 0 16px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s var(--pg-ease), box-shadow 0.16s var(--pg-ease), transform 0.12s var(--pg-ease);
+}
+.btn[hidden] { display: none; }
+.btn:active { transform: scale(0.97); }
+.btn:focus-visible { outline: 2px solid var(--pg-primary); outline-offset: 3px; }
+.btn--primary {
+  background: var(--pg-primary);
+  color: var(--pg-on-primary);
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--pg-primary) 70%, transparent);
+}
+.btn--primary:hover { background-image: linear-gradient(color-mix(in srgb, var(--pg-on-primary) 10%, transparent), color-mix(in srgb, var(--pg-on-primary) 10%, transparent)); }
+.btn--tonal {
+  background: var(--pg-secondary-container);
+  color: var(--pg-on-secondary-container);
+}
+.btn--tonal:hover { background-image: linear-gradient(color-mix(in srgb, var(--pg-on-secondary-container) 8%, transparent), color-mix(in srgb, var(--pg-on-secondary-container) 8%, transparent)); }
+
+.mono { font-family: var(--pg-mono); }
+
+.page-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 18px 16px 22px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--pg-on-surface-variant);
+}
+.page-foot svg { width: 14px; height: 14px; }
+
+@keyframes pg-rise { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
+
+/* ------------------------------------------------------------------ */
+/* offline.html                                                         */
+/* ------------------------------------------------------------------ */
+
+.offline {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px 0;
+}
+.offline-card {
+  width: min(100%, 460px);
+  padding: 30px 32px 30px;
+  border-radius: calc(var(--pg-radius) + 10px);
+  text-align: center;
+  animation: pg-rise 0.5s var(--pg-ease) both;
+}
+.offline-art { display: block; width: 184px; height: auto; margin: -4px auto 10px; }
+.vitrine-offline { color: color-mix(in srgb, var(--pg-on-surface) 80%, transparent); overflow: visible; }
+.vitrine-offline .accent { fill: var(--pg-primary); }
+.vitrine-offline .accent-line { stroke: var(--pg-primary); }
+.vitrine-offline .zz { animation: pg-snore 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 0 100%; }
+.vitrine-offline .cloud { animation: pg-breathe 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes pg-snore {
+  0%, 100% { opacity: 0.35; transform: translate(0, 2px) scale(0.92); }
+  50% { opacity: 1; transform: translate(2px, -3px) scale(1); }
+}
+@keyframes pg-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025, 1.04); }
+}
+
+.offline-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.offline-desc {
+  margin: 8px auto 0;
+  max-width: 36ch;
+  color: var(--pg-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.offline-detail {
+  display: inline-block;
+  max-width: 100%;
+  margin: 12px 0 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--pg-tint);
+  color: var(--pg-on-surface-variant);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.offline-detail.is-code { font-family: var(--pg-mono); font-size: 11.5px; }
+.offline-detail[hidden] { display: none; }
+
+.retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 20px 0 0;
+  padding: 6px 14px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--pg-line);
+  background: var(--pg-tint);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pg-on-surface);
+}
+.retry[hidden] { display: none; }
+.retry-ring { width: 20px; height: 20px; transform: rotate(-90deg); }
+.retry-ring circle { fill: none; stroke-width: 2.4; }
+.retry-ring .track { stroke: color-mix(in srgb, var(--pg-on-surface) 16%, transparent); }
+.retry-ring .bar { stroke: var(--pg-primary); stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
+.retry.is-waiting .retry-ring .bar { stroke-dashoffset: 40; animation: pg-spin 1.6s linear infinite; transform-origin: 50% 50%; }
+.retry.is-busy .retry-ring .bar { animation: pg-spin 0.9s linear infinite; transform-origin: 50% 50%; }
+@keyframes pg-spin { to { transform: rotate(360deg); } }
+
+.offline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+@media (max-width: 380px) {
+  .offline-card { padding: 24px 18px; }
+  .offline-art { width: 150px; }
+  .offline-title { font-size: 20px; }
+}
+
+/* ------------------------------------------------------------------ */
+/* about.html                                                           */
+/* ------------------------------------------------------------------ */
+
+.about {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 32px 28px 28px;
+  text-align: center;
+  animation: pg-rise 0.5s var(--pg-ease) both;
+}
+.about-lockup { display: block; width: 216px; height: auto; margin: 0 auto; }
+.about-tagline {
+  margin: -6px 0 0;
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: var(--pg-on-surface-variant);
+}
+.about-card {
+  width: 100%;
+  max-width: 340px;
+  border-radius: calc(var(--pg-radius) + 4px);
+  overflow: hidden;
+  text-align: left;
+}
+.about-versions { margin: 0; padding: 6px 0; }
+.about-versions > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 7px 16px;
+}
+.about-versions > div[hidden] { display: none; }
+.about-versions dt { color: var(--pg-on-surface-variant); font-size: 13px; }
+.about-versions dd { margin: 0; font-family: var(--pg-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; user-select: text; }
+.about-versions .is-app dd { font-family: inherit; font-size: 15px; font-weight: 680; letter-spacing: -0.01em; }
+.about-versions .is-name dd { font-family: inherit; font-size: 13px; font-weight: 600; }
+
+.about-palette {
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--pg-line);
+}
+.strip {
+  display: flex;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--pg-line);
+}
+.strip span { flex: 1; transition: background-color 0.4s var(--pg-ease); }
+.strip span:nth-child(1) { background-color: var(--pg-secondary); }
+.strip span:nth-child(2) { background-color: var(--pg-primary); }
+.strip span:nth-child(3) { background-color: var(--pg-tertiary); }
+.strip span:nth-child(4) { background-color: var(--pg-secondary-container); }
+.strip span:nth-child(5) { background-color: var(--pg-surface-container-highest); }
+.strip span:nth-child(6) { background-color: var(--pg-surface-container-high); }
+.strip span:nth-child(7) { background-color: var(--pg-surface); }
+.strip-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--pg-on-surface-variant);
+}
+.strip-caption b { color: var(--pg-on-surface); font-weight: 620; }
+
+.about-links {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--pg-on-surface-variant);
+}
+.about-links .mono {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--pg-on-surface);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.about-legal { margin: 0; font-size: 12px; color: var(--pg-on-surface-variant); }
+
+@media (max-height: 520px) {
+  .about { gap: 12px; padding-top: 20px; }
+  .about-lockup { width: 180px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 1ms !important;
+  }
+  .vitrine-offline .zz, .vitrine-offline .cloud, .retry-ring .bar { animation: none !important; }
+}

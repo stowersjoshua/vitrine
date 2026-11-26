@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About Vitrine</title>
+<link rel="icon" href="vitrine://brand/logo-small.svg">
+<link rel="stylesheet" href="pages.css">
+<script src="pages.js" defer></script>
+<script src="about.js" defer></script>
+</head>
+<!-- vitrine://app/about.html?version=<version>&electron=<version>&chrome=<version>&app=<name>  (v= is accepted for version too) -->
+<body>
+<main class="about">
+  <h1 class="sr-only">About Vitrine</h1>
+  <img class="about-lockup" id="about-lockup" src="vitrine://brand/lockup-dark.svg" width="216" height="56" alt="Vitrine">
+  <p class="about-tagline">Web apps, behind glass.</p>
+
+  <section class="about-card glass" aria-label="Version and palette">
+    <dl class="about-versions">
+      <div class="is-app"><dt>Version</dt><dd id="v-app">development build</dd></div>
+      <div class="is-name" id="row-for" hidden><dt>App</dt><dd id="v-for"></dd></div>
+      <div id="row-electron" hidden><dt>Electron</dt><dd id="v-electron"></dd></div>
+      <div id="row-chrome" hidden><dt>Chromium</dt><dd id="v-chrome"></dd></div>
+    </dl>
+    <div class="about-palette">
+      <div class="strip" role="img" aria-label="Swatches of the current palette">
+        <span title="secondary"></span>
+        <span title="primary"></span>
+        <span title="tertiary"></span>
+        <span title="secondary-container"></span>
+        <span title="surface-container-highest"></span>
+        <span title="surface-container-high"></span>
+        <span title="surface"></span>
+      </div>
+      <p class="strip-caption"><span id="palette-name">Brand palette</span><span id="palette-glass"></span></p>
+    </div>
+  </section>
+
+  <p class="about-links">Source code<span class="mono">https://github.com/stowersjoshua/vitrine</span></p>
+  <p class="about-legal">Released under the MIT License.</p>
+</main>
+</body>
+</html>

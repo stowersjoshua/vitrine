@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can’t connect · Vitrine</title>
+<link rel="icon" href="vitrine://brand/logo-small.svg">
+<link rel="stylesheet" href="pages.css">
+<script src="pages.js" defer></script>
+<script src="offline.js" defer></script>
+</head>
+<!--
+  Vitrine's load-failure page: vitrine://app/offline.html?url=…&code=…&desc=…&app=…
+    url   the page that failed (only http/https is retried)
+    code  Chromium net error code, e.g. -105
+    desc  Chromium error description, e.g. ERR_NAME_NOT_RESOLVED
+    app   the app's display name
+-->
+<body>
+<main class="offline">
+  <section class="offline-card glass" aria-labelledby="offline-title" aria-describedby="offline-desc">
+    <!-- assets/brand/offline.svg, inlined so currentColor and the accent classes pick up the palette.
+         Only change: the cloud is grouped and the z's are tagged so they can breathe. -->
+    <svg class="offline-art vitrine-offline" xmlns="http://www.w3.org/2000/svg" width="200" height="160" viewBox="0 0 200 160" role="img" aria-label="A sleepy cloud in a glass case">
+      <ellipse cx="100" cy="147" rx="72" ry="5" fill="currentColor" opacity=".1"/>
+      <rect x="46" y="125" width="108" height="19" rx="5" fill="currentColor" opacity=".18"/>
+      <rect x="38" y="117" width="124" height="10" rx="5" fill="currentColor" opacity=".34"/>
+      <rect x="51" y="32" width="98" height="85" rx="9" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-opacity=".8" stroke-width="3"/>
+      <rect x="44" y="23" width="112" height="10" rx="5" fill="currentColor" opacity=".34"/>
+      <g class="cloud">
+        <path class="accent" d="M78 103H121A13 13 0 0 0 124 77.4A19 19 0 0 0 88.4 71.6A16 16 0 0 0 78 103Z" fill="#8C9BFF" fill-opacity=".22"/>
+        <path class="accent-line" d="M78 103H121A13 13 0 0 0 124 77.4A19 19 0 0 0 88.4 71.6A16 16 0 0 0 78 103Z" stroke="#8C9BFF" stroke-width="3" stroke-linejoin="round" fill="none"/>
+        <path class="accent-line" d="M89 88q4 4 8 0M105 88q4 4 8 0M98.5 95.5q2.5 2 5 0" stroke="#8C9BFF" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      </g>
+      <path class="accent-line zz" d="M123 55h7l-7 8h7M134 42h10l-10 11h10" stroke="#8C9BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M60 70L82 48M60 84L68 76" stroke="currentColor" stroke-opacity=".3" stroke-width="3" stroke-linecap="round" fill="none"/>
+    </svg>
+
+    <h1 class="offline-title" id="offline-title">This app can’t be reached</h1>
+    <p class="offline-desc" id="offline-desc">Vitrine couldn’t load the page. Check your connection; Vitrine will keep trying.</p>
+    <p class="offline-detail" id="offline-detail" hidden></p>
+
+    <div>
+      <p class="retry" id="retry-status" aria-hidden="true" hidden>
+        <svg class="retry-ring" viewBox="0 0 20 20" aria-hidden="true">
+          <circle class="track" cx="10" cy="10" r="8"/>
+          <circle class="bar" id="retry-bar" cx="10" cy="10" r="8" stroke-dasharray="50.27" stroke-dashoffset="50.27"/>
+        </svg>
+        <span id="retry-text">Retrying soon</span>
+      </p>
+    </div>
+    <p class="sr-only" id="retry-live" role="status" aria-live="polite"></p>
+
+    <div class="offline-actions">
+      <button class="btn btn--primary" id="retry-now" type="button" hidden>
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.76-4.24"/><path d="M16.2 3.8v3.4h-3.4"/></svg>
+        Retry now
+      </button>
+      <button class="btn btn--tonal" id="open-browser" type="button" hidden>
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M11 4h5v5M16 4l-7 7"/><path d="M14 11.5V15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5"/></svg>
+        Open in browser
+      </button>
+    </div>
+  </section>
+</main>
+
+<footer class="page-foot">
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M15.7 8L15.69 10.35L15.67 11.18L15.64 11.78L15.58 12.28L15.52 12.7L15.44 13.07L15.34 13.4L15.23 13.7L15.11 13.96L14.96 14.21L14.8 14.42L14.62 14.62L14.42 14.8L14.21 14.96L13.96 15.11L13.7 15.23L13.4 15.34L13.07 15.44L12.7 15.52L12.28 15.58L11.78 15.64L11.18 15.67L10.35 15.69L8 15.7L5.65 15.69L4.82 15.67L4.22 15.64L3.72 15.58L3.3 15.52L2.93 15.44L2.6 15.34L2.3 15.23L2.04 15.11L1.79 14.96L1.58 14.8L1.38 14.62L1.2 14.42L1.04 14.21L0.89 13.96L0.77 13.7L0.66 13.4L0.56 13.07L0.48 12.7L0.42 12.28L0.36 11.78L0.33 11.18L0.31 10.35L0.3 8L0.31 5.65L0.33 4.82L0.36 4.22L0.42 3.72L0.48 3.3L0.56 2.93L0.66 2.6L0.77 2.3L0.89 2.04L1.04 1.79L1.2 1.58L1.38 1.38L1.58 1.2L1.79 1.04L2.04 0.89L2.3 0.77L2.6 0.66L2.93 0.56L3.3 0.48L3.72 0.42L4.22 0.36L4.82 0.33L5.65 0.31L8 0.3L10.35 0.31L11.18 0.33L11.78 0.36L12.28 0.42L12.7 0.48L13.07 0.56L13.4 0.66L13.7 0.77L13.96 0.89L14.21 1.04L14.42 1.2L14.62 1.38L14.8 1.58L14.96 1.79L15.11 2.04L15.23 2.3L15.34 2.6L15.44 2.93L15.52 3.3L15.58 3.72L15.64 4.22L15.67 4.82L15.69 5.65ZM2.94 4.13Q2.85 3.9 3.1 3.9L6.3 3.9Q6.55 3.9 6.64 4.13L7.91 7.36Q8 7.59 8.09 7.36L9.36 4.13Q9.45 3.9 9.7 3.9L12.9 3.9Q13.15 3.9 13.06 4.13L9.94 12.07Q9.85 12.3 9.6 12.3L6.4 12.3Q6.15 12.3 6.06 12.07Z" fill="currentColor" fill-rule="evenodd"/></svg>
+  Vitrine
+</footer>
+</body>
+</html>

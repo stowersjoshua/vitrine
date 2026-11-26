@@ -917,8 +917,20 @@ code, kbd { font-family: var(--lab-mono); }
 }
 .mail-msg-head { display: flex; align-items: flex-start; gap: 12px; }
 .mail-msg-who { flex: 1; min-width: 0; }
-.mail-msg-from { font-weight: var(--fontWeightSemibold); overflow-wrap: anywhere; }
-.mail-msg-from span { font-weight: var(--fontWeightRegular); color: var(--colorNeutralForeground3); }
+/* The name wraps between words; the address stays one unit: it moves to its own line when it
+   doesn't fit after the name, and is truncated with an ellipsis when even that line is too
+   narrow, instead of breaking mid-word. */
+.mail-msg-from { font-weight: var(--fontWeightSemibold); overflow-wrap: break-word; }
+.mail-msg-from span {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: var(--fontWeightRegular);
+  color: var(--colorNeutralForeground3);
+}
 .mail-msg-to { font-size: var(--fontSizeBase200); line-height: var(--lineHeightBase200); color: var(--colorNeutralForeground3); margin-top: 2px; }
 .mail-msg-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .mail-msg-time { font-size: var(--fontSizeBase200); color: var(--colorNeutralForeground3); white-space: nowrap; }

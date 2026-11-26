@@ -73,9 +73,54 @@
 # blur = true
 # xray = true
 
-# Where the rules are written; add  include "vitrine.kdl"  to ~/.config/niri/config.kdl.
+# Where the rules are written. "vitrine niri --write" prints the line to add to
+# ~/.config/niri/config.kdl; for the default path (niri 26.04 or newer) it is
+#   include optional=true "vitrine.kdl"
 # A relative path is relative to the niri config directory.
 # rules-file = "~/.config/niri/vitrine.kdl"
+
+
+# =============================================================================
+# Waybar: the custom module printed by "vitrine waybar"
+# =============================================================================
+#
+# docs/integrations/waybar/README.md has a module to paste into your Waybar config.
+
+# [waybar]
+
+# Module text while something is unread. Placeholders: {total} (all unread),
+# {apps} (glyph and count for each app with unread, e.g. "✉3 💬2") and
+# {<app id>} (one app's count, e.g. {outlook}). Pango markup is allowed.
+# format = "{apps}"
+
+# Module text when nothing is unread, same placeholders. "" hides the module.
+# format-idle = ""
+
+# Glyphs for {apps}, by app id. Built-in apps have a default glyph; other apps
+# use the first letter of their name.
+# icons = { outlook = "✉", teams = "💬", google-messages = "📱" }
+
+
+# =============================================================================
+# Profiles: sets of apps for "vitrine up <name>" and "vitrine down <name>"
+# =============================================================================
+#
+# "vitrine up work" starts the apps of [profiles.work] that aren't running yet and
+# leaves running ones alone; "vitrine down work" quits them. "vitrine up" on its own
+# uses the profile named "default". To start a profile when niri starts, copy its
+# commented-out spawn-at-startup line from the file "vitrine niri --write" writes
+# into ~/.config/niri/config.kdl.
+
+# [profiles.work]
+
+# Apps to start, in this order.
+# apps = ["outlook", "teams", "google-messages"]
+
+# Pause between two launches, in milliseconds.
+# delay-ms = 400
+
+# App to focus once every window is up.
+# focus = "outlook"
 
 
 # =============================================================================
@@ -147,7 +192,8 @@
 # adapter = "generic"
 
 # Your own CSS files (injected after the adapter CSS) and inline CSS (injected last).
-# Relative paths are relative to this file.
+# Relative paths are relative to this file. Local files only: URLs are ignored, since
+# remote CSS would be a security and privacy risk.
 # css = ["~/.config/vitrine/grafana.css"]
 # inline-css = ".sidemenu { backdrop-filter: none; }"
 

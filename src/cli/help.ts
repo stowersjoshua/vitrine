@@ -21,7 +21,8 @@ export const COMMANDS: readonly CommandHelp[] = [
     usage: ['run <id> [--url URL] [--devtools] [--foreground]'],
     summary: 'Launch an app window (an already-running app is brought forward)',
     description:
-      'Starts Electron for the app, detached, logging to ~/.local/state/vitrine/logs/<id>.log, and returns at once. ' +
+      'Starts Electron for the app, detached, and returns at once. The app logs to ~/.local/state/vitrine/logs/<id>.log; ' +
+      'what Electron and Chromium print goes to <id>.stdio.log next to it. ' +
       'Adds --ozone-platform=wayland when WAYLAND_DISPLAY is set (override with VITRINE_OZONE=x11|auto).',
     options: [
       ['--url URL', 'open this URL instead of the start page (must belong to the app)'],
@@ -32,19 +33,51 @@ export const COMMANDS: readonly CommandHelp[] = [
   },
   {
     name: 'focus',
-    usage: ['focus <id>'],
+    usage: ['focus <id>', 'focus --unread [--apps A,B]'],
     summary: 'Focus an app through niri IPC, or launch it (for keybinds)',
     description:
       'Asks niri for a window with app-id vitrine-<id> and focuses it; without niri, or without such a window ' +
-      '(not running, or hidden in the tray), it runs the app instead. Fast enough to bind to a key.',
-    examples: ['vitrine focus google-messages', 'binds { Mod+Shift+M { spawn "vitrine" "focus" "outlook"; } }'],
+      '(not running, or hidden in the tray), it runs the app instead. Fast enough to bind to a key. ' +
+      'With --unread it asks the running apps for their unread counts and focuses the one with the most ' +
+      '(a Waybar on-click); when nothing is unread it does nothing.',
+    options: [
+      ['--unread', 'focus the running app with the most unread; do nothing if none has any'],
+      ['--apps A,B', 'with --unread: only consider these apps'],
+    ],
+    examples: [
+      'vitrine focus google-messages',
+      'binds { Mod+Shift+M { spawn "vitrine" "focus" "outlook"; } }',
+      'vitrine focus --unread --apps outlook,teams',
+    ],
+  },
+  {
+    name: 'up',
+    usage: ['up [<profile>] [--list]'],
+    summary: 'Start the apps of a profile that are not running yet',
+    description:
+      'Launches the apps of [profiles.<profile>] in order, delay-ms apart (default 400), and leaves running ones ' +
+      'alone (an app counts as running when niri has its window or its control socket answers). With focus = "<id>" ' +
+      'it waits for the new windows, then focuses that app. Without a name it uses the profile called "default", ' +
+      'or lists the profiles. For niri autostart, `vitrine niri --write` adds a commented-out spawn-at-startup line ' +
+      'per profile to the rules file, to copy into your niri config.',
+    options: [['-l, --list', 'list the profiles and their apps']],
+    examples: ['vitrine up work', 'vitrine up', 'spawn-at-startup "/usr/bin/node" "/home/you/vitrine/bin/vitrine.js" "up" "work"'],
+  },
+  {
+    name: 'down',
+    usage: ['down [<profile>]'],
+    summary: 'Quit the running apps of a profile',
+    description:
+      'Sends quit over the control socket of each app in [profiles.<profile>]; apps that are not running are skipped. ' +
+      'Without a name it uses the profile called "default", or lists the profiles.',
+    examples: ['vitrine down work'],
   },
   {
     name: 'list',
     usage: ['list [--json]'],
     summary: 'Show configured apps, whether they are installed and running',
     options: [['--json', 'machine-readable output']],
-    examples: ['vitrine list', 'vitrine list --json | jq ".[] | select(.running)"'],
+    examples: ['vitrine list', `vitrine list --json | jq '.[] | select(.running != "no")'`],
   },
   {
     name: 'add',
@@ -94,7 +127,9 @@ export const COMMANDS: readonly CommandHelp[] = [
     description:
       'Generates one window rule per app (rounded corners, clipping, no border slab behind the transparent window, ' +
       'blur) plus focus keybinds, gated on the running niri version. --write saves it to the rules file and prints ' +
-      'the include line to add to your niri config; your config.kdl is never edited.',
+      'the include line to add to your niri config; your config.kdl is never edited. With [profiles] configured, ' +
+      'the file ends with a commented-out spawn-at-startup line per profile (`vitrine up <profile>`), to copy into ' +
+      'your config.',
     options: [
       ['--print', 'print the KDL (the default)'],
       ['--write', 'write the rules file (atomically)'],
@@ -103,6 +138,26 @@ export const COMMANDS: readonly CommandHelp[] = [
       ['--niri-version X.Y', 'generate for this niri version instead of the running one'],
     ],
     examples: ['vitrine niri', 'vitrine niri --write --check'],
+  },
+  {
+    name: 'waybar',
+    usage: ['waybar [--watch [--interval S]] [--apps A,B] [--format F] [--format-idle F]'],
+    summary: 'Unread counts as JSON for a Waybar custom module',
+    description:
+      'Asks each running app for its status over its control socket (in parallel, 300 ms each) and prints one line ' +
+      'of Waybar JSON: text, tooltip (the total and "Outlook — 3 unread" per app), class (unread or idle, plus dnd ' +
+      'when an app is in do-not-disturb), alt and percentage. --watch keeps running and prints a line each time the ' +
+      'output changes, for a module without "interval". Format placeholders: {total}, {apps} (glyph and count per ' +
+      'app with unread, e.g. "✉3 💬2") and {<id>} (one app\'s count). Defaults and glyphs come from [waybar] in ' +
+      'config.toml. See docs/integrations/waybar/README.md.',
+    options: [
+      ['--watch', 'keep running; print a line whenever the output changes'],
+      ['--interval S', 'with --watch: seconds between polls (default 5, at least 0.5)'],
+      ['--apps A,B', 'only these apps (default: every configured app)'],
+      ['--format F', 'text while something is unread (default: [waybar] format, "{apps}")'],
+      ['--format-idle F', 'text when nothing is unread; "" hides the module (default: [waybar] format-idle, "")'],
+    ],
+    examples: ['vitrine waybar', 'vitrine waybar --watch', `vitrine waybar --watch --format '✉ {total}' --format-idle '✉'`, "vitrine waybar --apps outlook,teams --format '{outlook}/{teams}'"],
   },
   {
     name: 'theme',
@@ -160,7 +215,11 @@ export const COMMANDS: readonly CommandHelp[] = [
   {
     name: 'version',
     usage: ['version'],
-    summary: 'Print the Vitrine, Electron and Chrome versions',
+    summary: 'Print the Vitrine, Electron and Node versions',
+    description:
+      'Under plain Node (bin/vitrine.js) the Electron version is the installed electron package, and there is no Chrome ' +
+      'version to report. Inside Electron (a packaged build) it also prints the Chrome version; for a running app, ' +
+      '`vitrine ctl <id> status` shows both.',
   },
 ];
 
@@ -209,6 +268,7 @@ export function globalHelp(version: string, s: Style): string {
     `  vitrine install --all                    ${s.dim('# launchers + icons')}`,
     `  vitrine niri --write                     ${s.dim('# window rules for niri')}`,
     `  vitrine run outlook                      ${s.dim('# open a window')}`,
+    `  vitrine up work                          ${s.dim('# start the apps of a profile')}`,
     `  vitrine doctor                           ${s.dim('# check the environment')}`,
     '',
     `Run ${s.cyan('vitrine <command> --help')} for details. Config: ~/.config/vitrine/config.toml`,

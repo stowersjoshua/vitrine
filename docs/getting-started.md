@@ -74,8 +74,9 @@ vitrine run outlook
 ```
 
 `vitrine run` starts the app in the background and prints where it logs
-(`~/.local/state/vitrine/logs/outlook.log`). Running it again for an app that is already open
-brings that window forward. Each app keeps its own browser profile, so you sign in once per
+(`~/.local/state/vitrine/logs/outlook.log`; what Electron itself prints goes to
+`outlook.stdio.log` next to it). Running it again for an app that is already open brings that
+window forward. Each app keeps its own browser profile, so you sign in once per
 app.
 
 Closing a mail or chat window (Outlook, Teams, Google Messages, Gmail, Google Chat, WhatsApp,
@@ -183,13 +184,67 @@ every key. Its first line, `#:schema …`, gives editors with Taplo or Even Bett
 completion and inline docs. A mistake never stops an app from starting: the bad value falls
 back to its default and `vitrine config` or `vitrine doctor` tells you which key it was.
 
+## 8. Profiles and autostart
+
+A profile is a set of apps you start together, such as everything you use for work. (It has
+nothing to do with each app's browser profile, where its sign-ins live.) Define profiles in
+`config.toml`:
+
+```toml
+[profiles.work]
+apps = ["outlook", "teams", "google-messages"]
+delay-ms = 400        # pause between two launches; 400 is the default
+focus = "outlook"     # focus this app once every window is up
+
+[profiles.default]
+apps = ["google-messages"]
+```
+
+```sh
+vitrine up work       # start the apps of "work" that aren't running yet
+vitrine down work     # quit them
+vitrine up            # the profile named "default"; without one, the list of profiles
+vitrine up --list     # the list of profiles
+```
+
+`up` leaves running apps alone: an app counts as running when niri shows its window or its
+control socket answers, so an app hidden in the tray isn't started twice. It launches the
+others in order, `delay-ms` apart. With `focus` set, it then waits for the new windows (up to
+20 seconds) before focusing that app, so a window that opens late can't take the focus from
+it. `down` asks each app of the profile to quit over its control socket and skips the ones
+that aren't running.
+
+### Start a profile when niri starts
+
+niri's `spawn-at-startup` runs a command once, when niri starts. Like keybinds it runs without
+a shell and with niri's environment, so it needs absolute paths. Once you have profiles,
+`vitrine niri --write` ends the rules file with a commented-out line for each, built the same
+way as the binds:
+
+```kdl
+// spawn-at-startup "/usr/bin/node" "/home/you/src/vitrine/bin/vitrine.js" "up" "work"
+```
+
+Copy the line into `~/.config/niri/config.kdl` itself and remove the `//` there. Don't
+uncomment it in `vitrine.kdl`: that file is overwritten every time you run
+`vitrine niri --write`. With an AppImage or a package, the line starts with the AppImage or
+the packaged binary instead; copy it as generated. niri runs these lines only when it starts,
+not when its config reloads, so log out and back in (or run `vitrine up work`) to try it.
+
+## 9. Unread counts in Waybar
+
+`vitrine waybar --watch` feeds a Waybar custom module with the unread counts of every running
+app (`✉3 💬2`, with a per-app tooltip), and `vitrine focus --unread` as its `on-click` opens
+the app with the most unread. [integrations/waybar](integrations/waybar/README.md) has the
+module config and CSS to paste.
+
 ## Where things live
 
 | What | Path |
 | --- | --- |
 | Config | `~/.config/vitrine/config.toml` (or `$VITRINE_CONFIG`) |
 | App profiles (sign-ins, cookies, cache) | `~/.local/share/vitrine/apps/<id>/` |
-| Logs | `~/.local/state/vitrine/logs/<id>.log` |
+| Logs | `~/.local/state/vitrine/logs/<id>.log` (the app), `<id>.stdio.log` (Electron and Chromium output) |
 | Surface census reports | `~/.local/state/vitrine/inspect/` |
 | Screenshots | `~/.local/state/vitrine/screenshots/` |
 | matugen and wallust palettes | `~/.cache/vitrine/palette-matugen.json`, `palette-wallust.json` |

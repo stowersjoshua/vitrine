@@ -3,16 +3,14 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from '../../core/config';
-import { appIdFromWmClass, desktopFileAppId, desktopFileName } from '../../core/desktop';
-import { listWindows, niriSocketPath } from '../../core/niri-ipc';
+import { desktopFileAppId, desktopFileName } from '../../core/desktop';
 import { applicationsDir } from '../../core/paths';
 import { getPreset } from '../../presets';
-import type { AppSpec } from '../../core/types';
-import { probeStatus } from '../control-client';
 import { UsageError, type CliContext } from '../context';
+import { runningState, type RunningState } from '../running';
 import { makeStyle, table, truncate } from '../style';
 
-export type RunningState = 'window' | 'hidden' | 'no';
+export type { RunningState };
 
 export interface ListEntry {
   id: string;
@@ -35,38 +33,10 @@ function hostOf(url: string): string {
   }
 }
 
-/** Which app ids have windows (niri) or answer on their control socket. */
-async function runningState(ctx: CliContext, apps: AppSpec[]): Promise<Map<string, { state: RunningState; windows: number }>> {
-  const result = new Map<string, { state: RunningState; windows: number }>();
-  const windowCount = new Map<string, number>();
-  if (niriSocketPath(ctx.env)) {
-    try {
-      for (const w of await listWindows({ env: ctx.env, timeoutMs: 800 })) {
-        const id = w.app_id ? appIdFromWmClass(w.app_id) : null;
-        if (id) windowCount.set(id, (windowCount.get(id) ?? 0) + 1);
-      }
-    } catch {
-      /* fall back to control sockets */
-    }
-  }
-  await Promise.all(
-    apps.map(async (app) => {
-      const n = windowCount.get(app.id) ?? 0;
-      if (n > 0) {
-        result.set(app.id, { state: 'window', windows: n });
-        return;
-      }
-      const status = await probeStatus(app.id, ctx.env, 400);
-      result.set(app.id, { state: status ? 'hidden' : 'no', windows: 0 });
-    }),
-  );
-  return result;
-}
-
 export async function listEntries(ctx: CliContext): Promise<{ entries: ListEntry[]; warnings: string[] }> {
   const { config, warnings } = loadConfig({ env: ctx.env });
   const apps = Object.values(config.apps);
-  const running = await runningState(ctx, apps);
+  const running = await runningState(ctx, apps.map((a) => a.id));
   const appsDir = applicationsDir({ env: ctx.env });
   const entries = apps.map((app): ListEntry => {
     let installed = false;

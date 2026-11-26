@@ -119,8 +119,9 @@ connect to the socket is already running as you.
 
 ## Data on disk
 
-- **Logs** (`~/.local/state/vitrine/logs/`) record URLs without query strings or fragments,
-  and page titles only by length.
+- **Logs** (`~/.local/state/vitrine/logs/`): the app's own `<id>.log` records URLs without
+  query strings or fragments, and page titles only by length. `<id>.stdio.log` holds what
+  Electron and Chromium print themselves, which Vitrine doesn't filter; read it before sharing.
 - **Surface census reports** (`~/.local/state/vitrine/inspect/`) and **screenshots**
   (`~/.local/state/vitrine/screenshots/`) are written with mode 600. Reports contain selectors,
   colours and frame URLs without query strings; screenshots contain whatever the page showed.

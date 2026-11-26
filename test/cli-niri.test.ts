@@ -125,6 +125,15 @@ describe('vitrine niri', () => {
     expect(missing.stdout.text).toContain('niri is not installed');
   });
 
+  it('--write adds commented-out autostart lines for profiles, with the absolute launcher', async () => {
+    fs.writeFileSync(path.join(vh, 'config', 'config.toml'), '[profiles.work]\napps = ["outlook", "teams"]\n');
+    const { ctx, stdout } = ctxWith();
+    expect(await runCli(['niri', '--write'], ctx)).toBe(0);
+    const bin = fs.realpathSync(path.join(repoRoot, 'bin', 'vitrine.js'));
+    expect(fs.readFileSync(rules(), 'utf8')).toContain(`// spawn-at-startup "/usr/bin/node" "${bin}" "up" "work"\n`);
+    expect(stdout.text).toContain('commented-out spawn-at-startup line for profile work');
+  });
+
   it('gates on --niri-version', async () => {
     const { ctx, stdout, stderr } = ctxWith();
     expect(await runCli(['niri', '--niri-version', '25.11'], ctx)).toBe(0);

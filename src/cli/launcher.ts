@@ -3,9 +3,13 @@
  *
  * `vitrine run <id>` under plain Node spawns
  *   <electron> [--ozone-platform=wayland] <root>/dist/main/main.js run <id> [--url U] [--devtools]
- * detached, with stdout/stderr appended to `stateDir()/logs/<id>.log`, and returns at once
- * (desktop launchers and niri binds must not wait for the app). `--foreground` inherits
+ * detached, with stdout/stderr appended to `stateDir()/logs/<id>.stdio.log`, and returns at
+ * once (desktop launchers and niri binds must not wait for the app). `--foreground` inherits
  * stdio and waits.
+ *
+ * Two files per app, each rotated by its own writer: the app's own logger (src/main/log.ts)
+ * writes `<id>.log`; the launcher hands the Electron child `<id>.stdio.log` for whatever
+ * Electron and Chromium print (and the logger's VITRINE_DEBUG mirror).
  *
  * Inside Electron (packaged build, or `electron dist/main/main.js`), main.ts handles `run`
  * itself: the CLI returns {@link RUN_IN_PROCESS} for it.
@@ -147,15 +151,33 @@ export function launchArgv(ctx: Pick<CliContext, 'env' | 'root' | 'mode' | 'exec
   return [electronPath ?? resolveElectronForRun(ctx), ...flags, mainScript(ctx.root), ...rest];
 }
 
-const LOG_ROTATE_BYTES = 5 * 1024 * 1024;
+/** `stateDir()/logs`: both per-app logs live here. */
+export function logDir(env: Env): string {
+  return path.join(stateDir({ env }), 'logs');
+}
 
-/** Open (append) the per-app log, rotating it to `.1` past 5 MB. */
-export function openLog(env: Env, id: string): { fd: number; file: string } {
-  const dir = path.join(stateDir({ env }), 'logs');
-  fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `${id}.log`);
+/** The app's own log, written (and rotated at 1 MB) by the app's logger in src/main/log.ts. */
+export function appLogFile(env: Env, id: string): string {
+  return path.join(logDir(env), `${id}.log`);
+}
+
+/** Where a detached launch sends the Electron child's stdout and stderr. */
+export function stdioLogFile(env: Env, id: string): string {
+  return path.join(logDir(env), `${id}.stdio.log`);
+}
+
+export const STDIO_LOG_ROTATE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Open (append) the per-app stdio log, rotating it to `.1` past 5 MB. It is a separate file
+ * from the app's own `<id>.log`, which the app rotates itself: two writers rotating one file
+ * at different sizes would lose or interleave lines.
+ */
+export function openStdioLog(env: Env, id: string): { fd: number; file: string } {
+  fs.mkdirSync(logDir(env), { recursive: true });
+  const file = stdioLogFile(env, id);
   try {
-    if (fs.statSync(file).size > LOG_ROTATE_BYTES) fs.renameSync(file, `${file}.1`);
+    if (fs.statSync(file).size > STDIO_LOG_ROTATE_BYTES) fs.renameSync(file, `${file}.1`);
   } catch {
     /* no log yet */
   }
@@ -181,7 +203,7 @@ export async function launchApp(ctx: CliContext, id: string, opts: LaunchOptions
     });
   }
 
-  const log = openLog(ctx.env, id);
+  const log = openStdioLog(ctx.env, id);
   try {
     fs.writeSync(log.fd, `\n--- ${ctx.now().toISOString()} vitrine run ${id}: ${[program, ...args].join(' ')}\n`);
     const child = ctx.spawn(program!, args, { detached: true, stdio: ['ignore', log.fd, log.fd], env, cwd: ctx.env.HOME ?? ctx.cwd });
@@ -190,7 +212,9 @@ export async function launchApp(ctx: CliContext, id: string, opts: LaunchOptions
       child.once('spawn', () => resolve());
     });
     child.unref();
-    if (!opts.quiet) ctx.stdout.write(`Started ${id} (pid ${child.pid}); log: ${log.file}\n`);
+    if (!opts.quiet) {
+      ctx.stdout.write(`Started ${id} (pid ${child.pid}); log: ${appLogFile(ctx.env, id)} (Electron output: ${path.basename(log.file)})\n`);
+    }
     return 0;
   } finally {
     fs.closeSync(log.fd);

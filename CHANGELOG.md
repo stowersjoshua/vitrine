@@ -7,7 +7,48 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Waybar module.** `vitrine waybar` prints the unread counts of the running apps as one line
+  of Waybar custom-module JSON (`text`, `tooltip`, `class`, `alt`, `percentage`), asking each
+  app's control socket for its status in parallel, 300 ms at most per app. The tooltip has the
+  total and a line per app ("Outlook — 3 unread"); the classes are `unread` or `idle`, plus
+  `dnd` when an app is in do-not-disturb. `--watch [--interval S]` keeps running and prints a
+  line only when the output changes, for Waybar's streaming mode. `--apps`, `--format` and
+  `--format-idle` pick the apps and the text, with `{total}`, `{apps}` (`✉3 💬2`) and `{<id>}`
+  placeholders. A ready-to-paste module and CSS are in
+  [docs/integrations/waybar](docs/integrations/waybar/README.md).
+- **`[waybar]` config table**: `format`, `format-idle` and per-app glyphs in `icons`. Every
+  built-in app has a default glyph.
+- **`vitrine focus --unread [--apps A,B]`** focuses the running app with the most unread and
+  does nothing when nothing is unread, for the module's `on-click`.
+- **Profiles.** `[profiles.<name>]` tables with `apps`, `delay-ms` (default 400) and `focus`.
+  `vitrine up <name>` starts the apps that aren't running yet (no niri window and no answer on
+  the control socket), in order and `delay-ms` apart, then waits for their windows and focuses
+  `focus`. `vitrine down <name>` quits them over the control socket. Without a name both use
+  the profile called `default`, or list the profiles (`vitrine up --list`).
+- **niri autostart.** With profiles configured, `vitrine niri --write` ends the rules file with
+  a commented-out `spawn-at-startup … "up" "<profile>"` line per profile, using the same
+  absolute launcher as the binds, to copy into `config.kdl`.
+
+### Changed
+
+- A detached launch (`vitrine run`, launchers, binds, `vitrine up`) sends what Electron and
+  Chromium print to `~/.local/state/vitrine/logs/<id>.stdio.log`, rotated at 5 MB. The app's
+  own `<id>.log` is written and rotated (at 1 MB) only by the app, so two writers no longer
+  rotate the same file at different sizes.
+- `css` in an app table takes local files only. URLs are ignored with a warning: the app reads
+  the entries from disk anyway, and remote CSS would be a security and privacy risk.
+
+### Fixed
+
+- The `vitrine list --help` jq example now filters on `.running != "no"`; `running` is the
+  string `"no"`, `"hidden"` or `"window"`, so `select(.running)` matched every app.
+- The `rules-file` comment in the starter config (and `docs/config.example.toml`) shows the
+  include line `vitrine niri --write` prints: `include optional=true "vitrine.kdl"`.
+- `vitrine version --help` no longer promises a Chrome version, which only Electron knows.
+- Theme Lab: in narrow reading panes the sender address moves to its own line and is cut with
+  an ellipsis, instead of breaking mid-word.
 
 ## [0.1.0] - 2026-11-26
 

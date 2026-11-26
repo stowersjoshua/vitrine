@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/core/config';
 import {
   appIdRegex,
+  autostartLines,
   bindConflicts,
   findInclude,
   generateNiriKdl,
@@ -230,6 +231,41 @@ bind = "Mod+Shift+O;spawn"
     expect(r.warnings).toHaveLength(2);
     expect(r.warnings[0]).toMatch(/already bound to "outlook"/);
     expect(r.warnings[1]).toMatch(/not a key combination/);
+  });
+
+  it('ends with a commented-out spawn-at-startup line per profile, using the launcher', () => {
+    const c = config(`
+[apps.outlook.niri]
+bind = "Mod+Shift+O"
+
+[profiles.work]
+apps = ["outlook", "teams"]
+
+[profiles.home]
+apps = ["whatsapp"]
+`);
+    const r = generateNiriKdl(only(c, 'outlook'), { launcher: ['/usr/bin/node', '/src/vitrine/bin/vitrine.js'] });
+    expect(r.warnings).toEqual([]);
+    expect(r.text.endsWith(
+      [
+        '}',
+        '',
+        '// Start a profile when niri starts: copy its line into your own config.kdl and remove',
+        '// the leading "//" there (not here: this file is overwritten on every regeneration).',
+        '// spawn-at-startup "/usr/bin/node" "/src/vitrine/bin/vitrine.js" "up" "work"',
+        '// spawn-at-startup "/usr/bin/node" "/src/vitrine/bin/vitrine.js" "up" "home"',
+        '',
+      ].join('\n'),
+    )).toBe(true);
+    // Commented out: nothing the parser would see.
+    expect(stripKdlComments(r.text)).not.toContain('spawn-at-startup');
+    expect(autostartLines([{ name: 'work' }])).toEqual(['spawn-at-startup "vitrine" "up" "work"']);
+    expect(autostartLines([{ name: 'w' }], [])).toEqual(['spawn-at-startup "vitrine" "up" "w"']);
+  });
+
+  it('has no autostart section without profiles', () => {
+    expect(generateNiriKdl(base).text).not.toContain('spawn-at-startup');
+    expect(generateNiriKdl({ niri: base.niri, apps: base.apps }).text).not.toContain('spawn-at-startup');
   });
 
   it('omits hotkey-overlay-title before niri 25.02', () => {

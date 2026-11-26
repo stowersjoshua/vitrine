@@ -143,12 +143,38 @@ describe('help', () => {
       ['add'],
       ['add', 'https://x.example', '--id', 'Bad Id'],
       ['add', 'https://x.example', '--adapter', 'bootstrap'],
+      ['focus', 'outlook', '--unread'],
+      ['focus', '--apps', 'outlook'],
+      ['up', 'a', 'b'],
+      ['up', '--bogus'],
+      ['down', 'a', 'b'],
+      ['waybar', 'outlook'],
+      ['waybar', '--interval', '5'],
+      ['waybar', '--watch', '--interval', '0'],
     ];
     for (const argv of cases) {
       const { ctx, stderr } = testCtx();
       expect(await runCli(argv, ctx), argv.join(' ')).toBe(2);
       expect(stderr.text, argv.join(' ')).toMatch(/Usage: vitrine /);
     }
+  });
+
+  it('list --help shows a jq filter that works on the running state strings', async () => {
+    const { ctx, stdout } = testCtx();
+    expect(await runCli(['list', '--help'], ctx)).toBe(0);
+    expect(stdout.text).toContain(`vitrine list --json | jq '.[] | select(.running != "no")'`);
+    expect(stdout.text).not.toContain('select(.running)');
+  });
+
+  it('version: help and output agree about Chrome under plain Node', async () => {
+    const help = testCtx();
+    expect(await runCli(['version', '--help'], help.ctx)).toBe(0);
+    expect(help.stdout.text).toContain('Print the Vitrine, Electron and Node versions');
+    expect(help.stdout.text).toMatch(/no Chrome\s+version/);
+    const { ctx, stdout } = testCtx();
+    expect(await runCli(['version'], ctx)).toBe(0);
+    if (!process.versions.electron) expect(stdout.text).not.toMatch(/^chrome /m);
+    expect(stdout.text).toMatch(/^node \d+/m);
   });
 
   it('accepts aliases', async () => {
@@ -187,9 +213,12 @@ describe('run', () => {
     const env = call.opts.env as Record<string, string>;
     expect(env.XDG_ACTIVATION_TOKEN).toBe('tok');
     expect(env.ELECTRON_RUN_AS_NODE).toBeUndefined();
-    const log = path.join(tmp, 'vh', 'state', 'logs', 'outlook.log');
-    expect(fs.readFileSync(log, 'utf8')).toContain('vitrine run outlook');
-    expect(stdout.text).toContain('Started outlook (pid 4242)');
+    // Electron's own output goes to <id>.stdio.log; <id>.log belongs to the app's logger (src/main/log.ts).
+    const logs = path.join(tmp, 'vh', 'state', 'logs');
+    expect(fs.readFileSync(path.join(logs, 'outlook.stdio.log'), 'utf8')).toContain('vitrine run outlook');
+    expect(fs.existsSync(path.join(logs, 'outlook.log'))).toBe(false);
+    expect(call.opts.stdio).toEqual(['ignore', expect.any(Number), expect.any(Number)]);
+    expect(stdout.text).toContain(`Started outlook (pid 4242); log: ${path.join(logs, 'outlook.log')} (Electron output: outlook.stdio.log)`);
   });
 
   it('waits in the foreground and returns the exit code', async () => {

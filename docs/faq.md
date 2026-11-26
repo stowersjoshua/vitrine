@@ -69,8 +69,22 @@ Use an absolute path to `vitrine` if niri's environment doesn't have it on its P
 
 ### How do I start apps at login?
 
-With niri's `spawn-at-startup`, using the same command your launcher uses (see the `Exec=`
-line in `~/.local/share/applications/vitrine-<id>.desktop`), for example:
+Put them in a profile and start it with niri's `spawn-at-startup`:
+
+```toml
+# ~/.config/vitrine/config.toml
+[profiles.work]
+apps = ["outlook", "teams", "google-messages"]
+focus = "outlook"
+```
+
+`vitrine niri --write` then ends the rules file with a commented-out
+`spawn-at-startup … "up" "work"` line, with absolute paths; copy it into your own
+`config.kdl` and remove the `//`. `vitrine up work` skips apps that are already running, so
+running it again is harmless. See [niri.md](niri.md#autostart).
+
+For a single app, `spawn-at-startup` can also run it directly, using the same command your
+launcher uses (the `Exec=` line in `~/.local/share/applications/vitrine-<id>.desktop`):
 
 ```kdl
 spawn-at-startup "vitrine" "run" "google-messages"

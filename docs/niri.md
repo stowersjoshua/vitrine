@@ -209,8 +209,9 @@ often lacks your shell's PATH additions. Vitrine therefore writes absolute paths
 | tar.gz | the `vitrine` binary wherever you unpacked it |
 | `VITRINE_LAUNCHER="vitrine"` set | `"vitrine" "focus" "<id>"` |
 
-After moving the checkout or switching Node versions, run `vitrine niri --write` and
-`vitrine install --all` again.
+The same launcher starts the commented-out `spawn-at-startup` lines for profiles (see
+[Autostart](#autostart)). After moving the checkout or switching Node versions, run
+`vitrine niri --write` and `vitrine install --all` again.
 
 **Conflicts.** Binds from an included file merge with yours; for a key bound in both places
 the later definition wins, so a Vitrine bind overrides one of yours that comes before the
@@ -224,6 +225,32 @@ binds {
     Mod+Shift+M hotkey-overlay-title="Messages" { spawn "vitrine" "focus" "google-messages"; }
 }
 ```
+
+## Autostart
+
+A profile (`[profiles.<name>]` in `config.toml`) is a set of apps that `vitrine up <name>`
+starts, skipping the ones already running. To start one when niri starts, use niri's
+`spawn-at-startup`. `vitrine niri --write` ends the rules file with a commented-out line per
+profile, using the same absolute launcher as the binds:
+
+```kdl
+// Start a profile when niri starts: copy its line into your own config.kdl and remove
+// the leading "//" there (not here: this file is overwritten on every regeneration).
+// spawn-at-startup "/usr/bin/node" "/home/you/src/vitrine/bin/vitrine.js" "up" "work"
+```
+
+Copy the line into `~/.config/niri/config.kdl` and remove the `//`:
+
+```kdl
+spawn-at-startup "/usr/bin/node" "/home/you/src/vitrine/bin/vitrine.js" "up" "work"
+```
+
+The lines stay commented out in the generated file because it is rewritten on every
+`vitrine niri --write`, and whether apps start at login is your decision. niri runs
+`spawn-at-startup` once, when it starts; a config reload doesn't run it again. Like binds,
+the line needs absolute paths (see the launcher table above), and it needs regenerating after
+moving the checkout or switching Node versions. Profiles are described in
+[getting-started.md](getting-started.md#8-profiles-and-autostart).
 
 ## Screencasting
 

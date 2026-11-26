@@ -75,7 +75,7 @@ body:
     attributes:
       label: Relevant log lines
       description: |
-        From `~/.local/state/vitrine/logs/<id>.log`. For more detail, quit the app and run `VITRINE_DEBUG=1 vitrine run <id> --foreground`. URLs are logged without query strings, but read the lines before pasting.
+        From `~/.local/state/vitrine/logs/<id>.log` (and `<id>.stdio.log` for Electron's own messages). For more detail, quit the app and run `VITRINE_DEBUG=1 vitrine run <id> --foreground`. URLs are logged without query strings, but read the lines before pasting.
       render: text
     validations:
       required: false

@@ -165,11 +165,36 @@ export interface NiriSettings {
   rulesFile: string;
 }
 
+/** `[waybar]`: what `vitrine waybar` prints for a Waybar custom module. */
+export interface WaybarSettings {
+  /** Module text while something is unread. Placeholders: {total}, {apps}, {<id>}. */
+  format: string;
+  /** Module text when nothing is unread ("" hides the module in Waybar). Same placeholders. */
+  formatIdle: string;
+  /** Glyph per app id for {apps} (Pango markup allowed). Apps without one use a built-in glyph. */
+  icons: Record<string, string>;
+}
+
+/** `[profiles.<name>]`: a set of apps that `vitrine up <name>` starts and `vitrine down <name>` quits. */
+export interface ProfileSpec {
+  /** Profile name (the table name): lower-case letters, digits and dashes. */
+  name: string;
+  /** App ids, launched in this order. Every id is a configured app. */
+  apps: string[];
+  /** Pause between two launches, in milliseconds. */
+  delayMs: number;
+  /** App to focus once everything is up. */
+  focus?: string;
+}
+
 export interface VitrineConfig {
   theme: ThemeSettings;
   niri: NiriSettings;
   /** Fully resolved apps (presets merged with user overrides), keyed by id. */
   apps: Record<string, AppSpec>;
+  waybar: WaybarSettings;
+  /** Profiles keyed by name, in config order. */
+  profiles: Record<string, ProfileSpec>;
   /** Path the config was loaded from, or undefined when using defaults only. */
   path?: string;
 }

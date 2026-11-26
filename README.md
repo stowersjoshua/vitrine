@@ -46,6 +46,14 @@ app.
   launches the app. Set `bind = "Mod+Shift+O"` and it lands in the generated `binds {}`.
 - **Tray and unread badges.** A StatusNotifierItem icon (Waybar's tray) with the unread count
   drawn into it, read from the page title. Mail and chat apps hide to the tray on close.
+- **A Waybar module.** `vitrine waybar --watch` streams the unread counts of every running app
+  to a Waybar custom module (`✉3 💬2`, a per-app tooltip, `unread`, `idle` and `dnd` classes),
+  and `vitrine focus --unread` as its `on-click` opens the app with the most unread. Ready to
+  paste: [docs/integrations/waybar](docs/integrations/waybar/README.md).
+- **Profiles and autostart.** `[profiles.work] apps = ["outlook", "teams"]`: `vitrine up work`
+  starts the ones that aren't running yet, `delay-ms` apart, and focuses the one you name;
+  `vitrine down work` quits them. `vitrine niri --write` provides the matching
+  `spawn-at-startup` line for niri, with absolute paths.
 - **Notifications that focus the right window.** Web notifications go through Vitrine:
   clicking one raises the window through niri IPC and runs the page's own click handler, so
   Teams opens the right chat. Per-app do-not-disturb.
@@ -191,11 +199,15 @@ when closed; quit them from the tray menu or with `vitrine ctl <id> quit`.
 | --- | --- |
 | `vitrine run <id> [--url URL] [--devtools] [-f]` | Launch an app, or bring a running one forward |
 | `vitrine focus <id>` | Focus through niri IPC, or launch (for keybinds) |
+| `vitrine focus --unread [--apps A,B]` | Focus the running app with the most unread; nothing if none (Waybar `on-click`) |
+| `vitrine up [<profile>] [--list]` | Start the apps of a profile that aren't running yet (default: the `default` profile) |
+| `vitrine down [<profile>]` | Quit the running apps of a profile |
 | `vitrine list [--json]` | Configured apps, whether installed and running |
 | `vitrine add <url> [--id ID] [--name N] [--adapter A] [-y] [-n]` | Create an app from a site's web app manifest |
 | `vitrine install <id>... \| --all [--offline] [--force]` | Write `.desktop` launchers and fetch icons |
 | `vitrine uninstall <id>... [--purge] [-y]` | Remove launchers and icons (`--purge`: also the profile) |
 | `vitrine niri [--print] [--write] [--check] [--force] [--niri-version X.Y]` | Generate niri window rules and binds |
+| `vitrine waybar [--watch [--interval S]] [--apps A,B] [--format F] [--format-idle F]` | Unread counts as JSON for a Waybar custom module |
 | `vitrine theme [--json] [--css ID] [--source S]` | Show the palette, or the CSS for an app |
 | `vitrine doctor [--json]` | Check the environment |
 | `vitrine inspect <id> [--json]` | Surface census of a running app |
@@ -237,6 +249,13 @@ enabled = false
 preset = "outlook"
 name = "Outlook (personal)"
 url = "https://outlook.live.com/mail/"
+
+[profiles.work]
+apps = ["outlook", "teams", "google-messages"]
+focus = "outlook"
+
+[waybar]
+icons = { outlook = "✉", teams = "💬" }
 ```
 
 - `vitrine config --init` writes the commented starter, identical to
@@ -302,8 +321,9 @@ More in [docs/faq.md](docs/faq.md).
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md): install, first run, launchers, the niri include, a palette
-- [niri](docs/niri.md): the generated rules, blur and xray, version gating, keybinds, screencasting
+- [Getting started](docs/getting-started.md): install, first run, launchers, the niri include, a palette, profiles
+- [niri](docs/niri.md): the generated rules, blur and xray, version gating, keybinds, autostart, screencasting
+- [Waybar](docs/integrations/waybar/README.md): a custom module with unread counts, and its CSS
 - [Theming](docs/theming.md): palette sources, the glass model, adapters, your own CSS, the Theme Lab
 - [Apps](docs/apps.md): presets, `vitrine add`, custom apps, link routing, permissions
 - [Troubleshooting](docs/troubleshooting.md): app-ids, XWayland, blur, logs, screen sharing, `doctor`

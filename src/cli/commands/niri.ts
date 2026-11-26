@@ -49,7 +49,11 @@ export async function detectNiriVersion(ctx: CliContext, flag?: string): Promise
 }
 
 /** Generate the rules exactly as `--write` would (also used by `doctor` to detect a stale file). */
-export function generateFor(ctx: CliContext, config: Pick<VitrineConfig, 'niri' | 'apps'>, version?: NiriVersion): NiriKdlResult {
+export function generateFor(
+  ctx: CliContext,
+  config: Pick<VitrineConfig, 'niri' | 'apps'> & Partial<Pick<VitrineConfig, 'profiles'>>,
+  version?: NiriVersion,
+): NiriKdlResult {
   return generateNiriKdl(config, { ...(version ? { version } : {}), launcher: launcherCommand(ctx).argv });
 }
 
@@ -103,6 +107,15 @@ export async function run(args: string[], ctx: CliContext): Promise<number> {
     } else {
       writeFileAtomic(rulesFile, result.text, 0o644);
       ctx.stdout.write(`${s.ok} wrote ${tildify(rulesFile, home)} (${Object.keys(config.apps).length} window rules, ${result.binds.length} binds)\n`);
+    }
+    const profiles = Object.keys(config.profiles);
+    if (profiles.length > 0) {
+      ctx.stdout.write(
+        s.dim(
+          `  autostart: the file ends with a commented-out spawn-at-startup line for ${profiles.length === 1 ? `profile ${profiles[0]}` : `each profile (${profiles.join(', ')})`};\n` +
+            '  copy one into your niri config to start that profile at login\n',
+        ),
+      );
     }
 
     const userConfig = niriConfigFile({ env });

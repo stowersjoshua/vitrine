@@ -277,6 +277,9 @@ without `openExternal`.
   `badge-pattern`, a regex whose first capture group is the count, e.g. `'^\((\d+)\)'`.
 - `keep-alive = true` hides the window on close. A tray click, `vitrine focus <id>` or
   `vitrine run <id>` brings it back.
+- `vitrine waybar` sums the unread counts of every running app into one Waybar custom module,
+  with a per-app tooltip; `vitrine focus --unread` opens the app with the most unread. See
+  [integrations/waybar](integrations/waybar/README.md).
 - Notifications need the `notifications` permission. Ctrl+Alt+D, the tray menu or
   `vitrine ctl <id> dnd` toggles do-not-disturb for one app; notifications are dropped while
   it is on.

@@ -8,7 +8,9 @@ import {
   buildConfig,
   CONFIG_KEYS,
   DEFAULT_NIRI,
+  DEFAULT_PROFILE_DELAY_MS,
   DEFAULT_THEME,
+  DEFAULT_WAYBAR,
   defaultConfig,
   defaultConfigToml,
   defaultNiri,
@@ -18,6 +20,7 @@ import {
   loadConfig,
   parseConfig,
   resolveApp,
+  resolveProfile,
 } from '../src/core/config';
 import { PRESET_IDS, PRESETS, getPreset } from '../src/presets';
 
@@ -652,12 +655,172 @@ bind = "Mod+G"
       expect(app('icon = "https://x.example/i.png"').config.apps.x!.icon).toBe('https://x.example/i.png');
     });
 
-    it('css URLs are left alone', () => {
-      expect(app('css = ["https://x.example/a.css", "/abs/b.css"]').config.apps.x!.css).toEqual([
-        'https://x.example/a.css',
-        '/abs/b.css',
-      ]);
+    it('css takes local files only: URLs are rejected with a warning', () => {
+      const r = app('css = ["https://x.example/a.css", "/abs/b.css", "file:///abs/c.css", "rel.css"]');
+      expect(r.config.apps.x!.css).toEqual(['/abs/b.css', '/home/ada/.config/vitrine/rel.css']);
+      expect(r.warnings).toHaveLength(2);
+      expect(r.warnings[0]).toMatch(/^apps\.x\.css\[0\]: "https:\/\/x\.example\/a\.css" is a URL; css takes local files only, because remote CSS is a security and privacy risk/);
+      expect(r.warnings[1]).toMatch(/^apps\.x\.css\[2\]: "file:\/\/\/abs\/c\.css" is a URL; css takes file paths/);
+      const single = app('css = "http://x.example/a.css"');
+      expect(single.config.apps.x!.css).toEqual([]);
+      expect(single.warnings[0]).toMatch(/^apps\.x\.css: /);
     });
+
+    it('a rejected css URL in a preset override keeps nothing remote', () => {
+      const { config, warnings } = parse('[apps.outlook]\ncss = ["https://cdn.example/theme.css"]\n');
+      expect(config.apps.outlook!.css).toEqual([]);
+      expect(warnings).toHaveLength(1);
+    });
+  });
+});
+
+describe('waybar', () => {
+  it('defaults', () => {
+    expect(parse('').config.waybar).toEqual({ format: '{apps}', formatIdle: '', icons: {} });
+    expect(DEFAULT_WAYBAR).toEqual({ format: '{apps}', formatIdle: '', icons: {} });
+  });
+
+  it('reads format, format-idle and icons', () => {
+    const { config, warnings } = parse(`
+[waybar]
+format = "✉ {total}  {outlook}/{teams}"
+format-idle = "✉"
+icons = { outlook = "✉", teams = " 💬 ", google-messages = "<span font_family='Symbols'>m</span>" }
+`);
+    expect(warnings).toEqual([]);
+    expect(config.waybar).toEqual({
+      format: '✉ {total}  {outlook}/{teams}',
+      formatIdle: '✉',
+      icons: { outlook: '✉', teams: '💬', 'google-messages': "<span font_family='Symbols'>m</span>" },
+    });
+  });
+
+  it('warns about unknown placeholders, apps and types, keeping the rest', () => {
+    const { config, warnings } = parse(`
+[apps.discord]
+enabled = false
+
+[waybar]
+format = "{totl} {apps}"
+format-idle = 3
+icons = { outlok = "x", discord = "d", teams = 5, slack = "#" }
+`);
+    expect(config.waybar.format).toBe('{totl} {apps}');
+    expect(config.waybar.formatIdle).toBe('');
+    expect(config.waybar.icons).toEqual({ slack: '#' });
+    expect(warnings).toEqual([
+      'waybar.format: unknown placeholder {totl} (did you mean "total"?); use {total}, {apps} or {<app id>}',
+      'waybar.format-idle: expected a string, got number 3',
+      'waybar.icons.outlok: unknown app "outlok" (did you mean "outlook"?); ignoring its icon',
+      'waybar.icons.discord: "discord" is disabled (enabled = false); ignoring its icon',
+      'waybar.icons.teams: expected a string, got number 5',
+    ]);
+  });
+
+  it('accepts placeholders for custom apps, and rejects a non-table', () => {
+    expect(parse('[apps.wiki]\nurl = "https://wiki.example"\n[waybar]\nformat = "{wiki}"\n').warnings).toEqual([]);
+    expect(parse('waybar = "loud"\n').warnings).toEqual(['waybar: expected a [waybar] table, got the string "loud"']);
+    expect(parse('[waybar]\nicons = "✉"\n').warnings[0]).toMatch(/^waybar\.icons: expected a table such as icons = /);
+    expect(parse('[waybar]\nformt = "x"\n').warnings).toEqual(['waybar.formt: unknown key (did you mean "format"?)']);
+  });
+});
+
+describe('profiles', () => {
+  it('reads apps, delay-ms and focus, in config order', () => {
+    const { config, warnings } = parse(`
+[profiles.work]
+apps = ["outlook", "teams", "google-messages"]
+delay-ms = 250
+focus = "outlook"
+
+[profiles.home]
+apps = "whatsapp"
+`);
+    expect(warnings).toEqual([]);
+    expect(Object.keys(config.profiles)).toEqual(['work', 'home']);
+    expect(config.profiles.work).toEqual({ name: 'work', apps: ['outlook', 'teams', 'google-messages'], delayMs: 250, focus: 'outlook' });
+    expect(config.profiles.home).toEqual({ name: 'home', apps: ['whatsapp'], delayMs: DEFAULT_PROFILE_DELAY_MS });
+    expect(DEFAULT_PROFILE_DELAY_MS).toBe(400);
+    expect(parse('').config.profiles).toEqual({});
+  });
+
+  it('may use custom apps and copies of presets', () => {
+    const { config, warnings } = parse(`
+[apps.wiki]
+url = "https://wiki.example"
+
+[profiles.default]
+apps = ["wiki", "outlook"]
+focus = "wiki"
+`);
+    expect(warnings).toEqual([]);
+    expect(config.profiles.default!.apps).toEqual(['wiki', 'outlook']);
+  });
+
+  it('drops unknown, disabled and repeated apps with a warning', () => {
+    const { config, warnings } = parse(`
+[apps.discord]
+enabled = false
+
+[profiles.work]
+apps = ["outlok", 7, "outlook", "discord", "outlook"]
+focus = "teems"
+`);
+    expect(config.profiles.work).toEqual({ name: 'work', apps: ['outlook'], delayMs: 400 });
+    expect(warnings).toEqual([
+      'profiles.work.apps[0]: unknown app "outlok" (did you mean "outlook"?); skipping it',
+      'profiles.work.apps[1]: expected a string, got number 7',
+      'profiles.work.apps[3]: "discord" is disabled (enabled = false); skipping it',
+      'profiles.work.apps[4]: "outlook" is listed twice',
+      'profiles.work.focus: unknown app "teems" (did you mean "teams"?); nothing will be focused',
+    ]);
+  });
+
+  it('skips profiles without usable apps, bad names and non-tables', () => {
+    const { config, warnings } = parse(`
+[profiles.empty]
+delay-ms = 10
+
+[profiles.ghosts]
+apps = ["nope"]
+
+[profiles.Work_Stuff]
+apps = ["outlook"]
+
+[profiles]
+flat = "outlook"
+`);
+    expect(config.profiles).toEqual({});
+    expect(warnings).toEqual([
+      'profiles.empty: needs apps, e.g. apps = ["outlook", "teams"]; skipping this profile',
+      'profiles.ghosts.apps[0]: unknown app "nope"; skipping it',
+      'profiles.ghosts: none of its apps can be used; skipping this profile',
+      'profiles.Work_Stuff: invalid profile name; use lower-case letters, digits and dashes, at most 41 characters (e.g. "work-stuff")',
+      'profiles.flat: expected a table, got the string "outlook"',
+    ]);
+    expect(parse('profiles = ["work"]\n').warnings).toEqual(['profiles: expected [profiles.<name>] tables, got an array']);
+  });
+
+  it('clamps delay-ms and checks keys', () => {
+    const r = parse('[profiles.w]\napps = ["outlook"]\ndelay-ms = -5\ndelayMs = 3\nfocs = "outlook"\n');
+    expect(r.config.profiles.w!.delayMs).toBe(0);
+    expect(r.warnings).toEqual([
+      'profiles.w.delayMs: keys are kebab-case; read as "delay-ms"',
+      'profiles.w.delayMs: "delay-ms" is set twice; ignoring this one',
+      'profiles.w.focs: unknown key (did you mean "focus"?)',
+      'profiles.w.delay-ms: -5 is outside 0–60000; using 0',
+    ]);
+    expect(parse('[profiles.w]\napps = 3\n').warnings[0]).toBe('profiles.w.apps: expected a list of app ids, got number 3');
+    expect(parse('[profiles.w]\napps = ["outlook"]\ndelay-ms = 12.6\n').config.profiles.w!.delayMs).toBe(13);
+    expect(parse('[profiles.w]\napps = ["outlook"]\ndelay-ms = 120000\n').config.profiles.w!.delayMs).toBe(60_000);
+  });
+
+  it('resolveProfile explains unknown names', () => {
+    const { config } = parse('[profiles.work]\napps = ["outlook"]\n');
+    expect(resolveProfile(config, 'work').apps).toEqual(['outlook']);
+    expect(() => resolveProfile(config, 'works')).toThrow(/Unknown profile "works"\. Did you mean "work"\?\nProfiles: work\./);
+    expect(() => resolveProfile(config, 'toString')).toThrow(/Unknown profile/);
+    expect(() => resolveProfile(parse('').config, 'work')).toThrow(/no profiles are configured[\s\S]*\[profiles\.work\]/);
   });
 });
 
@@ -779,6 +942,8 @@ describe('starter config and docs/config.example.toml', () => {
     expect(keysIn('theme')).toEqual([...CONFIG_KEYS.theme].sort());
     expect(keysIn('niri')).toEqual([...CONFIG_KEYS.niri].sort());
     expect(keysIn('apps.grafana.niri')).toEqual([...CONFIG_KEYS.appNiri].sort());
+    expect(keysIn('waybar')).toEqual([...CONFIG_KEYS.waybar].sort());
+    expect(keysIn('profiles.work')).toEqual([...CONFIG_KEYS.profile].sort());
     const appKeys = new Set([...keysIn('apps.grafana'), ...keysIn('apps.discord'), ...keysIn('apps.outlook-personal'), 'niri']);
     expect([...appKeys].sort()).toEqual(CONFIG_KEYS.app.filter((k) => k !== 'adapters').sort());
 
@@ -789,6 +954,13 @@ describe('starter config and docs/config.example.toml', () => {
     expect(config.apps.grafana!.url).toBe('https://grafana.example.com/');
     expect(config.apps.grafana!.badgePattern).toBe(String.raw`^\((\d+)\)`);
     expect(config.theme.monoFont).toBe('JetBrains Mono');
+    expect(config.waybar.icons).toMatchObject({ outlook: '✉', teams: '💬' });
+    expect(config.profiles.work).toEqual({ name: 'work', apps: ['outlook', 'teams', 'google-messages'], delayMs: 400, focus: 'outlook' });
+  });
+
+  it('shows the include line that `vitrine niri --write` prints', () => {
+    expect(example).toContain('include optional=true "vitrine.kdl"');
+    expect(example).not.toMatch(/include "vitrine\.kdl"/);
   });
 
   it('lists every preset id', () => {
@@ -807,6 +979,9 @@ describe('docs/config.schema.json', () => {
     expect(keys(schema.properties.niri)).toEqual([...CONFIG_KEYS.niri].sort());
     expect(keys(app)).toEqual([...CONFIG_KEYS.app].sort());
     expect(keys(app.properties.niri)).toEqual([...CONFIG_KEYS.appNiri].sort());
+    expect(keys(schema.properties.waybar)).toEqual([...CONFIG_KEYS.waybar].sort());
+    expect(keys(schema.definitions.profile)).toEqual([...CONFIG_KEYS.profile].sort());
+    expect(schema.properties.profiles.additionalProperties).toEqual({ $ref: '#/definitions/profile' });
   });
 
   it('lists every preset', () => {
@@ -832,6 +1007,13 @@ describe('docs/config.schema.json', () => {
     expect(app.properties.zoom.default).toBe(APP_DEFAULTS.zoom);
     expect(app.properties['user-agent'].default).toBe(APP_DEFAULTS.userAgent);
     expect(schema.properties.apps.propertyNames.pattern).toBe('^[a-z0-9][a-z0-9-]{0,40}$');
+    const waybar = schema.properties.waybar.properties;
+    expect(waybar.format.default).toBe(DEFAULT_WAYBAR.format);
+    expect(waybar['format-idle'].default).toBe(DEFAULT_WAYBAR.formatIdle);
+    const profile = schema.definitions.profile.properties;
+    expect(profile['delay-ms'].default).toBe(DEFAULT_PROFILE_DELAY_MS);
+    expect([profile['delay-ms'].minimum, profile['delay-ms'].maximum]).toEqual([0, 60_000]);
+    expect(schema.properties.profiles.propertyNames.pattern).toBe('^[a-z0-9][a-z0-9-]{0,40}$');
   });
 });
 

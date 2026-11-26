@@ -7,6 +7,7 @@
  */
 import * as fs from 'node:fs';
 import * as net from 'node:net';
+import { runtimeDir } from '../core/paths';
 import { controlSocketPath, type ControlCommand, type ControlRequest, type ControlResponse, type ControlStatus } from '../core/control';
 import type { Env } from '../core/paths';
 
@@ -124,4 +125,31 @@ export async function probeStatus(id: string, env: Env, timeoutMs = 400): Promis
   } catch {
     return undefined;
   }
+}
+
+/** Status of each app, asked in parallel; apps that don't answer within `timeoutMs` are left out. */
+export async function probeStatuses(ids: readonly string[], env: Env, timeoutMs = 300): Promise<Map<string, ControlStatus>> {
+  const results = await Promise.all(ids.map(async (id) => [id, await probeStatus(id, env, timeoutMs)] as const));
+  const out = new Map<string, ControlStatus>();
+  for (const [id, status] of results) if (status) out.set(id, status);
+  return out;
+}
+
+const SOCKET_RE = /^control-([a-z0-9][a-z0-9-]{0,40})\.sock$/;
+
+/**
+ * App ids with a control socket in the runtime directory, sorted. Cheap (one readdir, no
+ * config): a socket can be stale, so ask it (probeStatus) before trusting it.
+ */
+export function controlSocketIds(env: Env): string[] {
+  let names: string[];
+  try {
+    names = fs.readdirSync(runtimeDir({ env }));
+  } catch {
+    return [];
+  }
+  return names
+    .map((n) => SOCKET_RE.exec(n)?.[1])
+    .filter((id): id is string => id !== undefined)
+    .sort();
 }

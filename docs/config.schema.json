@@ -89,6 +89,35 @@
         }
       }
     },
+    "waybar": {
+      "description": "The Waybar custom module printed by `vitrine waybar` (docs/integrations/waybar/README.md).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "description": "Module text while something is unread. Placeholders: {total} (all unread), {apps} (glyph and count per app with unread, e.g. \"✉3 💬2\") and {<app id>} (one app's count). Pango markup is allowed.",
+          "type": "string",
+          "default": "{apps}"
+        },
+        "format-idle": {
+          "description": "Module text when nothing is unread, same placeholders. An empty string hides the module.",
+          "type": "string",
+          "default": ""
+        },
+        "icons": {
+          "description": "Glyph per app id for {apps}, e.g. { outlook = \"✉\", teams = \"💬\" }. Built-in apps have a default glyph; other apps use the first letter of their name.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "profiles": {
+      "description": "Sets of apps keyed by profile name: `vitrine up <name>` starts the ones not running yet, `vitrine down <name>` quits them. `vitrine up` alone uses the profile named \"default\".",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
+      "additionalProperties": { "$ref": "#/definitions/profile" }
+    },
     "apps": {
       "description": "Apps keyed by id. A table named after a built-in preset overrides it; any other name defines a new app (url required).",
       "type": "object",
@@ -114,6 +143,32 @@
     }
   },
   "definitions": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["apps"],
+      "properties": {
+        "apps": {
+          "description": "App ids to start, in this order.",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "delay-ms": {
+          "description": "Pause between two launches, in milliseconds.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000,
+          "default": 400
+        },
+        "focus": {
+          "description": "App to focus once every window is up.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"
+        }
+      }
+    },
     "hostPattern": {
       "description": "\"example.com\" (exact), \"*.example.com\" (subdomains only) or \".example.com\" (domain and subdomains).",
       "type": "string",
@@ -195,7 +250,7 @@
           "description": "Alias of `adapter`."
         },
         "css": {
-          "description": "Extra CSS files injected after the adapter CSS. `~` is expanded; relative paths are relative to the config file.",
+          "description": "Extra CSS files injected after the adapter CSS. Local files only: URLs are ignored, since remote CSS is a security and privacy risk. `~` is expanded; relative paths are relative to the config file.",
           "$ref": "#/definitions/stringOrList"
         },
         "inline-css": {

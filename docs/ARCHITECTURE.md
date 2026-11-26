@@ -37,7 +37,8 @@ src/
       material.ts       Material 3 / GM3 tokens (Google Messages, Gmail, Calendar…).
       generic.ts        Best-effort for unknown sites.
     manifest.ts         Discover + parse a site's web app manifest → AppPreset draft.
-    niri.ts             KDL generation for window rules / binds; niri IPC helpers.
+    niri.ts             KDL generation for window rules / binds / autostart comments.
+    waybar.ts           Waybar module JSON from app statuses; --watch change filter.
     doctor.ts           Environment checks (pure functions + thin exec wrappers).
   presets/index.ts      Built-in AppPresets (google-messages, outlook, teams, …).
   main/                 Electron main process.
@@ -66,11 +67,14 @@ assets/lab/             Theme lab: offline demo page that uses Fluent and Materi
 ```
 vitrine run <id> [--url U] [--devtools]   launch (or focus) an app window
 vitrine focus <id>                        focus via niri IPC if running, else launch
+vitrine focus --unread [--apps A,B]       focus the running app with the most unread
+vitrine up [<profile>] / down [<profile>] start / quit the apps of [profiles.<name>]
 vitrine list                              configured apps, running state
 vitrine add <url> [--id ID] [--name N]    create an app from a site's web manifest
 vitrine install [<id>...|--all]           write .desktop files + icons
 vitrine uninstall <id>
 vitrine niri [--write] [--print]          generate niri window rules + binds (KDL)
+vitrine waybar [--watch] [--apps A,B]     unread counts as Waybar custom-module JSON
 vitrine theme [--json|--css <id>]         show resolved palette / generated CSS
 vitrine doctor                            check Wayland, niri version, portals, palette, etc.
 vitrine inspect <id>                      surface census of a running app (needs app open)

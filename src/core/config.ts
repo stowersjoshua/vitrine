@@ -19,12 +19,15 @@ import type {
   NiriAppRules,
   NiriSettings,
   PaletteSourceKind,
+  ProfileSpec,
   ThemeSettings,
   VitrineConfig,
+  WaybarSettings,
 } from './types';
 import { configDir, configFile, expandHome, niriConfigDir, type Env, type PathOptions } from './paths';
 import { hostMatchesAny, LAB_APP_ID, VITRINE_SCHEME } from './links';
 import { compileBadgePattern } from './title';
+import { DEFAULT_WAYBAR, formatPlaceholders, WAYBAR_PLACEHOLDERS } from './waybar';
 import { getPreset, PRESETS } from '../presets';
 
 // ---------------------------------------------------------------------------------------
@@ -41,7 +44,13 @@ export const LIMITS = Object.freeze({
   opacity: [0.15, 1] as const,
   radius: [0, 48] as const,
   zoom: [0.25, 5] as const,
+  delayMs: [0, 60_000] as const,
 });
+
+/** Default pause between two launches of `vitrine up`, in milliseconds. */
+export const DEFAULT_PROFILE_DELAY_MS = 400;
+
+export { DEFAULT_WAYBAR };
 
 export const DEFAULT_THEME: ThemeSettings = Object.freeze({
   source: 'auto',
@@ -137,6 +146,18 @@ const APP_NIRI_FIELDS = {
   bind: 'bind',
 } as const satisfies Record<string, keyof NiriAppRules>;
 
+const WAYBAR_FIELDS = {
+  format: 'format',
+  'format-idle': 'formatIdle',
+  icons: 'icons',
+} as const satisfies Record<string, keyof WaybarSettings>;
+
+const PROFILE_FIELDS = {
+  apps: 'apps',
+  'delay-ms': 'delayMs',
+  focus: 'focus',
+} as const satisfies Record<string, Exclude<keyof ProfileSpec, 'name'>>;
+
 /** TOML key → AppSpec field, for every AppSpec field except id (the table name). */
 const APP_FIELDS = {
   name: 'name',
@@ -164,9 +185,11 @@ const APP_FIELDS = {
 
 /** Every key the config understands, per table. Used for "did you mean" and the schema test. */
 export const CONFIG_KEYS = Object.freeze({
-  root: ['theme', 'niri', 'apps'] as readonly string[],
+  root: ['theme', 'niri', 'apps', 'waybar', 'profiles'] as readonly string[],
   theme: Object.keys(THEME_FIELDS) as readonly string[],
   niri: Object.keys(NIRI_FIELDS) as readonly string[],
+  waybar: Object.keys(WAYBAR_FIELDS) as readonly string[],
+  profile: Object.keys(PROFILE_FIELDS) as readonly string[],
   /** `adapters` is accepted as an alias of `adapter`; `preset` and `enabled` are config-only. */
   app: [...Object.keys(APP_FIELDS), 'adapters', 'preset', 'enabled'] as readonly string[],
   appNiri: Object.keys(APP_NIRI_FIELDS) as readonly string[],
@@ -663,7 +686,25 @@ function applyAppTable(ctx: Ctx, where: string, app: AppSpec, entries: Entries):
       }
       case 'css': {
         const list = ctx.stringList(w, v);
-        if (list) app.css = list.map((p) => (URL_LIKE.test(p) && !/^[a-z]:[\\/]/i.test(p) ? p : ctx.resolvePath(p)));
+        if (!list) break;
+        const files: string[] = [];
+        list.forEach((p, i) => {
+          const wi = Array.isArray(v) ? `${w}[${i}]` : w;
+          // Only local files: the main process reads entries from disk, and remote CSS would
+          // be a security and privacy risk (it styles signed-in pages, and its server would
+          // see every launch).
+          if (URL_LIKE.test(p) && !/^[a-z]:[\\/]/i.test(p)) {
+            ctx.warn(
+              wi,
+              /^file:/i.test(p)
+                ? `${JSON.stringify(p)} is a URL; css takes file paths, so write it without "file://". Ignoring it`
+                : `${JSON.stringify(p)} is a URL; css takes local files only, because remote CSS is a security and privacy risk. Download it and list the file instead. Ignoring it`,
+            );
+            return;
+          }
+          files.push(ctx.resolvePath(p));
+        });
+        app.css = files;
         break;
       }
       case 'inline-css':
@@ -765,6 +806,127 @@ function finalizeApp(ctx: Ctx, where: string, app: AppSpec): AppSpec | null {
   return app;
 }
 
+/** Why an app id can't be used in a profile or icon table, or undefined when it can. */
+function unknownApp(id: string, apps: Readonly<Record<string, AppSpec>>): string | undefined {
+  if (Object.hasOwn(apps, id)) return undefined;
+  if (getPreset(id)) return `"${id}" is disabled (enabled = false)`;
+  return `unknown app ${JSON.stringify(id)}${hint(id, Object.keys(apps))}`;
+}
+
+/** Warn about `{…}` placeholders a waybar format doesn't understand (the format is kept). */
+function checkPlaceholders(ctx: Ctx, where: string, format: string, apps: Readonly<Record<string, AppSpec>>): void {
+  const known = [...WAYBAR_PLACEHOLDERS, ...Object.keys(apps)];
+  for (const name of formatPlaceholders(format)) {
+    if (!known.includes(name)) {
+      ctx.warn(where, `unknown placeholder {${name}}${hint(name, known)}; use {total}, {apps} or {<app id>}`);
+    }
+  }
+}
+
+function parseWaybar(ctx: Ctx, raw: unknown, apps: Readonly<Record<string, AppSpec>>): WaybarSettings {
+  const w: WaybarSettings = { format: DEFAULT_WAYBAR.format, formatIdle: DEFAULT_WAYBAR.formatIdle, icons: {} };
+  if (raw === undefined) return w;
+  if (!isTable(raw)) {
+    ctx.warn('waybar', `expected a [waybar] table, got ${describe(raw)}`);
+    return w;
+  }
+  for (const [key, v, where] of ctx.entries('waybar', raw, CONFIG_KEYS.waybar)) {
+    switch (key) {
+      case 'format':
+      case 'format-idle': {
+        const s = ctx.string(where, v);
+        if (s === undefined) break;
+        checkPlaceholders(ctx, where, s, apps);
+        w[key === 'format' ? 'format' : 'formatIdle'] = s;
+        break;
+      }
+      case 'icons': {
+        if (!isTable(v)) {
+          ctx.warn(where, `expected a table such as icons = { outlook = "✉" }, got ${describe(v)}`);
+          break;
+        }
+        for (const [id, glyph] of Object.entries(v)) {
+          const wi = keyPath(where, id);
+          const why = unknownApp(id, apps);
+          if (why) {
+            ctx.warn(wi, `${why}; ignoring its icon`);
+            continue;
+          }
+          const s = ctx.string(wi, glyph);
+          if (s !== undefined && s.trim() !== '') w.icons[id] = s.trim();
+        }
+        break;
+      }
+    }
+  }
+  return w;
+}
+
+function parseProfiles(ctx: Ctx, raw: unknown, apps: Readonly<Record<string, AppSpec>>): Record<string, ProfileSpec> {
+  const out: Record<string, ProfileSpec> = {};
+  if (raw === undefined) return out;
+  if (!isTable(raw)) {
+    ctx.warn('profiles', `expected [profiles.<name>] tables, got ${describe(raw)}`);
+    return out;
+  }
+  for (const [name, table] of Object.entries(raw)) {
+    const where = keyPath('profiles', name);
+    if (!isValidAppId(name)) {
+      ctx.warn(where, `invalid profile name; use lower-case letters, digits and dashes, at most 41 characters (e.g. "${slugify(name)}")`);
+      continue;
+    }
+    if (!isTable(table)) {
+      ctx.warn(where, `expected a table, got ${describe(table)}`);
+      continue;
+    }
+    const profile: ProfileSpec = { name, apps: [], delayMs: DEFAULT_PROFILE_DELAY_MS };
+    let listed = 0;
+    for (const [key, v, w] of ctx.entries(where, table, CONFIG_KEYS.profile)) {
+      switch (key) {
+        case 'apps': {
+          if (typeof v !== 'string' && !Array.isArray(v)) {
+            ctx.warn(w, `expected a list of app ids, got ${describe(v)}`);
+            break;
+          }
+          const items: Array<[unknown, string]> = Array.isArray(v) ? v.map((item, i) => [item, `${w}[${i}]`]) : [[v, w]];
+          for (const [item, wi] of items) {
+            const id = ctx.string(wi, item)?.trim();
+            if (!id) continue;
+            listed++;
+            const why = unknownApp(id, apps);
+            if (why) ctx.warn(wi, `${why}; skipping it`);
+            else if (profile.apps.includes(id)) ctx.warn(wi, `"${id}" is listed twice`);
+            else profile.apps.push(id);
+          }
+          break;
+        }
+        case 'delay-ms': {
+          const n = ctx.clamped(w, v, LIMITS.delayMs);
+          if (n !== undefined) profile.delayMs = Math.round(n);
+          break;
+        }
+        case 'focus': {
+          const s = ctx.string(w, v);
+          if (s === undefined || s.trim() === '') break;
+          const why = unknownApp(s.trim(), apps);
+          if (why) ctx.warn(w, `${why}; nothing will be focused`);
+          else profile.focus = s.trim();
+          break;
+        }
+      }
+    }
+    if (profile.apps.length === 0) {
+      ctx.warn(
+        where,
+        listed > 0 ? 'none of its apps can be used; skipping this profile' : 'needs apps, e.g. apps = ["outlook", "teams"]; skipping this profile',
+      );
+      continue;
+    }
+    out[name] = profile;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------------------
@@ -853,7 +1015,11 @@ export function buildConfig(raw: unknown, opts: ParseConfigOptions = {}): Config
     }
   }
 
-  const config: VitrineConfig = { theme, niri, apps };
+  // After the apps: icons and profiles refer to app ids.
+  const waybar = parseWaybar(ctx, root.get('waybar'), apps);
+  const profiles = parseProfiles(ctx, root.get('profiles'), apps);
+
+  const config: VitrineConfig = { theme, niri, apps, waybar, profiles };
   if (opts.path !== undefined) config.path = opts.path;
   return { config, warnings: ctx.warnings };
 }
@@ -909,6 +1075,20 @@ export function loadConfig(opts: LoadConfigOptions = {}): ConfigResult {
     return result;
   }
   return parseConfig(text, { ...pathOpts, path: file });
+}
+
+/** A profile by name, or a helpful error listing the configured ones. */
+export function resolveProfile(config: VitrineConfig, name: string): ProfileSpec {
+  if (Object.hasOwn(config.profiles, name)) return config.profiles[name]!;
+  const known = Object.keys(config.profiles);
+  if (known.length === 0) {
+    throw new Error(
+      `Unknown profile "${name}": no profiles are configured.\n` +
+        `Add one to ${config.path ?? configFile()}, e.g.\n  [profiles.${isValidAppId(name) ? name : 'work'}]\n  apps = ["outlook", "teams"]`,
+    );
+  }
+  const s = didYouMean(name, known);
+  throw new Error(`Unknown profile "${name}".${s ? ` Did you mean "${s}"?` : ''}\nProfiles: ${known.join(', ')}.`);
 }
 
 /** An app by id, or a helpful error listing the known ids. */
@@ -1039,9 +1219,54 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 # blur = true
 # xray = true
 
-# Where the rules are written; add  include "vitrine.kdl"  to ~/.config/niri/config.kdl.
+# Where the rules are written. "vitrine niri --write" prints the line to add to
+# ~/.config/niri/config.kdl; for the default path (niri 26.04 or newer) it is
+#   include optional=true "vitrine.kdl"
 # A relative path is relative to the niri config directory.
 # rules-file = "~/.config/niri/vitrine.kdl"
+
+
+# =============================================================================
+# Waybar: the custom module printed by "vitrine waybar"
+# =============================================================================
+#
+# docs/integrations/waybar/README.md has a module to paste into your Waybar config.
+
+# [waybar]
+
+# Module text while something is unread. Placeholders: {total} (all unread),
+# {apps} (glyph and count for each app with unread, e.g. "✉3 💬2") and
+# {<app id>} (one app's count, e.g. {outlook}). Pango markup is allowed.
+# format = "{apps}"
+
+# Module text when nothing is unread, same placeholders. "" hides the module.
+# format-idle = ""
+
+# Glyphs for {apps}, by app id. Built-in apps have a default glyph; other apps
+# use the first letter of their name.
+# icons = { outlook = "✉", teams = "💬", google-messages = "📱" }
+
+
+# =============================================================================
+# Profiles: sets of apps for "vitrine up <name>" and "vitrine down <name>"
+# =============================================================================
+#
+# "vitrine up work" starts the apps of [profiles.work] that aren't running yet and
+# leaves running ones alone; "vitrine down work" quits them. "vitrine up" on its own
+# uses the profile named "default". To start a profile when niri starts, copy its
+# commented-out spawn-at-startup line from the file "vitrine niri --write" writes
+# into ~/.config/niri/config.kdl.
+
+# [profiles.work]
+
+# Apps to start, in this order.
+# apps = ["outlook", "teams", "google-messages"]
+
+# Pause between two launches, in milliseconds.
+# delay-ms = 400
+
+# App to focus once every window is up.
+# focus = "outlook"
 
 
 # =============================================================================
@@ -1113,7 +1338,8 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 # adapter = "generic"
 
 # Your own CSS files (injected after the adapter CSS) and inline CSS (injected last).
-# Relative paths are relative to this file.
+# Relative paths are relative to this file. Local files only: URLs are ignored, since
+# remote CSS would be a security and privacy risk.
 # css = ["~/.config/vitrine/grafana.css"]
 # inline-css = ".sidemenu { backdrop-filter: none; }"
 

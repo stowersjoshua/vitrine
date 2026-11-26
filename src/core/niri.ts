@@ -251,7 +251,7 @@ function ruleFor(app: AppSpec, niri: NiriSettings, version: NiriVersion | undefi
  * (no timestamps), so `vitrine doctor` can regenerate it in memory and compare.
  */
 export function generateNiriKdl(
-  config: Pick<VitrineConfig, 'niri' | 'apps'>,
+  config: Pick<VitrineConfig, 'niri' | 'apps'> & Partial<Pick<VitrineConfig, 'profiles'>>,
   opts: NiriKdlOptions = {},
 ): NiriKdlResult {
   const { niri } = config;
@@ -321,7 +321,28 @@ export function generateNiriKdl(
     }
     out.push('}');
   }
+
+  // Autostart lines stay commented out: this file is regenerated, and starting apps at login
+  // is the user's call. They are copied into config.kdl by hand.
+  const autostart = autostartLines(Object.values(config.profiles ?? {}), launcher);
+  if (autostart.length > 0) {
+    out.push(
+      '',
+      '// Start a profile when niri starts: copy its line into your own config.kdl and remove',
+      '// the leading "//" there (not here: this file is overwritten on every regeneration).',
+      ...autostart.map((l) => `// ${l}`),
+    );
+  }
   return { text: `${out.join('\n')}\n`, warnings, binds };
+}
+
+/**
+ * One `spawn-at-startup` line per profile, running `vitrine up <profile>` with the same
+ * absolute launcher as the binds (niri runs it without a shell or your PATH additions).
+ */
+export function autostartLines(profiles: ReadonlyArray<{ name: string }>, launcher: readonly string[] = ['vitrine']): string[] {
+  const argv = launcher.length > 0 ? launcher : ['vitrine'];
+  return profiles.map((p) => `spawn-at-startup ${[...argv, 'up', p.name].map(kdlString).join(' ')}`);
 }
 
 /** Is this text a file vitrine generated (safe to overwrite)? */

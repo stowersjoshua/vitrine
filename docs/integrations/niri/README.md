@@ -66,11 +66,25 @@ binds {
 }
 ```
 
+## Autostart
+
+With `[profiles.<name>]` tables in `config.toml`, the generated file ends with one
+commented-out line per profile:
+
+```kdl
+// spawn-at-startup "/usr/bin/node" "/home/you/src/vitrine/bin/vitrine.js" "up" "work"
+```
+
+Copy the line into your own `config.kdl` and remove the `//` there; the generated file is
+overwritten on every `vitrine niri --write`. At startup niri then runs `vitrine up work`,
+which starts the profile's apps that aren't running yet. Profiles are described in
+[getting-started.md](../../getting-started.md#8-profiles-and-autostart).
+
 ## The launcher path
 
 niri runs `spawn` without a shell, using its own environment, which often lacks the PATH
 additions from your shell profile (nvm, volta, `~/.npm-global/bin`). So Vitrine writes
-absolute paths into binds and `.desktop` files:
+absolute paths into binds, autostart lines and `.desktop` files:
 
 | How Vitrine runs | Command written |
 | --- | --- |

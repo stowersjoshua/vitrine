@@ -111,10 +111,13 @@ Work down this list:
 ## Logs
 
 Each app logs to `~/.local/state/vitrine/logs/<id>.log` (`$XDG_STATE_HOME/vitrine/logs/`).
-When the file grows too large it is rotated to `<id>.log.1`. The log has the Electron and
-Chrome versions, Wayland and niri detection, the palette source, permission denials, link
-decisions and errors. URLs are logged without query strings and page titles only by length,
-but read a log before you post it.
+Past 1 MB the app rotates it to `<id>.log.1`. When the app was started in the background
+(`vitrine run`, a launcher, a niri bind, `vitrine up`), whatever Electron and Chromium print
+themselves (GPU, Wayland and crash messages) goes to `<id>.stdio.log` next to it, rotated to
+`<id>.stdio.log.1` past 5 MB. The app's own log has the Electron and Chrome versions, Wayland
+and niri detection, the palette source, permission denials, link decisions and errors. URLs
+are logged there without query strings and page titles only by length; the stdio log is not
+filtered. Read a log before you post it.
 
 For more detail:
 

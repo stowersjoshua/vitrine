@@ -26,7 +26,7 @@
 #   - caps the container at 2 CPUs, 2 GB RAM, no extra swap, 512 MB /dev/shm;
 #   - kills its own container (by name) after RUN_MAX_S; never touches any other container.
 #
-# Env: OUT (/tmp/claude-$UID/vitrine-smoke), IMAGE (selenium/standalone-chrome:110.0),
+# Env: OUT (${TMPDIR:-/tmp}/vitrine-smoke), IMAGE (selenium/standalone-chrome:110.0),
 #      MIN_AVAIL_MB (5000), MAX_LOAD (5), WAIT_MAX_S (1200), RUN_MAX_S (600),
 #      ELECTRON_FLAGS (extra Chromium switches, e.g. --disable-gpu).
 set -uo pipefail
@@ -63,7 +63,7 @@ host_main() {
   local repo image out_root name out network rc dog
   repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
   image=${IMAGE:-selenium/standalone-chrome:110.0}
-  out_root=${OUT:-/tmp/claude-$(id -u)/vitrine-smoke}
+  out_root=${OUT:-${TMPDIR:-/tmp}/vitrine-smoke}
   local scenarios=("$@")
   ((${#scenarios[@]})) || scenarios=(lab-dusk lab-dawn probe offline tray)
   network=none

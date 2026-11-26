@@ -17,7 +17,7 @@ scripts/smoke-docker.sh hero                 # Theme Lab captures for docs/media
 scripts/smoke-docker.sh gmessages gmessages-dawn   # live Google Messages (turns the network on)
 ```
 
-Results go to `$OUT/vitrine-smoke-<time>/` (default `OUT=/tmp/claude-$UID/vitrine-smoke`):
+Results go to `$OUT/vitrine-smoke-<time>/` (default `OUT=${TMPDIR:-/tmp}/vitrine-smoke`):
 `summary.txt` holds one PASS/FAIL/NOTE line per check, and each scenario folder holds the
 Electron log, the Vitrine log, captures with their alpha statistics, and inspect reports. The
 script exits non-zero if any check fails.

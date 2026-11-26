@@ -1,0 +1,61 @@
+{
+  "name": "vitrine",
+  "version": "0.1.0",
+  "description": "Web apps behind glass: frameless, translucent, compositor-native shells for PWAs on niri and other Wayland compositors.",
+  "license": "MIT",
+  "author": "JustJosh",
+  "homepage": "https://github.com/stowersjoshua/vitrine",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stowersjoshua/vitrine.git"
+  },
+  "keywords": [
+    "niri",
+    "wayland",
+    "electron",
+    "pwa",
+    "blur",
+    "transparency",
+    "matugen",
+    "pywal",
+    "outlook",
+    "teams",
+    "google-messages"
+  ],
+  "type": "commonjs",
+  "main": "dist/main/main.js",
+  "bin": {
+    "vitrine": "bin/vitrine.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "assets",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "start": "npm run build && electron dist/main/main.js",
+    "preview": "npm run build && electron dist/main/main.js run preview",
+    "brand": "node scripts/render-brand.mjs",
+    "dist": "npm run build && electron-builder --linux",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "smol-toml": "^1.9.1"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^24.0.0",
+    "electron": "^45.4.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

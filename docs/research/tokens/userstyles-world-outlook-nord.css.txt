@@ -1,0 +1,72 @@
+/* EXCERPT from userstyles.world style #22239 "outlook-nord" by jjcamarasa (@license MIT License, @version 20250508.06.18),
+   https://userstyles.world/style/22239 , raw https://userstyles.world/api/style/22239.user.css , fetched 2026-11-26.
+   Copyright (c) jjcamarasa. Licensed under the MIT License (https://opensource.org/license/mit): permission is granted to use, copy, modify and distribute, provided this copyright notice and permission notice are kept. Provided "AS IS", without warranty.
+   Shows which unprefixed OWA slots and Fluent v9 tokens are worth overriding at :root on outlook.office.com.
+   Lines 10-36 (palette) kept, the --logo-mail SVG data URI dropped. */
+
+@-moz-document url-prefix("https://outlook.office.com/") {
+:root {
+    --nord0: #2e3440;
+    /* Darkest Gray/Blue */
+    --nord1: #3b4252;
+    /* Dark Gray/Blue */
+    --nord2: #434c5e;
+    /* Medium Gray/Blue */
+    --nord3: #4c566a;
+    /* Light Gray/Blue */
+    --nord4: #d8dee9;
+    /* Light Gray */
+    --nord5: #e5e9f0;
+    /* Lighter Gray */
+    --nord6: #eceff4;
+    /* Lightest Gray / Off-white */
+    --nord7: #8fbcbb;
+    /* Teal/Cyan */
+    --nord8: #88c0d0;
+    /* Light Blue */
+    --nord9: #81a1c1;
+    /* Medium Blue */
+    --nord10: #5e81ac;
+    /* Dark Blue / Primary Action Blue */
+    --nord11: #bf616a;
+    /* Red */
+    --nord12: #d08770;
+    /* Orange */
+    --nord13: #ebcb8b;
+    /* Yellow */
+    --nord14: #a3be8c;
+    /* Green */
+    --nord15: #b48ead;
+    /* Purple */
+    /* --logo-mail: url('data:image/svg+xml;…') omitted */
+    /* Global Variables */
+    --borderRadiusCircular: 0.25rem;
+    --neutralLight: var(--nord8) !important;
+    --neutralPrimarySurface: var(--nord6) !important;
+    --neutralSecondarySurface: var(--nord4) !important;
+    --neutralTertiarySurface: var(--nord0) !important;
+    --black: var(--nord1) !important;
+    --white: var(--nord5) !important;
+    --neutralPrimaryAlt: var(--nord2) !important;
+    --fallback-themeTertiary: var(--nord12);
+    --neutralPrimary: var(--nord12);
+    --colorNeutralForeground1: var(--nord3) !important;
+    --colorNeutralBackground1: var(--nord6) !important;
+
+    --themeDarker: var(--nord1) !important;
+    --themeDark: var(--nord2) !important;
+    --themeDarkAlt: var(--nord11) !important;
+    --themePrimary: var(--nord10) !important;
+    --themeSecondary: var(--nord8) !important;
+    --themeSecondarySurfaceSelected: var(--nord8) !important;
+    --themeTertiary: var(--nord10) !important;
+    --themeLight: var(--nord6) !important;
+    --themeLighter: var(--nord7) !important;
+    --themeLighterAlt: var(--nord15) !important;
+
+    --colorNeutralBackground1Hover: var(--nord8);
+    --colorNeutralForeground1Hover: var(--nord12);
+    --neutralTertiaryAlt: var(--nord7) !important;
+}
+/* Estils */
+div [role="document"] table thead,

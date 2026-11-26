@@ -1,0 +1,565 @@
+# Google Messages for web: per-component custom properties (legacy 'material-next' look + a few still used under gm3-bc25)
+#
+# Sources (fetched 2026-11-26; lazy JS modules served publicly from gstatic, same build as google-messages-mat-sys.tsv):
+#   .../_/js/k=messagesweb.mw.en_US.slokkqcQFf4.O/.../m=mw_b             (bootstrap; Angular component styles as JS strings)
+#   .../m=mw_conversation, m=mw_bugle, m=mw_web_only                       (component styles; light defaults on [_nghost-%COMP%])
+#   .../m=mw_dark_theme  (moduleId 'mw_dark_theme', loaded when dark theme is on; 'body.dark-theme <host-tag> { --var: ... }')
+# License: proprietary Google CSS; names/values recorded as facts. Status: VERIFIED names; host tags are taken from the dark
+#   module's selectors. '-' in the light column = declared in a module we did not fetch (needs a signed-in session to know
+#   which), i.e. NOT VERIFIED for light.
+#
+# IMPORTANT: light defaults are declared ON THE HOST ELEMENT ([_nghost-xxx] { --conv-container-host-bg-color:#fff; background-color:var(--conv-container-host-bg-color) }),
+#   so overriding on <body> does not reach them: target the host tag, e.g.
+#   body mw-conversation-container { --conv-container-host-bg-color: ... !important }
+# Compare: catppuccin PR #2187 (google-messages, MIT) overrides exactly these on the host tags; see catppuccin-google-messages.less.txt.
+
+# var	host element(s) (from dark module selectors)	light default (legacy material-next)	gm3-bc25 light	dark (legacy, body.dark-theme)
+--archived-conv-border-bottom-color	mw-archived-conversations	-	-	#3c4043
+--archived-conv-name-color	mw-archived-conversations	-	-	#e8eaed
+--archived-conv-snippet-color	mw-archived-conversations	-	-	#9aa0a6
+--archived-conv-timestamp-color	mw-archived-conversations	-	-	#9aa0a6
+--no-archived-conv-illustration-opacity	mw-archived-conversations	-	-	0.38
+--no-archived-conv-text-color	mw-archived-conversations	-	-	#9aa0a6
+--unarchive-button-color	mw-archived-conversations	-	-	#8ab4f8
+--authentication-bg-color	mw-authentication-container,mw-authentication-instructions	-	-	#202124
+--authentication-hamburger-font-color	mw-authentication-container,mw-authentication-instructions	-	-	#e8eaed
+--authentication-instructions-steps-font-color	mw-authentication-container,mw-authentication-instructions	-	-	#e8eaed
+--authentication-instructions-title-font-color	mw-authentication-container,mw-authentication-instructions	-	-	#e8eaed
+--authentication-learn-more-launch-icon-color	mw-authentication-container	-	-	#8ab4f8
+--authentication-toggle-animated-ripple-color	mw-authentication-container	-	-	rgba(248,249,250,.09)
+--authentication-toggle-label-color	mw-authentication-container	-	-	#e8eaed
+--bg-notifications-banner-background-color	mw-bg-notifications-banner	-	-	#3c4043
+--bg-notifications-banner-box-shadow	mw-bg-notifications-banner	-	-	0 -2px 8px rgba(0,0,0,.09),0 4px 8px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.15)
+--bg-notifications-banner-content-color	mw-bg-notifications-banner	-	-	#bdc1c6
+--bg-notifications-banner-title-color	mw-bg-notifications-banner	-	-	#e8eaed
+--report-spam-checkbox-background-color	mw-block-and-report-spam-dialog	-	-	#8ab4f8
+--report-spam-checkbox-checkmark-color	mw-block-and-report-spam-dialog	-	-	#202124
+--report-spam-checkbox-title-color	mw-block-and-report-spam-dialog	-	-	#e8eaed
+--bold-matching-text-color	mw-bold-matching-text	-	-	#8ab4f8
+--branded-header-bg-color	mw-branded-header	-	-	#202124
+--branded-header-border-color	mw-branded-header	-	-	#3c4043
+--contact-chip-color	mw-contact-chips-input	#202124	-	#e8eaed
+--contact-chip-outline-color	mw-contact-chips-input	#dadce0	-	#3c4043
+--contact-chips-input-bg-color	mw-contact-chips-input	#fff	transparent	#202124
+--contact-chips-next-button-bg-color	mw-contact-chips-input	#1a73e8	-	#185abc
+--new-conv-sub-header-input-color	mw-contact-chips-input	#202124	var(--mat-sys-on-surface)	#e8eaed
+--new-conv-sub-header-placeholder-color	mw-contact-chips-input	#70757a	var(--mat-sys-outline)	#9aa0a6
+--contact-row-checked-bg-color	mw-contact-row	-	-	#185abc
+--contact-row-hover-bg-color	mw-contact-row	-	-	rgba(248,249,250,.09)
+--contact-row-info-name-color	mw-contact-row	-	-	#e8eaed
+--contact-row-info-number-color	mw-contact-row	-	-	#9aa0a6
+--contact-row-international-warning-color	mw-contact-row	-	-	#f9ab00
+--avatar-blue-bg-color	mw-contact-selector-button,mws-message-wrapper	#1a73e8	-	#1a73e8
+--avatar-blue-bg-color-v1	mw-contact-selector-button,mws-message-wrapper	#d2e3fc	-	#1a73e8
+--avatar-blue-fill-color	mw-contact-selector-button,mws-message-wrapper	#fff	-	#202124
+--avatar-blue-fill-color-v1	mw-contact-selector-button,mws-message-wrapper	#1967d2	-	#202124
+--avatar-cyan-bg-color	mw-contact-selector-button,mws-message-wrapper	#4ecde6	-	#4ecde6
+--avatar-cyan-bg-color-v1	mw-contact-selector-button,mws-message-wrapper	#cbf0f8	-	#4ecde6
+--avatar-cyan-fill-color	mw-contact-selector-button,mws-message-wrapper	#fff	-	#202124
+--avatar-cyan-fill-color-v1	mw-contact-selector-button,mws-message-wrapper	rgba(0,123,131,.87)	-	#202124
+--avatar-green-bg-color	mw-contact-selector-button,mws-message-wrapper	#5bb974	-	#5bb974
+--avatar-green-bg-color-v1	mw-contact-selector-button,mws-message-wrapper	#ceead6	-	#5bb974
+--avatar-green-fill-color	mw-contact-selector-button,mws-message-wrapper	#fff	-	#202124
+--avatar-green-fill-color-v1	mw-contact-selector-button,mws-message-wrapper	rgba(13,101,45,.87)	-	#202124
+--avatar-orange-bg-color	mw-contact-selector-button,mws-message-wrapper	#fa903e	-	#fa903e
+--avatar-orange-bg-color-v1	mw-contact-selector-button,mws-message-wrapper	#fedfc8	-	#fa903e
+--avatar-orange-fill-color	mw-contact-selector-button,mws-message-wrapper	#fff	-	#202124
+--avatar-orange-fill-color-v1	mw-contact-selector-button,mws-message-wrapper	rgba(176,96,0,.87)	-	#202124
+--avatar-pink-bg-color	mw-contact-selector-button,mws-message-wrapper	#ff63b8	-	#ff63b8
+--avatar-pink-bg-color-v1	mw-contact-selector-button,mws-message-wrapper	#fdcfe8	-	#ff63b8
+--avatar-pink-fill-color	mw-contact-selector-button,mws-message-wrapper	#fff	-	#202124
+--avatar-pink-fill-color-v1	mw-contact-selector-button,mws-message-wrapper	rgba(156,22,107,.87)	-	#202124
+--avatar-purple-bg-color	mw-contact-selector-button,mws-message-wrapper	#af5cf7	-	#af5cf7
+--avatar-purple-bg-color-v1	mw-contact-selector-button,mws-message-wrapper	#e9d2fd	-	#af5cf7
+--avatar-purple-fill-color	mw-contact-selector-button,mws-message-wrapper	#fff	-	#202124
+--avatar-purple-fill-color-v1	mw-contact-selector-button,mws-message-wrapper	rgba(104,29,168,.87)	-	#202124
+--avatar-red-bg-color	mw-contact-selector-button,mws-message-wrapper	#ee675c	-	#ee675c
+--avatar-red-bg-color-v1	mw-contact-selector-button,mws-message-wrapper	#fad2cf	-	#ee675c
+--avatar-red-fill-color	mw-contact-selector-button,mws-message-wrapper	#fff	-	#202124
+--avatar-red-fill-color-v1	mw-contact-selector-button,mws-message-wrapper	rgba(165,14,14,.87)	-	#202124
+--avatar-yellow-bg-color	mw-contact-selector-button,mws-message-wrapper	#fcc934	-	#fcc934
+--avatar-yellow-bg-color-v1	mw-contact-selector-button,mws-message-wrapper	#feefc3	-	#fcc934
+--avatar-yellow-fill-color	mw-contact-selector-button,mws-message-wrapper	#fff	-	#202124
+--avatar-yellow-fill-color-v1	mw-contact-selector-button,mws-message-wrapper	rgba(227,116,0,.87)	-	#202124
+--contact-cyan-fg-color	mw-contact-selector-button,mws-message-wrapper	#007b83	-	#4ecde6
+--contact-green-fg-color	mw-contact-selector-button,mws-message-wrapper	#0d652d	-	#5bb974
+--contact-grey700-fg-color	mw-contact-selector-button,mws-message-wrapper	#5f6368	-	#9aa0a6
+--contact-grey900-fg-color	mw-contact-selector-button,mws-message-wrapper	#202124	-	#e8eaed
+--contact-orange-fg-color	mw-contact-selector-button,mws-message-wrapper	#b06000	-	#fa903e
+--contact-pink-fg-color	mw-contact-selector-button,mws-message-wrapper	#9c166b	-	#ff63b8
+--contact-purple-fg-color	mw-contact-selector-button,mws-message-wrapper	#681da8	-	#af5cf7
+--contact-red-fg-color-v1	mw-contact-selector-button,mws-message-wrapper	#a50e0e	-	#ee675c
+--contact-yellow-fg-color	mw-contact-selector-button,mws-message-wrapper	#e37400	-	#fcc934
+--new-conversation-anon-name-color	mw-contact-selector-button	-	-	#e8eaed
+--new-conversation-send-to-button-color	mw-contact-selector-button	-	-	#e8eaed
+--contacts-list-info-color	mw-contacts-list	-	-	#9aa0a6
+--contacts-list-label-color	mw-contacts-list	-	-	#e8eaed
+--contacts-list-launch-color	mw-contacts-list	-	-	#8ab4f8
+--contacts-list-launch-icon-color	mw-contacts-list	-	-	#8ab4f8
+--contacts-list-missing-contacst-color	mw-contacts-list	-	-	#e8eaed
+--conv-container-host-bg-color	mw-conversation-container	#fff	var(--mat-sys-surface-container)	#202124
+--conversation-rbm-color	mw-conversation-container	#5f6368	var(--mat-sys-on-surface-variant)	#9aa0a6
+--details-destructive-button-color	mw-conversation-details	#d93025 | var(--details-destructive-button-color-v2)	-	#ee675c
+--details-destructive-button-color-v2	mw-conversation-details	#b3261e	-	#f2b8b5
+--details-disabled-input-text-color	mw-conversation-details	rgba(95,99,104,.38)	-	hsla(210,6%,63%,.38)
+--details-e2ee-status-off-color	mw-conversation-details	#d93025	-	#ee675c
+--details-e2ee-status-on-color	mw-conversation-details	#188038	-	#81c995
+--details-error-color	mw-conversation-details	#b3261e	-	#f2b8b5
+--details-participant-info-color	mw-conversation-details,mw-remove-member-confirm-dialog	#444746 | #5f6368	-	#c4c7c5 | #9aa0a6
+--details-participant-name-color	mw-conversation-details,mw-edit-group-name,mw-remove-member-confirm-dialog	#1f1f1f | #202124	-	#e8eaed | #e3e3e3
+--details-section-add-people-button-color	mw-conversation-details	#0b57d0	-	#a8c7fa
+--details-section-button-color	mw-conversation-details	#202124	-	#e8eaed
+--details-section-legacy-add-people-button-color	mw-conversation-details	#1a73e8	-	#8ab4f8
+--details-section-title-color	mw-conversation-details,mw-rbm-chat-details	#444746	-	#c4c7c5
+--conv-header-verification-badge-color	mw-conversation-header	#1a73e8	-	#a8c7fa
+--conversation-loading-bg-color	mw-conversation-loading	-	-	#202124
+--actions-buttons-top-color	mw-conversation-picker	-	-	#3c4043
+--conversation-picker-dialog-title-color	mw-conversation-picker	-	-	#e3e3e3
+--conversation-picker-contact-hover-bg-color	mw-conversation-picker-list	-	-	#3c4043
+--conversation-picker-conv-name-color	mw-conversation-picker-list	-	-	#e8eaed
+--conversation-picker-conv-recipient-color	mw-conversation-picker-list	-	-	#9aa0a6
+--no-recent-chats-heading-color	mw-conversation-picker-list	-	-	#e3e3e3
+--no-recent-chats-svg-color	mw-conversation-picker-list	-	-	#a8c7fa
+--no-recent-chats-text-color	mw-conversation-picker-list	-	-	#e3e3e3
+--duo-banner-background-color	mw-duo-notice-banner	-	-	#3c4043
+--duo-banner-box-shadow	mw-duo-notice-banner	-	-	0 -2px 8px rgba(0,0,0,.09),0 4px 8px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.15)
+--duo-banner-content-color	mw-duo-notice-banner	-	-	#bdc1c6
+--duo-banner-title-color	mw-duo-notice-banner	-	-	#e8eaed
+--error-banner-box-shadow	mw-error-banner	-	-	0 -2px 8px rgba(0,0,0,.09),0 4px 8px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.15)
+--expanded-contact-chip-bg-color	mw-expanded-contact-chip	#fff	-	#3c4043
+--expanded-contact-chip-name-color	mw-expanded-contact-chip	#202124	-	#e8eaed
+--expanded-contact-chip-number-color	mw-expanded-contact-chip	#5f6368	-	#9aa0a6
+--expanded-contact-chip-remove-bg-color	mw-expanded-contact-chip	#5f6368	-	#202124
+--fab-icon-container-bg-color	mw-fab-link	-	-	#8ab4f8
+--fab-icon-container-disabled-bg-color	mw-fab-link	-	-	rgba(232,234,237,.12)
+--fab-label-color	mw-fab-link	-	-	#202124
+--fab-label-disabled-color	mw-fab-link	-	-	#e8eaed
+--fab-link-outline-color	mw-fab-link	-	-	#7fcfff
+--conv-hover-bg-color	mw-group-conversation-search-results	-	-	rgba(248,249,250,.09)
+--conv-name-color	mw-group-conversation-search-results,mws-conversation-list-item	-	-	#e8eaed
+--conv-snippet-color	mw-group-conversation-search-results,mws-conversation-list-item	-	-	#9aa0a6
+--groups-conversations-header-color	mw-group-conversation-search-results	-	-	#e8eaed
+--more-results-on-phone-color	mw-group-conversation-search-results	-	-	#9aa0a6
+--no-group-convs-color	mw-group-conversation-search-results	-	-	#9aa0a6
+--information-banner-background-color	mw-information-banner	-	-	#3c4043
+--information-banner-box-shadow	mw-information-banner	-	-	0 -2px 8px rgba(0,0,0,.09),0 4px 8px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.15)
+--information-banner-content-color	mw-information-banner,mw-remember-this-computer-banner	-	-	#bdc1c6
+--information-banner-title-color	mw-information-banner	-	-	#e8eaed
+--install-messages-dialog-bracket-color	mw-install-messages-dialog	-	-	#8ab4f8
+--install-messages-learn-more-color	mw-install-messages-dialog	-	-	#aecbfa
+--install-messages-button-color	mw-install-messages-instructions	-	-	#aecbfa
+--install-messages-tip-color	mw-install-messages-instructions	-	-	#9aa0a6
+--key-color	mw-keyboard-shortcut	-	-	#e8eaed
+--key-icon-fill	mw-keyboard-shortcut	-	-	#333
+--landing-page-footer-font-color	mw-landing-page-footer	-	-	#9aa0a6
+--landing-page-footer-font-color-hover	mw-landing-page-footer	-	-	#e8eaed
+--landing-page-header-bg-color	mw-landing-page-header	-	-	#202124
+--landing-page-header-border-color	mw-landing-page-header	-	-	#3c4043
+--leave-unwanted-group-dialog-spam-content-color	mw-leave-unwanted-group-dialog	#3c4043	-	#e8eaed
+--main-landing-host-bg-color	mw-main-landing	-	-	#202124
+--main-landing-image-color-ink	mw-main-landing	-	-	#303030
+--main-landing-image-cyan-shape-color	mw-main-landing	-	-	#7fcfff
+--main-landing-image-fill-color	mw-main-landing	-	-	#8ab4f8
+--main-landing-image-green-shape-fill	mw-main-landing	-	-	#6dd58c
+--main-landing-image-green-shape-stroke	mw-main-landing	-	-	#303030
+--main-landing-image-message-bubble-outline-fill	mw-main-landing	-	-	none
+--main-landing-image-message-bubble-outline-stroke	mw-main-landing	-	-	#7fcfff
+--main-landing-image-red-shape-fill	mw-main-landing	-	-	#f2b8b5
+--main-landing-image-red-shape-stroke	mw-main-landing	-	-	#303030
+--main-landing-image-yellow-shape-stroke	mw-main-landing	-	-	#303030
+--main-landing-sub-title-color	mw-main-landing	-	-	#9aa0a6 | #c4c7c5
+--main-landing-title-color	mw-main-landing	-	-	#e8eaed | #e3e3e3
+--main-nav-empty-state-color	mw-main-nav	-	-	#c4c7c5
+--main-nav-header-box-shadow	mw-main-nav	-	-	0 2px 6px 0 rgba(0,0,0,.45) | 6px 2px 6px 0 rgba(0,0,0,.45)
+--main-nav-header-color	mw-main-nav	-	-	#e3e3e3
+--main-nav-header-menu-color	mw-main-nav	-	-	#dadce0
+--main-nav-host-bg-color	mw-main-nav	-	-	#2a2b2e
+--main-nav-host-border-color	mw-main-nav	-	-	#202124
+--toolbar-bg-color	mw-main-nav-toolbar,mws-toolbar	hsla(0,0%,100%,.96)	-	rgba(32,33,36,.96) | rgba(42,43,46,.96)
+--msg-failure-status-color	mw-message-failure-status	#5f6368	-	#9aa0a6
+--msg-failure-status-failed-color	mw-message-failure-status	#c5221f	-	#ee675c
+--reaction-badge-count-text-color	mw-message-reactions-display	#202124	-	#e8eaed
+--reaction-bg-color	mw-message-reactions-display	#fff	-	#1f1f1f
+--picker-button-fill-color	mw-message-reactions-menu,mw-message-reactions-selector,mws-message-compose-picker-buttons	#5f6368	-	#dadce0
+--selector-bg-color	mw-message-reactions-selector	#dadce0	-	#000
+--selector-container-bg-color	mw-message-reactions-selector	#fff	-	#404243
+--logo-text-color	mw-messages-logo	-	-	#e3e3e3
+--messages-settings-button-color	mw-messages-settings-container	-	-	#e8eaed
+--messages-settings-heading-color	mw-messages-settings-container	-	-	#8ab4f8
+--messages-settings-theme-image_border_color	mw-messages-settings-container	-	-	#3c4043
+--messages-settings-theme-section-title-color	mw-messages-settings-container	-	-	#e8eaed
+--messages-setup-background-color	mw-messages-setup	-	-	#202124
+--messages-setup-banner-background-color	mw-messages-setup	-	-	rgba(138,180,248,.2)
+--messages-setup-banner-foreground-color	mw-messages-setup	-	-	#aecbfa
+--messages-setup-link-color	mw-messages-setup	-	-	#8ab4f8
+--messages-setup-tip-color	mw-messages-setup	-	-	#9aa0a6
+--messages-setup-title-font-color	mw-messages-setup	-	-	#e8eaed
+--nav-drawer-bg-color	mw-nav-drawer	-	-	#202124
+--nav-drawer-border-color	mw-nav-drawer	-	-	#3c4043
+--nav-drawer-color	mw-nav-drawer,mw-nav-drawer-item	-	-	#bdc1c6 | #e8eaed
+--nav-drawer-icon-color	mw-nav-drawer-item	-	-	#dadce0
+--nav-drawer-item-hover-bg-color	mw-nav-drawer-item	-	-	#36393f
+--nav-drawer-item-selected-color	mw-nav-drawer-item	-	-	#e8eaed
+--nav-drawer-open-in-new-icon-color	mw-nav-drawer-item	-	-	#dadce0
+--nav-drawer-unread-count-bg-color	mw-nav-drawer-item	-	-	#f28b82
+--nav-drawer-unread-count-color	mw-nav-drawer-item	-	-	#202124
+--contacts-load-more-bg-color	mw-new-conversation-container	-	-	#3c4043
+--contacts-load-more-color	mw-new-conversation-container	-	-	#e8eaed
+--groups-list-label-color	mw-new-conversation-container	-	-	#e8eaed
+--new-conversation-bg-color	mw-new-conversation-container	-	-	#202124
+--new-conversation-button-color	mw-new-conversation-start-group-button	-	-	#e8eaed
+--new-conversation-group-icon-color	mw-new-conversation-start-group-button	-	-	#8ab4f8
+--new-conv-sub-header-add-more-people-color	mw-new-conversation-sub-header	#1a73e8	-	#8ab4f8
+--new-conv-sub-header-bg-color	mw-new-conversation-sub-header	#fff	transparent	#202124
+--new-conv-sub-header-border-color	mw-new-conversation-sub-header	#dadce0	-	#3c4043
+--new-conv-sub-header-label-color	mw-new-conversation-sub-header	#202124	var(--mat-sys-on-surface-variant)	#e8eaed
+--pair-banner-bg-color	mw-pair-banner	-	-	#2a2b2e
+--pair-banner-border-color	mw-pair-banner	-	-	#3c4043
+--pair-banner-text-color	mw-pair-banner	-	-	#fff
+--pair-banner-warning-bg-color	mw-pair-banner	-	-	rgba(227,116,0,.12)
+--pair-banner-warning-color	mw-pair-banner	-	-	#f9ab00
+--pair-bg-color	mw-pair-container	-	-	#202124
+--pair-font-color	mw-pair-container	-	-	#e8eaed
+--pair-link-color	mw-pair-container	-	-	#8ab4f8
+--rbm-action-pill-bg	mw-rbm-business-details	#c2e7ff	-	#004a77
+--rbm-action-pill-icon-color	mw-rbm-business-details	#001d35	-	#c2e7ff
+--rbm-details-primary-text-color	mw-rbm-business-details	#202124	-	#e8eaed
+--rbm-details-secondary-text-color	mw-rbm-business-details	#444746	-	#c4c7c5
+--rbm-details-verification-color	mw-rbm-business-details	#0b57d0	-	#a8c7fa
+--rbm-details-verification-title-color	mw-rbm-business-details	#202124	-	#e8eaed
+--rbm-hero-fallback-color	mw-rbm-business-details	#f1f3f4	-	#282a2c
+--rbm-tile-bg	mw-rbm-business-details	#fff	-	#131314
+--rbm-tile-hover-layer	mw-rbm-business-details	rgba(0,0,0,.04)	-	hsla(0,0%,100%,.08)
+--details-rbm-focus-color	mw-rbm-chat-details	#0b57d0	-	#a8c7fa
+--details-rbm-footer-text-color	mw-rbm-chat-details	#444746	-	#c4c7c5
+--details-rbm-switch-on-handle-color	mw-rbm-chat-details	#fff	-	#062e6f
+--details-rbm-switch-on-handle-transition-color	mw-rbm-chat-details	#fff	-	#0842a0
+--details-rbm-switch-on-icon-color	mw-rbm-chat-details	#0b57d0	-	#d3e3fd
+--details-rbm-tile-bg	mw-rbm-chat-details	#fff	-	#131314
+--details-rbm-tile-destructive-color	mw-rbm-chat-details	#b3261e	-	#f2b8b5
+--details-rbm-tile-hover-layer	mw-rbm-chat-details	rgba(0,0,0,.04)	-	hsla(0,0%,100%,.08)
+--details-rbm-tile-icon-color	mw-rbm-chat-details	#444746	-	#c4c7c5
+--details-rbm-tile-text-color	mw-rbm-chat-details	#202124	-	#e8eaed
+--box-bg-color	mw-reactions-picker-wrapper,mws-picker-wrapper	#fff	-	#3c4043 | #202124
+--picker-elevation	mw-reactions-picker-wrapper,mws-picker-wrapper	0 0 2px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.18)	-	0 0 2px rgba(0,0,0,.3),0 2px 16px rgba(0,0,0,.6)
+--picker-tab-focus-bg-color	mw-reactions-picker-wrapper,mws-picker-wrapper	#f5f6f7	-	rgba(248,249,250,.09)
+--tab-header-border-color	mw-reactions-picker-wrapper,mws-picker-wrapper	#dadce0	var(--mat-sys-outline-variant)	#5f6368 | #3c4043
+--remember-banner-background-color	mw-remember-this-computer-banner	-	-	#3c4043
+--remember-banner-box-shadow	mw-remember-this-computer-banner	-	-	0 -2px 8px rgba(0,0,0,.09),0 4px 8px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.15)
+--remember-banner-title-color	mw-remember-this-computer-banner	-	-	#e8eaed
+--details-action-button-color-primary	mw-remove-member-confirm-dialog	#0b57d0	-	#a8c7fa
+--details-dialog-bg-color	mw-remove-member-confirm-dialog	#fff	-	#131314
+--details-dialog-title-color	mw-remove-member-confirm-dialog	#1f1f1f	-	#e3e3e3
+--settings-bg-color	mw-settings-container	-	-	#202124
+--sign-in-banner-bg-color	mw-sign-in-banner	-	-	#3c4043
+--sign-in-banner-instructions-font-color	mw-sign-in-banner	-	-	#e8eaed
+--skeleton-loader-background-color	mw-skeleton-loader	-	-	#303030
+--skeleton-loader-mid-gradient-color	mw-skeleton-loader	-	-	#131314
+--no-spam-and-blocked-conv-illustration-opacity	mw-spam-and-blocked-conversations	-	-	0.38
+--no-spam-and-blocked-conv-text-color	mw-spam-and-blocked-conversations	-	-	#9aa0a6
+--spam-and-blocked-conv-border-bottom-color	mw-spam-and-blocked-conversations	-	-	#3c4043
+--spam-and-blocked-conv-name-color	mw-spam-and-blocked-conversations	-	-	#e8eaed
+--spam-and-blocked-conv-snippet-color	mw-spam-and-blocked-conversations	-	-	#9aa0a6
+--spam-and-blocked-conv-timestamp-color	mw-spam-and-blocked-conversations	-	-	#9aa0a6
+--spam-banner-background-color	mw-spam-intro-banner	-	-	#3c4043
+--spam-banner-box-shadow	mw-spam-intro-banner,mw-suspected-spam-banner	0 -2px 8px hsla(207,5%,52%,.09),0 4px 8px hsla(207,5%,52%,.06),0 1px 2px rgba(60,64,67,.3),0 2px 6px rgba(60,64,67,.15)	-	0 -2px 8px rgba(0,0,0,.09),0 4px 8px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.15)
+--spam-banner-content-color	mw-spam-intro-banner	-	-	#bdc1c6
+--spam-banner-icon-color	mw-spam-intro-banner	-	-	#8ab4f8
+--spam-banner-title-color	mw-spam-intro-banner,mw-suspected-spam-banner	#202124	-	#e8eaed
+--spam-banner-bg-color	mw-suspected-spam-banner	#fff	-	#3c4043
+--spam-banner-body-color	mw-suspected-spam-banner	#5f6368	-	#bdc1c6
+--spam-banner-body-width	mw-suspected-spam-banner	0	-	0
+--spam-icon-color	mw-suspected-spam-banner	#d93025	-	#f28b82
+--unable-to-connect-bg-color	mw-unable-to-connect-container	-	-	#202124
+--unable-to-connect-font-color	mw-unable-to-connect-container	-	-	#e8eaed
+--unable-to-connect-subtitle-color	mw-unable-to-connect-container	-	-	#9aa0a6
+--unknown-group-invite-banner-body-color	mw-unknown-group-invite-banner	#1f1f1f	-	#e3e3e3
+--unknown-group-invite-banner-host-bg-color	mw-unknown-group-invite-banner	#e8f0fe	-	#3c4043
+--unknown-group-invite-banner-icon-background-color	mw-unknown-group-invite-banner	#fff	-	#5f6368
+--unknown-group-invite-banner-safety-tips-learn-more-color	mw-unknown-group-invite-banner	#1967d2	-	#6ba5ed
+--unknown-group-invite-banner-title-color	mw-unknown-group-invite-banner	#1f1f1f	-	#e3e3e3
+--update-bugle-bg-color	mw-update-bugle-container	-	-	#202124
+--update-bugle-font-color	mw-update-bugle-container	-	-	#e8eaed
+--update-bugle-link-color	mw-update-bugle-container	-	-	#8ab4f8
+--inline-video-fallback-placeholder-bg	mw-video-player	-	-	#2a2b2e
+--inline-video-playback-error-bg	mw-video-player	-	-	#1e1f20
+--inline-video-uploading-placeholder-bg	mw-video-player	-	-	#2a2b2e
+--welcome-page-banner-background-color	mw-welcome-page-container	-	-	rgba(138,180,248,.2)
+--welcome-page-banner-foreground-color	mw-welcome-page-container	-	-	#aecbfa
+--welcome-page-bg-color	mw-welcome-page-container	-	-	#202124
+--welcome-page-content-font-color	mw-welcome-page-container	-	-	#e8eaed
+--welcome-page-font-color	mw-welcome-page-container	-	-	#e8eaed
+--welcome-page-pair-link-color	mw-welcome-page-container	-	-	#aecbfa
+--welcome-page-subtitle-color	mw-welcome-page-container	-	-	#9aa0a6
+--welcome-page-tip-color	mw-welcome-page-container	-	-	#9aa0a6
+--welcome-smartphone-color	mw-welcome-page-container	-	-	#e8eaed
+--fill-color	mws-animated-dots-icon	#202124	-	#f1f3f4
+--background-color	mws-attachment-item	#f1f3f4	-	#202124
+--background-color-dim	mws-attachment-item	rgba(241,243,244,.54)	-	rgba(32,33,36,.54)
+--compose-background-color	mws-attachment-item	#fff	-	#3c4043
+--file-download-icon-bg-color	mws-attachment-item,mws-file-download	#1a73e8 | var(\n    --video-file-download-icon-bg-color,var(\n      --video-file-download-incoming-icon-bg-color,#1a73e8\n    )\n  ) | var(\n    --video-file-download-icon-bg-color-focused,var(\n      --video-file-download-incoming-icon-bg-color,#1a73e8\n    )\n  )	-	#185abc
+--file-download-size-color	mws-attachment-item,mws-file-download	#5f6368 | var(\n    --video-file-download-size-color,inherit\n  ) | var(\n    --video-file-download-size-color-focused,inherit\n  )	-	#9aa0a6
+--file-download-title-color	mws-attachment-item,mws-file-download	#202124 | var(\n    --video-file-download-title-color,inherit\n  ) | var(\n    --video-file-download-title-color-focused,inherit\n  )	-	#e8eaed
+--file-icon-color	mws-attachment-item	#5f6368	-	#dadce0
+--audio-player-btn-bg-color	mws-audio-player	#1a73e8	-	#aecbfa
+--audio-player-btn-disabled-bg-color	mws-audio-player	#9aa0a6	-	rgba(232,234,237,.38)
+--audio-player-btn-spinner-color	mws-audio-player	#fff	-	#1f1f1f
+--audio-player-download-icon-color	mws-audio-player	#5f6368	-	#dadce0
+--audio-player-duration-color	mws-audio-player	#1f1f1f	-	#e3e3e3
+--audio-player-duration-disabled-color	mws-audio-player	#5f6368	-	rgba(232,234,237,.38)
+--audio-player-error-message-icon-bg-color	mws-audio-player	#e3e3e3	-	#303030
+--audio-player-error-message-icon-color	mws-audio-player	#1f1f1f	-	#e3e3e3
+--audio-player-error-message-text-color	mws-audio-player	#1f1f1f	-	#e3e3e3
+--autosize-textarea-placeholder-color	mws-autosize-textarea	#70757a	-	#aaadb1
+--download-icon-color	mws-awaiting-download-part	#5f6368	-	#dadce0
+--compose-readonly-action-button-bg-color	mws-compose-readonly	#fff	-	#131314
+--compose-readonly-action-button-color	mws-compose-readonly	#00639b	-	#7fcfff
+--compose-readonly-bg-color	mws-compose-readonly	#f0f4f9	-	#303030
+--compose-readonly-color	mws-compose-readonly	#444746	-	#c4c7c5
+--conversation-avatar-disabled-group-icon-container-bg	mws-conversation-avatar	-	-	#282a2c
+--conversation-avatar-disabled-group-icon-fill	mws-conversation-avatar	-	-	#8e918f
+--conv-list-item-checked-avatar-bg-color	mws-conversation-list-item	-	-	#8ab4f8
+--conv-list-item-checked-avatar-color	mws-conversation-list-item	-	-	#000
+--conv-list-item-edit-mode-bg-color	mws-conversation-list-item	-	-	rgba(138,180,248,.2)
+--conv-list-item-verification-badge-color	mws-conversation-list-item	-	-	#8ab4f8
+--conv-list-selected-indicator-bg-color	mws-conversation-list-item	-	-	#97b1dd | #abc7fa
+--conv-notification-icon-fill	mws-conversation-list-item	-	-	#dadce0
+--list-grey-hover-bg-color	mws-conversation-list-item	-	-	rgba(248,249,250,.09)
+--list-grey-selected-bg-color	mws-conversation-list-item	-	-	rgba(248,249,250,.06)
+--conv-list-item-menu-icon-color	mws-conversation-list-item-menu	-	-	#dadce0
+--conversations-load-more-bg-color	mws-conversations-list	-	-	#202124
+--conversations-load-more-color	mws-conversations-list	-	-	#e8eaed
+--dialog-background-color	mws-dialog	#f0f4f9	-	#202124
+--dialog-cancel-color	mws-dialog	#5f6368	-	#e8eaed
+--dialog-confirm-bg-color	mws-dialog	#1a73e8	-	#185abc
+--dialog-confirm-color	mws-dialog	#1a73e8	-	#8ab4f8
+--dialog-content-color	mws-dialog	#5f6368	-	#9aa0a6
+--dialog-content-link-color	mws-dialog	#1a73e8	-	#8ab4f8
+--dialog-dark-bg-button-color	mws-dialog	#0b57d0	-	#a8c7fa
+--dialog-section-bg-color	mws-dialog	#fff	-	#3c4043
+--dialog-section-title-color	mws-dialog	#5f6368	-	#9aa0a6
+--dialog-title-color	mws-dialog	#3c4043 | var(--details-rbm-tile-text-color)	-	#e8eaed
+--drag-drop-overlay-bg-color	mws-drag-drop-overlay	rgba(0,0,0,.87)	-	rgba(0,0,0,.87)
+--drag-drop-overlay-icon-bg-color	mws-drag-drop-overlay	#fff	-	#202124
+--drag-drop-overlay-icon-color	mws-drag-drop-overlay	#1a73e8	-	#8ab4f8
+--emoji-diversity-picker-bg-color	mws-emoji-picker-diversity-selector-v2	#fff	-	#3c4043
+--emoji-diversity-picker-elevation	mws-emoji-picker-diversity-selector-v2	0 0 2px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.18)	-	0 0 2px rgba(0,0,0,.3),0 2px 16px rgba(0,0,0,.6)
+--emoji-picker-diversity-indicator-color	mws-emoji-picker-page-v2	#dadce0	-	#80868b
+--emoji-picker-header-box-shadow	mws-emoji-picker-page-v2	0 2px 6px 0 rgba(60,64,67,.15)	-	0 2px 6px 0 rgba(0,0,0,.45)
+--picker-font-color	mws-emoji-picker-page-v2	#5f6368	-	#bdc1c6
+--external-setting-link-border-color	mws-external-settings-link	-	-	#3c4043
+--external-setting-link-launch-icon-color	mws-external-settings-link	-	-	#dadce0
+--external-setting-link-subtitle-color	mws-external-settings-link	-	-	#9aa0a6
+--external-setting-link-title-color	mws-external-settings-link	-	-	#e8eaed
+--file-download-icon-color	mws-file-download	#5f6368 | var(\n    --video-file-download-icon-color,inherit\n  ) | var(\n    --video-file-download-icon-color-focused,inherit\n  )	-	#dadce0
+--empty-state-body-color	mws-gif-picker	rgba(0,0,0,.87)	-	hsla(0,0%,100%,.87)
+--empty-state-header-color	mws-gif-picker	#000	-	#fff
+--gif-picker-chevron-color	mws-gif-picker	#5f6368	-	#9aa0a6
+--gif-picker-disabled-chevron-color	mws-gif-picker	#9aa0a6	-	rgba(232,234,237,.38)
+--header-back-box-shadow	mws-header	0 2px 6px 0 rgba(60,64,67,.15)	-	0 2px 6px 0 rgba(0,0,0,.45)
+--header-back-button-color	mws-header	#202124	-	#e8eaed
+--header-bg-color	mws-header	hsla(0,0%,100%,.96)	-	rgba(32,33,36,.96)
+--header-color	mws-header	#202124	-	#e8eaed
+--nav-button-background	mws-horizontal-carousel	#fff	-	#5f6368
+--nav-grad-end-color	mws-horizontal-carousel	#fff	-	#3c4043
+--nav-grad-start-color	mws-horizontal-carousel	hsla(0,0%,100%,0)	-	rgba(60,64,67,0)
+--nav-icon-color	mws-horizontal-carousel	#5f6368	-	#dadce0
+--nav-icon-hover-color	mws-horizontal-carousel	#202124	-	#fff
+--scrollbar-thumb-color	mws-inline-emoji-suggestions	#80868b	-	#bdc1c6
+--suggestion-selected-bg-color	mws-inline-emoji-suggestions	#f5f6f7	-	rgba(248,249,250,.09)
+--suggestion-shortcode-color	mws-inline-emoji-suggestions	#1f1f1f	-	#e3e3e3
+--suggestions-list-bg-color	mws-inline-emoji-suggestions	#fff	-	#202124
+--suggestions-list-box-shadow	mws-inline-emoji-suggestions	0 1px 2px 0 rgba(0,0,0,.3),0 2px 6px 2px rgba(0,0,0,.15)	-	0 1px 5px 0 rgba(0,0,0,.15),0 4px 4px 0 rgba(0,0,0,.1),0 -0.1px 3px 0 rgba(0,0,0,.08)
+--link-preview-background-color	mws-link-preview-decorator	#fff	-	#202124
+--link-preview-border-color	mws-link-preview-decorator	#dadce0	-	#3c4043
+--link-preview-content-color	mws-link-preview-decorator	#5f6368	-	#9aa0a6
+--link-preview-title-color	mws-link-preview-decorator	#202124	-	#e8eaed
+--media-details-header-bg-color	mws-media-details	#fff	-	#131314
+--media-details-header-hover-bg-color	mws-media-details	#e9eef6	-	#282a2c
+--media-details-icon-color	mws-media-details	#444746	-	#c4c7c5
+--media-details-primary-text-color	mws-media-details	#1f1f1f	-	#e8eaed
+--media-details-row-bg-color	mws-media-details	#f8fafd	-	#1b1b1b
+--media-details-secondary-text-color	mws-media-details	#444746	-	#c4c7c5
+--media-details-section-title-color	mws-media-details	#00639b	-	#7fcfff
+--media-details-spinner-color	mws-media-details	#0b57d0	-	#a8c7fa
+--mention-notice-bg-color	mws-mention-visibility-notice	#d3e3fd	-	#0842a0
+--mention-notice-box-shadow	mws-mention-visibility-notice	0 2px 6px 0 rgba(60,64,67,.15)	-	0 2px 6px 0 rgba(0,0,0,.45)
+--mention-notice-color	mws-mention-visibility-notice	#202124	-	#e8eaed
+--mention-name-color	mws-mentions-list	#202124	-	#e8eaed
+--mention-selected-bg-color	mws-mentions-list	#f5f6f7	-	rgba(248,249,250,.09)
+--mentions-list-bg-color	mws-mentions-list	#fff	-	#202124
+--mentions-list-box-shadow	mws-mentions-list	0 1px 2px 0 rgba(0,0,0,.3),0 2px 6px 2px rgba(0,0,0,.15)	-	0 1px 5px 0 rgba(0,0,0,.15),0 4px 4px 0 rgba(0,0,0,.1),0 -0.1px 3px 0 rgba(0,0,0,.08)
+--msg-actions-menu-fill-color	mws-message-actions	#5f6368	-	#dadce0
+--input-bg-color	mws-message-compose	#fff	-	#3c4043
+--input-bg-fade-color	mws-message-compose	#fff	-	#202124
+--input-bg-transparent-fade-color	mws-message-compose	hsla(0,0%,100%,0)	-	rgba(32,33,36,0)
+--input-color	mws-message-compose	#202124	-	#e8eaed
+--input-reply-header-container-color	mws-message-compose	#f1f3f4	var(--mat-sys-surface-container-high)	#303030
+--input-shadow	mws-message-compose	0 1px 5px 0 rgba(60,64,67,.15),0 4px 4px 0 rgba(60,64,67,.1),0 -0.1px 3px 0 rgba(60,64,67,.08)	-	0 1px 5px 0 rgba(0,0,0,.15),0 4px 4px 0 rgba(0,0,0,.1),0 -0.1px 3px 0 rgba(0,0,0,.08)
+--mention-pill-bg-color	mws-message-compose	#d3e3fd	-	#d3e3fd
+--mention-pill-color	mws-message-compose	#0842a0	-	#0842a0
+--picker-button-disabled-fill-color	mws-message-compose-picker-buttons	#c4c7c5	-	#8e918f
+--picker-button-selected-fill-color	mws-message-compose-picker-buttons	#202124	-	#fff
+--message-details-card-bg-color	mws-message-details	#fff	-	#131314
+--message-details-fallback-icon-color	mws-message-details	#444746	-	#c4c7c5
+--empty-bg-color	mws-message-part-content	#fff	-	#202124
+--incoming-bg-color	mws-message-part-content	#f1f3f4 | #f2f2f2	-	#3c4043 | #303030
+--incoming-color	mws-message-part-content	#202124	-	#e8eaed
+--incoming-edit-bg-color	mws-message-part-content	#174ea6	-	#d2e3fc
+--incoming-edit-color	mws-message-part-content	#fff	-	#202124
+--message-border-color	mws-message-part-content	#dadce0	-	#3c4043
+--message-reply-header-container-color	mws-message-part-content	#f1f3f4	-	#303030
+--rcs-incoming-bg-color	mws-message-part-content	#f1f3f4 | #eef3fc	-	#3c4043 | #31343a
+--rcs-outgoing-bg-color	mws-message-part-content	#1a73e8 | #0b57d0 linear-gradient(130deg,#1b79f3 20%,#0b57d0)	-	#185abc | #0b57d0 linear-gradient(130deg,#0842a0 30%,#07347e 95%)
+--rcs-outgoing-color	mws-message-part-content	#fff	-	#fff
+--rcs-outgoing-edit-bg-color	mws-message-part-content	#174ea6	-	#d2e3fc
+--rcs-outgoing-edit-color	mws-message-part-content	#fff	-	#202124
+--replied-to-message-outer--container-color	mws-message-part-content	#fff	-	#202124
+--xms-outgoing-bg-color	mws-message-part-content	#d2e3fc | #ecf3fe | var(--rcs-outgoing-bg-color)	-	#8ab4f8 | #7cacf8
+--xms-outgoing-color	mws-message-part-content	#174ea6 | #202124	-	#202124
+--xms-outgoing-edit-bg-color	mws-message-part-content	#174ea6	-	#d2e3fc
+--xms-outgoing-edit-color	mws-message-part-content	#fff	-	#202124
+--xms-outgoing-selection-color	mws-message-part-content	#fff	-	#fff
+--button-active-color	mws-message-send-button	#1a73e8	-	#fff
+--button-inactive-color	mws-message-send-button	#9aa0a6	-	rgba(232,234,237,.38)
+--msg-info-color	mws-message-status	#5f6368	-	#9aa0a6
+--msg-info-failed-color	mws-message-status	#c5221f	-	#ee675c
+--msg-status-read-icon-color	mws-message-status	#0b57d0	-	#a8c7fa
+--messages-wrapper-participant-display-name-color	mws-message-wrapper	#1f1f1f	-	#e3e3e3
+--messages-floating-pill-bg-color	mws-messages-list	#fff	-	#282a2c
+--messages-floating-pill-color	mws-messages-list	#1f1f1f	-	#e3e3e3
+--messages-floating-pill-shadow	mws-messages-list	0 1px 4px 0 rgba(0,0,0,.2)	-	0 2px 6px 0 rgba(0,0,0,.45)
+--messages-load-more-bg-color	mws-messages-list	#f1f3f4	var(--mat-sys-surface-container-high)	#3c4043
+--messages-load-more-color	mws-messages-list	#202124	var(--mat-sys-primary)	#e8eaed
+--typing-indicator-row-color	mws-messages-list	#5f6368	var(--mat-sys-on-surface-variant)	#9aa0a6
+--unread-divider-color	mws-messages-list	#0b57d0	var(--mat-sys-primary)	#a8c7fa
+--search-bar-border-color	mws-picker-search-bar	#dadce0	-	#5f6368
+--search-bar-icon-fill	mws-picker-search-bar	#5f6368	-	#dadce0
+--search-bar-input-color	mws-picker-search-bar	#202124	-	#e8eaed
+--search-bar-placeholder-color	mws-picker-search-bar	#5f6368	-	#aaadb1
+--file-icon-bg-color	mws-reply-header	#1a73e8	-	#185abc
+--replied-to-message-container-color	mws-reply-header	-	-	#303030
+--replied-to-message-text-color	mws-reply-header	#5f6368	-	#e8eaed
+--long-press-reply-button-bg-color	mws-reply-to-message-button	#1a73e8	-	#8ab4f8
+--long-press-reply-button-icon-color	mws-reply-to-message-button	#fff	-	#202124
+--mws-rich-card-content-bg-color	mws-rich-card-content	#f0f4f9	-	#1e1f20
+--mws-rich-card-content-button-bg-color	mws-rich-card-content	#fff	-	#131314
+--mws-rich-card-content-button-hover-bg-color	mws-rich-card-content	#f5f6f7	-	rgba(248,249,250,.09)
+--mws-rich-card-content-button-icon-bg-color	mws-rich-card-content	#f0f4f9	-	#1e1f20
+--mws-rich-card-content-button-icon-fill-color	mws-rich-card-content	#444746	-	#c4c7c5
+--mws-rich-card-content-button-text-color	mws-rich-card-content	#202124	-	#e8eaed
+--mws-rich-card-content-description-color	mws-rich-card-content	#5f6368	-	#c4c7c5
+--mws-rich-card-content-more-link-color	mws-rich-card-content	#1a73e8	-	#8ab4f8
+--mws-rich-card-content-placeholder-bg-color	mws-rich-card-content	#f8f9fa	-	#3c4043
+--mws-rich-card-content-placeholder-icon-color	mws-rich-card-content	#5f6368	-	#bdc1c6
+--mws-rich-card-content-title-color	mws-rich-card-content	#202124	-	#e8eaed
+--mws-rich-card-actions-bg-color	mws-rich-card-message-part	#fff	-	#202124
+--setting-border-color	mws-setting	#dadce0 | transparent	-	#3c4043
+--setting-subtitle-color	mws-setting	#5f6368	-	#9aa0a6
+--setting-title-color	mws-setting	#202124	-	#e8eaed
+--side-panel-bg-color	mws-side-panel-container	#f0f4f9	-	#2a2b2e
+--side-panel-text-color	mws-side-panel-container	#202124	-	#e8eaed
+--sim-drop-down-arrow-color	mws-sim-info-picker	#5f6368	-	#dadce0
+--sticker-bg-cover	mws-sticker-button	#f1f3f4	-	#5f6368
+--sticker-empty-text-color	mws-sticker-favorites-tab	#202124	-	#e8eaed
+--sticker-favorited-color	mws-sticker-pack-display	#ee675c	-	#ee675c
+--sticker-icon-button-color	mws-sticker-pack-display	#5f6368	-	#dadce0
+--sticker-pack-artist-color	mws-sticker-pack-display,mws-sticker-packs-display	#5f6368	-	#9aa0a6
+--sticker-pack-header-shadow	mws-sticker-pack-display	0 2px 6px 0 rgba(60,64,67,.15)	-	0 2px 6px 0 rgba(0,0,0,.45)
+--sticker-pack-title-color	mws-sticker-pack-display,mws-sticker-packs-display	#202124	-	#e8eaed
+--sticker-empty-search-text-color	mws-sticker-packs-display	#202124	-	#e8eaed
+--sticker-pack-cover-bg-cover	mws-sticker-packs-display	#f1f3f4	-	#5f6368
+--recent-sticker-empty-text-color	mws-sticker-recent-tab	#202124	-	#e8eaed
+--link-color	mws-tombstone-message-wrapper	#1967d2	-	#8ab4f8
+--tombstone-msg-background-color	mws-tombstone-message-wrapper	#f8f9fa | #e2e4e5	-	rgba(248,249,250,.06) | #252d34
+--tombstone-msg-color	mws-tombstone-message-wrapper	#5f6368 | #000	-	#9aa0a6 | #fff
+--toolbar-bow-shadow	mws-toolbar	0 2px 6px 0 rgba(60,64,67,.15)	-	0 2px 6px 0 rgba(0,0,0,.45)
+--toolbar-icon-color	mws-toolbar	#1a73e8	-	#8ab4f8
+--stack-avatar-background-color	mws-typing-indicators	#1a73e8	-	#1a73e8
+--stack-avatar-content-color	mws-typing-indicators	#fff	-	#202124
+--unsupported-video-info-color	mws-video-message-part	-	-	#c4c7c5
+--unsupported-video-info-icon-fill	mws-video-message-part	-	-	#c4c7c5
+--video-file-download-incoming-icon-bg-color	mws-video-message-part	-	-	#185abc
+--body-bg-color	?	-	var(--mat-sys-surface-container)	#202124
+--bottom-anchored-content-padding-top	?	calc(var(--header-height) + 24px)	-	-
+--button-hover-bg-color	?	-	rgba(227,227,227,0.08)	rgba(248,249,250,.09)
+--cdk-overlay-backdrop-bg-color	?	-	-	rgba(0,0,0,.87)
+--contact-chips-input-caret-color	?	#1a73e8	-	-
+--container-outline-color	?	-	transparent | var(--mat-sys-outline-variant)	-
+--details-rbm-tile-border	?	none	-	-
+--details-rbm-tile-inner-radius	?	4px	-	-
+--details-rbm-tile-outer-radius	?	16px	-	-
+--dialog-bg-color	?	-	-	#202124
+--drag-drop-overlay-text-color	?	#fff	-	-
+--file-download-icon-fill-color	?	#fff | var(\n    --video-file-download-icon-fill-color,#fff\n  ) | var(\n    --video-file-download-icon-fill-color-focused,#fff\n  )	-	-
+--file-icon-fill-color	?	#fff	-	-
+--floating-send-button-size	?	58px	-	-
+--focus-ring-color	?	-	var(--mat-sys-primary) | #000000	#8ab4f8
+--header-height	?	68px	-	-
+--icon-button-color	?	-	-	#dadce0
+--icon-button-disabled-color	?	-	-	rgba(232,234,237,.38)
+--illustration-blue-color	?	-	#c2e7ff | #7fcfff	-
+--illustration-green-color	?	-	#1ea446 | #6dd58c	-
+--illustration-ink-color	?	-	#1f1f1f | #303030	-
+--illustration-outline-color	?	-	var(--mat-sys-on-surface) | #7fcfff	-
+--illustration-placeholder-opacity	?	-	1 | 0.38	-
+--illustration-red-color	?	-	#e46962 | #f2b8b5	-
+--img-msg-edit-mode-overlay-color	?	rgba(42,86,198,.2)	-	-
+--incoming-selection-bg-color	?	rgba(138,180,248,.5)	-	-
+--line-height	?	26px	-	-
+--media-details-row-border-color	?	transparent	-	-
+--mention-font-family	?	"Google Sans",Roboto,arial,sans-serif,"Noto Color Emoji","apple color emoji","windows emoji","windows symbol"	-	-
+--mention-notice-border	?	1px solid transparent	-	-
+--mention-notice-border-radius	?	48px	-	-
+--mention-pill-incoming-bg	?	-	-	#d3e3fd | #202124 | #dde3ea
+--mention-pill-incoming-color	?	-	-	#0842a0 | #d3e3fd | #000
+--mention-pill-outgoing-bg	?	-	-	#041e49 | #dde3ea
+--mention-pill-outgoing-color	?	-	-	#fff | #000
+--mentions-list-border	?	1px solid transparent	-	-
+--mentions-list-border-radius	?	12px	-	-
+--message-border-bl-radius	?	4px | 20px | 0	-	-
+--message-border-br-radius	?	20px | 4px | 0	-	-
+--message-border-tl-radius	?	4px | 20px | 0	-	-
+--message-border-tr-radius	?	20px | 4px | 0	-	-
+--message-details-card-border-color	?	transparent	-	-
+--messages-floating-pill-border	?	none	-	-
+--motion-duration-long	?	-	500ms	-
+--motion-duration-medium	?	-	300ms	-
+--motion-duration-short	?	-	200ms	-
+--motion-easing-expressive	?	-	cubic-bezier(0.38,1.21,0.22,1)	-
+--motion-easing-fade	?	-	cubic-bezier(0.34,0.8,0.34,1)	-
+--msg-actions-reserved-width	?	fit-content	-	-
+--msg-bubble-width	?	100%	-	-
+--mws-emoji-picker-category-label-padding-start	?	-	4px	-
+--mws-emoji-picker-emojis-padding-start	?	-	14px	-
+--mws-emoji-picker-search-bar-margin-inline	?	-	8px	-
+--mws-image-border-radius	?	20px	-	-
+--mws-image-height	?	auto	-	-
+--mws-image-max-height	?	130px	-	-
+--mws-image-max-width	?	100%	-	-
+--mws-image-object-fit	?	contain | cover	-	-
+--mws-image-width	?	auto	-	-
+--mws-rich-card-content-border	?	none	-	-
+--mws-rich-card-content-button-border	?	none	-	-
+--mws-rich-card-content-button-icon-border	?	none	-	-
+--nav-button-top-offset	?	6px	-	-
+--no-results-subtext-color	?	rgba(0,0,0,.87) | hsla(0,0%,100%,.87)	-	-
+--no-results-text-color	?	#000 | #fff	-	-
+--rbm-hero-margin-inline	?	-24px	-	-
+--rbm-tile-border	?	none	-	-
+--rbm-tile-inner-radius	?	4px	-	-
+--rbm-tile-outer-radius	?	16px	-	-
+--rcs-outgoing-selection-bg-color	?	rgba(32,33,36,.54)	-	-
+--scroll-bar-bg-color	?	-	rgba(0,0,0,0.2) | rgba(255,255,255,0.2) | #000000	hsla(0,0%,100%,.2)
+--setting-padding	?	18px 0 | 0 | 10px 12px 10px 0	-	-
+--side-panel-header-padding	?	12px 24px	-	-
+--suggestion-font-family	?	"Google Sans",Roboto,arial,sans-serif,"Noto Color Emoji","apple color emoji","windows emoji","windows symbol"	-	-
+--suggestion-font-size	?	16px	-	-
+--toolbar-close-btn-margin-top	?	0	-	-
+--toolbar-container-padding	?	0 16px	-	-
+--unknown-group-invite-banner-border-width	?	0px	-	-
+--unknown-group-invite-banner-icon-color	?	#f29900	-	-
+--unsupported-video-info-display	?	none	-	-
+--w	?	"n"===this.fonts[h].fOrigin||0===this.fonts[h].origin?this.fonts[h].loaded=!0:(g=this.fonts[h].monoCase.node,q=this.fonts[h].monoCase.w,g.offsetWidth!==q?(--w,this.fonts[h].loaded=!0):(g=this.fonts[h].sansCase.node,q=this.fonts[h].sansCase.w,g.offsetWidth!==q&&(--w,this.fonts[h].loaded=
+!0)),this.fonts[h].loaded&&(this.fonts[h].sansCase.parent.parentNode.removeChild(this.fonts[h].sansCase.parent),this.fonts[h].monoCase.parent.parentNode.removeChild(this.fonts[h].monoCase.parent)))	-	-
+--xms-outgoing-selection-bg-color	?	rgba(32,33,36,.54)	-	-

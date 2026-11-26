@@ -1,0 +1,75 @@
+# Bonus: token names for WhatsApp Web, Discord, Slack, Gmail, Google Calendar (brief)
+#
+# Sources (fetched 2026-11-26):
+#  O  scottjones/omarchy-webapp-theme (MIT, Copyright (c) 2026 Scott Jones): extension/whatsapp.js, discord.js, content.js (Slack),
+#     CLAUDE.md. Each pack states it enumerated the live, logged-in DOM on 2026-08-04 (WhatsApp ~2,964 custom properties,
+#     Discord ~4,900). Names below are copied from those packs.
+#  Z  sameerasw/my-internet (MIT, Transparent Zen): web.whatsapp.com.css (2026-10-10), +discord.com.css (2025-07-22),
+#     app.slack.com.css, +slack.com.css (2026-05-15), mail.google.com.css (2026-03-25), calendar.google.com.css (2025-10-17)
+#  C  catppuccin/userstyles main: styles/whatsapp-web, styles/gmail (MIT); PR #1667 google-calendar (MIT)
+# Status: [V-live] = O's live enumeration; [V-style] = used in Z or C.
+
+## WhatsApp Web (web.whatsapp.com)
+  Two generations side by side; WDS tokens have "-RGB" twins holding bare "r, g, b" triplets.   [V-live O]
+  Declared on: .color-refresh, .app-wrapper-web (Z overrides there); :root for splash.          [V-style Z]
+  Legacy:  --app-background --app-background-deeper --app-background-stripe --ui-background --surface-background
+           --navbar-background --nav-bar-background --panel-background(-rgb) --panel-background-deep --panel-input-background
+           --background-default-rgb --text-input-bar-background --input-background --search-input-background
+           --incoming-background --outgoing-background --dropdown-background --popover-background --avatar-background
+           --compose-input-background --background-default-hover --background-lightest-hover --transient-background
+           --splashscreen-startup-background(-rgb)
+  WDS:     --WDS-app-wash --WDS-background-wash-plain(-RGB) --WDS-background-wash-inset(-RGB)
+           --WDS-background-elevated-wash-plain(-RGB) --WDS-background-elevated-wash-inset(-RGB)
+           --WDS-surface-default --WDS-surface-elevated-default --WDS-surface-emphasized --WDS-surface-elevated-emphasized
+           --WDS-surface-highlight --WDS-components-surface-nav-bar --WDS-systems-chat-surface-tray
+           --WDS-systems-chat-background-wallpaper(-RGB) --WDS-systems-chat-surface-composer(-RGB)
+           --WDS-systems-bubble-surface-incoming(-RGB) --WDS-systems-bubble-surface-outgoing(-RGB) --WDS-systems-bubble-surface-system
+           --WDS-accent(-RGB) --WDS-accent-emphasized(-RGB) --WDS-accent-deemphasized(-RGB) --WDS-content-action-emphasized
+           --WDS-content-external-link --WDS-components-filter-surface-selected --WDS-persistent-always-branded(-RGB)
+           --WDS-secondary-positive(-RGB)
+  Light/dark: Settings > Theme > "System default" follows prefers-color-scheme.                   [V-live O]
+  Opaque surfaces (Z): html, body + hashed .x… classes; easier through the tokens above.
+
+## Discord (discord.com)
+  Current generation is an elevation ladder (computed values are oklab()).                      [V-live O]
+    --background-base-lowest   server rail + channel sidebar (darkest chrome)
+    --background-base-lower    chat pane + member list
+    --background-base-low      user panel
+    --background-surface-high / -higher / -highest   popovers, modals
+    --background-mod-subtle / -muted / -normal / -strong   hover / selection overlays
+    --chat-background(-default) --channel-background-default --channeltextarea-background
+    --mention-background --mention-foreground --brand-260 --brand-360 --brand-500 (primary) --brand-560 --brand-600
+    --text-brand --text-link --badge-notification-background
+  O: "The old --background-primary/secondary/tertiary generation is gone from current builds" (Z still sets them).
+  Declared on :root, .theme-light, .theme-dark (Z). Light/dark: "Sync with computer" follows prefers-color-scheme.
+
+## Slack (app.slack.com)
+  Four families (O, CLAUDE.md):
+    --sk_*            bare "r, g, b" triplets, used as rgba(var(--sk_primary_foreground), .7):
+                      --sk_primary_background --sk_primary_foreground --sk_secondary_background --sk_inverted_background
+                      --sk_inverted_foreground --sk_foreground_max/high/low/min/soft(+_solid) --sk_highlight(_hover/_accent)
+    --sk_*_solid      the same ink pre-composited against #1a1d21 (opaque literals)
+    --dt_color-*      newer system, real colours: --dt_color-base-pry/sec/ter --dt_color-content-pry/sec/ter/inv-pry
+                      --dt_color-content-hgl-1 --dt_color-otl-sec/ter --dt_color-constants-white/black (literals, do not remap)
+    --dt_color-theme-*  61 sidebar-theme tokens defined per .sk-client-theme--* class (also scoped to subtrees)
+  Slack writes some vars and backgrounds INLINE (--rainbow-*, --saf-*, rail/sidebar background on blur): stylesheet
+  !important loses; O re-writes them inline. Hashed class names; use [class*="p-…"] substrings.
+  Opaque surfaces (Z): .p-client, .p-client_workspace_wrapper, .p-workspace, .p-workspace__sidebar,
+  .p-workspace__primary_view, .p-channel_sidebar, .p-tab_rail, .p-top_nav, .p-theme_background, .p-view_contents--primary,
+  .p-view_header--solid, .c-message_kit__background, .sk-client-theme--dark.
+
+## Gmail (mail.google.com)
+  GM3 tokens --gm3-sys-color-* (names as in gm3-sys-color-google-signin.tsv): Z reads --gm3-sys-color-background,
+  --gm3-sys-color-on-background, --gm3-sys-color-surface-variant. Catppuccin's Gmail style mostly paints hashed classes and
+  only touches component tokens: --gm3-button-text-*-label-text-color, --gm3-dialog-refactored-container-color /
+  -headline-color / -supporting-text-color, --pkw-background --pkw-outline --pkw-outline-variant --pkw-on-surface-variant.
+  Where Gmail declares --gm3-sys-color-*: NOT verified (needs a signed-in session).
+  Opaque surfaces (Z, hashed): .aAU (app body), .bkK > .nH, .a6o::before, .WR.aeN, .wl, .yO, .aKh, .Nt.
+
+## Google Calendar (calendar.google.com)
+  --gm3-sys-color-* plus a calendar family --cal-sys-color-* (C sets both; also -rgb twins): --cal-sys-color-warning(-container),
+  --cal-sys-color-conflict(-container), --cal-sys-color-success(-container), --cal-sys-color-night(-container),
+  --cal-sys-color-scrollbar(-hover/-active), --cal-sys-color-now-indicator, --cal-sys-color-helper-variant,
+  --cal-sys-color-everyone-available, --cal-sys-color-bubble-banner, and on-* pairs.
+  Z makes --gm3-sys-color-surface-container-low / -high transparent on the main containers.
+  Theme classes (C, hashed): .DO879e.PC2yOb before JS init, .DO879e.CcsDpe = dark.

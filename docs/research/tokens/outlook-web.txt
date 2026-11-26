@@ -1,0 +1,107 @@
+# Outlook on the web (outlook.office.com, outlook.office365.com, outlook.live.com, outlook.cloud.microsoft)
+# Custom properties and stable selectors, collected from third-party styles that were written against the live DOM.
+#
+# Status legend:  [V-live] = a source states it enumerated the live DOM (date given)
+#                 [V-style] = used by a userstyle that targets Outlook (the name exists, role is the author's reading)
+#                 [inferred] = our reading, not seen stated anywhere
+#
+# Sources (all fetched 2026-11-26):
+#  A  scottjones/omarchy-webapp-theme, extension/outlook.js (MIT). Header comment: "verified against the live mailbox
+#     (2026-08-04: 984 custom properties, 50 readable stylesheets, no iframes and effectively no shadow DOM, so plain var
+#     overrides reach everything)". https://github.com/scottjones/omarchy-webapp-theme
+#  B  sameerasw/my-internet websites/outlook.office.com.css, outlook.live.com.css, outlook.office365.com.css (MIT,
+#     "Copyright (c) 2025 Transparent Zen"; last commit 2025-07-14). Transparency for the Zen browser.
+#  C  userstyles.world #22239 "outlook-nord" by jjcamarasa (MIT, @version 20250508)
+#  D  userstyles.world #22168 "Outlook: Dark Nord" by wowter (No License: names/selectors cited as facts only)
+#  E  userstyles.world #31335 "KAIRO — Nardo Fusion | Outlook Theme" (MIT, 5356 lines)
+#  F  userstyles.world #23506 "Outlook Theme Green" (no license stated: names only)
+
+## 1. Token generations present
+
+1a. Fluent UI v9 tokens (full list: fluent-v9-colors.tsv) [V-live, A]
+    Light values seen live are the stock webLightTheme ladder (--colorNeutralBackground1 #ffffff ... 6 #e6e6e6; brand #0f6cbd).
+    Declared on the FluentProvider elements; D targets "html.dark.fui-FluentProviderr0 body", i.e. the provider class is on
+    <html> itself in at least one build. A says the app rail has its OWN FluentProvider that re-declares tokens on its wrapper,
+    "where :root can't reach".
+
+1b. Legacy OWA theme slots, UNPREFIXED, declared at :root (B, C override them at ":root" with !important) [V-live A, V-style B-F]
+    Surface roles (A, measured by value hunt in light mode):
+      --neutralPrimarySurface        list header ("Focused / Other", sort row), "Other emails" summary row      [A]
+      --neutralSecondarySurface      message list (#F5F5F5 light)                                               [A]
+      --neutralTertiarySurface       folder rail / header row                                                    [A]
+      --headerBackground             suite header / folder rail (#F0F0F0 light)                                  [A]
+      --headerButtonsBackground      header buttons (#F0F0F0 light)                                              [A]
+      --headerBackgroundSearch, --headerButtonsBackgroundSearch, --headerButtonsBackgroundHover,
+      --headerButtonsBackgroundSearchHover                                                                        [A]
+      --headerTextIcons              header ink (waffle, mail/settings glyphs, avatar ring); #000000 / white       [A, B]
+      --headerBrandText, --headerSearchIcon, --headerSearchBoxBackground, --headerSearchBoxIcon,
+      --headerSearchPlaceholderText, --headerSearchButtonBackground, --headerSearchButtonBackgroundHover,
+      --headerSearchButtonIcon, --headerSearchFilters, --headerSearchFiltersHover, --headerBadgeBackground,
+      --headerBadgeText                                                                                           [A]
+      --neutralLighterAlt            calendar past/out-of-range slots (#fafafa)                                   [A]
+      --neutralLight, --neutralLighter                                                                             [A, C, D]
+      --white / --black              NOT literals: Outlook swaps them by mode (light: white=#FFFFFF, dark: #000000);
+                                     401 / 157 uses; message-list rows ([role="option"]) paint from --white.
+                                     Do NOT remap at :root (icons and text-on-brand use them). Redefine --white only
+                                     inside [data-app-section=…] regions.                                        [A]
+    Office palette (Fluent v8 slot names, unprefixed):
+      --themePrimary (376 uses: subject lines, now-marker, links) --themeSecondary --themeTertiary --themeDarkAlt
+      --themeDark --themeDarker --themeLight --themeLighter (message-list selection wash) --themeLighterAlt (hover wash)
+                                                                                                                  [A, C, D]
+      --neutralDark --neutralPrimary --neutralPrimaryAlt --neutralSecondary --neutralSecondaryAlt --neutralTertiary
+      --neutralTertiaryAlt --neutralQuaternary --neutralQuaternaryAlt                                             [C, D]
+      --blackTranslucent10/20/40/50 --whiteTranslucent40/50/65/70/90                                              [D]
+      --redDark --green20 --purple                                                                                [D]
+    Outlook-specific:
+      --richUserContentBackground  --composeNeutralBackground  --composeNeutralLighterBackground
+      --readingPaneCardBorder  --readingPaneCardFocusBorder  --flaggedMessage  --HeaderSearchFilters
+      --themeSecondarySurfaceSelected  --suiteuxNeutralLight  --suiteuxNeutralSecondary  --fallback-white
+      --fallback-themeTertiary  --fallback-themePrimary  --commandBar  --unreadItemColor                          [C, D, F]
+    Dark-mode mail transform (A, verified on live mail 2026-08-05):
+      received mail: colours rewritten inline with !important, original kept in data-ogsb (background) / data-ogsc (colour);
+      container [id^="UniqueMessageBody"].
+      composer / quoted text: per-message inline vars --darkColor_rgb_R__G__B_ (e.g. --darkColor_rgb_255__255__255_).
+
+1c. Elements seen with Fluent v8 classes (.ms-Button, .ms-Persona, .ms-Checkbox, .ms-MessageBar) and v9 classes (.fui-*),
+    plus the suite header (.o365sx-*, #O365_NavHeader, #O365_HeaderRightRegion, #O365_MainLink_TenantLogoImg) [V-style B, C, E]
+
+## 2. A's surface map (light mode): which token paints what
+
+    reading pane, cards, dialogs   --colorNeutralBackground1      (also --neutralPrimarySurface for the list header)
+    message list                   --colorNeutralBackground3  and  --neutralSecondarySurface
+    folder rail + header row       --colorNeutralBackground4, --neutralTertiarySurface, --headerBackground
+    date-group headers in the list --colorNeutralBackground3 (same token as the folder pane)
+    scrollbar thumb                --colorNeutralStroke1
+    selected app tile in left rail --colorSubtleBackgroundLightAlphaSelected (re-declared by the rail's own provider;
+                                     A reports it painting #1aebff = Fluent's HC "highlight" colour when left alone)
+
+## 3. Stable structural selectors (opaque surfaces to make translucent)
+
+    html, body                                   [B]
+    #appContainer                                [B]   app root
+    #O365_NavHeader, #O365_HeaderRightRegion, .o365sx-button, .o365sx-navbar, #owaBranding_container   [B, C]  suite header
+    #OwaTitleBar                                  [B]
+    #TopBar, #RibbonRoot, #innerRibbonContainer   [E]   ribbon
+    #LeftRail, [aria-label="left-rail-appbar"]    [B, E] app bar (Mail / Calendar / People …)
+    #folderPaneDroppableContainer                 [E]   folder pane
+    #searchBoxColumnContainerId, #searchBoxId-Mail [C, E]
+    [data-app-section="MessageList"], #MailList   [A, B, E]  message list; rows are [role="option"], list is [role="listbox"]
+    #ReadingPaneContainerId, #ReadingPane         [B, E]  reading pane
+    [data-app-section="ConversationContainer"]    [A, D]
+    .customScrollBar                              [B, D]  scroll containers (D excludes ConversationContainer)
+    A's region list (stable data-app-section values):
+      MessageList, NavigationPane, Ribbon, MailReadCompose, ConversationContainer, CalendarModule,
+      CalendarModuleSurface, CalendarSurfaceNavigationToolbar, Surface_*, calendar-view*
+    Hashed classes in B (.gU1Tf .root-171 .QIl4y .YYA9V .bkYAr .IjQyD .X4w2q) change per build: do not rely on them.
+
+## 4. Mode
+
+    Dark mode adds class "dark" (B targets ":root, .dark"; D targets "html.dark"). Outlook follows prefers-color-scheme when
+    its theme setting is "use system setting" [A]. Light/dark of the page must match the palette's scheme, otherwise the
+    mail-transform and --white/--black swap fight the palette.
+
+## 5. Iframes / shadow DOM
+
+    A (live audit 2026-08-04): no iframes, effectively no shadow DOM in the mail view. [V-live]
+    Add-ins, the Teams/Loop embeds and some calendar/people experiences are separate frames in practice [inferred]; inject
+    into all frames anyway.

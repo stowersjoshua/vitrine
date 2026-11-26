@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="160" viewBox="0 0 200 160">
+<title>Offline</title>
+<!-- floor -->
+<ellipse cx="100" cy="147" rx="72" ry="5" fill="currentColor" opacity=".1"/>
+<!-- plinth -->
+<rect x="46" y="125" width="108" height="19" rx="5" fill="currentColor" opacity=".18"/>
+<rect x="38" y="117" width="124" height="10" rx="5" fill="currentColor" opacity=".34"/>
+<!-- the case -->
+<rect x="51" y="32" width="98" height="85" rx="9" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-opacity=".8" stroke-width="3"/>
+<rect x="44" y="23" width="112" height="10" rx="5" fill="currentColor" opacity=".34"/>
+<!-- a sleepy cloud, behind glass -->
+<path class="accent" d="M78 103H121A13 13 0 0 0 124 77.4A19 19 0 0 0 88.4 71.6A16 16 0 0 0 78 103Z" fill="#8C9BFF" fill-opacity=".22"/>
+<path class="accent-line" d="M78 103H121A13 13 0 0 0 124 77.4A19 19 0 0 0 88.4 71.6A16 16 0 0 0 78 103Z" stroke="#8C9BFF" stroke-width="3" stroke-linejoin="round" fill="none"/>
+<path class="accent-line" d="M89 88q4 4 8 0M105 88q4 4 8 0M98.5 95.5q2.5 2 5 0" stroke="#8C9BFF" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path class="accent-line" d="M123 55h7l-7 8h7M134 42h10l-10 11h10" stroke="#8C9BFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<!-- reflections on the pane -->
+<path d="M60 70L82 48M60 84L68 76" stroke="currentColor" stroke-opacity=".3" stroke-width="3" stroke-linecap="round" fill="none"/>
+</svg>

@@ -1,0 +1,218 @@
+// EXCERPTS from scottjones/omarchy-webapp-theme, extension/outlook.js (HEAD, fetched 2026-11-26; repo pushed 2026-09-25).
+// https://github.com/scottjones/omarchy-webapp-theme  -- maps an Omarchy desktop theme onto Outlook Web's tokens.
+// Copyright (c) 2026 Scott Jones. Licensed under the MIT License (https://opensource.org/license/mit): permission is granted to use, copy, modify and distribute, provided this copyright notice and permission notice are kept. Provided "AS IS", without warranty.
+// Variables named s.* are the engine's derived surfaces: s.bg (page), s.sidebarBg, s.chromeBg, s.hoverBg, s.selectedBg,
+// s.fg, s.fgStrong, s.sidebarMuted, s.borderColor, s.accent; s.dir = +1/-1 for light/dark; shade()/withAlpha()/mix() helpers.
+
+// ---- header comment, lines 1-30 ----
+// Outlook Web pack for the Omarchy web-app theming engine — declarative tier.
+//
+// Outlook runs two token generations side by side, verified against the live
+// mailbox (2026-08-04: 984 custom properties, 50 readable stylesheets, no
+// iframes and effectively no shadow DOM, so plain var overrides reach
+// everything):
+//
+//   Fluent v9 semantic tokens, with light-mode values that spell out the
+//   elevation ladder — --colorNeutralBackground1 #ffffff (the reading pane and
+//   cards) through 6 #e6e6e6, each with Hover/Pressed/Selected variants;
+//   --colorNeutralForeground1..4 #242424→#707070; --colorNeutralStroke1..3;
+//   and the --colorBrand* family (Microsoft blue #0f6cbd).
+//
+//   A legacy set that still paints real chrome: --neutralSecondarySurface
+//   (#F5F5F5, the message list), --neutralTertiarySurface and
+//   --headerBackground / --headerButtonsBackground (#F0F0F0, the folder rail
+//   and header).
+//
+// The by-value hunt confirmed which token paints what: folder rail ←
+// --headerBackground / --neutralTertiarySurface / Background4; message list and
+// reading pane ← --neutralSecondarySurface / Background3.
+//
+// NEVER REMAPPED AT :root: --white (401 uses) and --black (157 uses). Despite the
+// names these are NOT literals — Outlook swaps them by mode (measured 2026-08-05
+// on the live mailbox: --white is #FFFFFF in light and #000000 in dark, --black
+// the reverse), so the pair behaves as page/ink. They are nonetheless still spent
+// on icon fills, on text over brand-coloured buttons, and on borders across
+// saturated fills, where a theme surface inverts contrast. So --white is
+// redefined only inside Outlook's stable data-app-section regions (see apply()),
+// which reaches the surfaces that need it and leaves the rest alone.
+
+// ---- token table, lines 246-389 ----
+OmarchyTheme.register({
+  id: "outlook",
+
+  cssVars(theme, s) {
+    // Fluent's ladder runs lightest→darkest in light mode; shade() already
+    // walks the correct direction for the active theme via s.dir.
+    const bg2 = shade(s.bg, s.dir * 0.02);
+    const bg5 = shade(s.bg, s.dir * 0.08);
+    const bg6 = shade(s.bg, s.dir * 0.1);
+    const hover = shade(s.bg, s.dir * 0.04);
+    const pressed = shade(s.bg, s.dir * 0.07);
+    const strokeStrong = withAlpha(s.fg, s.isDark ? 0.22 : 0.18);
+
+    // Fluent's own light ladder steps each panel further from the page:
+    // #ffffff reading pane → #f5f5f5 message list → #f0f0f0 rail/header. The rail
+    // therefore needs to sit a step off the LIST, not share its colour.
+    //
+    // s.chromeBg can't carry that on its own: it is theme.chrome || sidebarBg, and
+    // only 5 of the 22 shipped omarchy themes provide a chromium.theme. On the
+    // other 17 it collapses onto sidebarBg, so rail, ribbon, header and message
+    // list all paint one flat colour and the nested panels read as a single slab.
+    // Keep chromeBg when the theme really ships one (that's what makes the app
+    // match Brave's toolbar tint); otherwise step off the list surface instead.
+    const railBg = theme.chrome || shade(s.sidebarBg, s.dir * 0.04);
+
+    return {
+      // ----- Fluent surfaces -----
+      // 1 is the reading pane and every card/dialog; 3 is the message list; 4 is
+      // the folder rail and header row.
+      "--colorNeutralBackground1": s.bg,
+      "--colorNeutralBackground1Hover": hover,
+      "--colorNeutralBackground1Pressed": pressed,
+      "--colorNeutralBackground1Selected": s.selectedBg,
+      "--colorNeutralBackground2": bg2,
+      "--colorNeutralBackground2Hover": hover,
+      "--colorNeutralBackground2Pressed": pressed,
+      "--colorNeutralBackground2Selected": s.selectedBg,
+      "--colorNeutralBackground3": s.sidebarBg,
+      "--colorNeutralBackground3Hover": s.hoverBg,
+      "--colorNeutralBackground3Pressed": pressed,
+      "--colorNeutralBackground3Selected": s.selectedBg,
+      "--colorNeutralBackground4": railBg,
+      "--colorNeutralBackground5": bg5,
+      "--colorNeutralBackground6": bg6,
+      "--colorNeutralBackgroundDisabled": bg2,
+
+      // Subtle (transparent-by-default) button surfaces.
+      "--colorSubtleBackgroundHover": s.hoverBg,
+      "--colorSubtleBackgroundPressed": s.selectedBg,
+      "--colorSubtleBackgroundSelected": s.selectedBg,
+      // The LightAlpha trio is Fluent's overlay set for controls sitting on a
+      // BRANDED fill, and the app rail's own <FluentProvider> re-declares it on
+      // its wrapper — where :root can't reach, though the engine's
+      // "html, html *" !important sweep can. Left alone, the selected app tile
+      // paints #1aebff: a saturated cyan that belongs to no omarchy palette and
+      // reads as a highlighter smear down the rail.
+      "--colorSubtleBackgroundLightAlphaSelected": s.selectedBg,
+      "--colorSubtleBackgroundLightAlphaHover": s.hoverBg,
+      "--colorSubtleBackgroundLightAlphaPressed": s.selectedBg,
+
+      // ----- Fluent text -----
+      "--colorNeutralForeground1": s.fg,
+      "--colorNeutralForeground2": withAlpha(s.fg, 0.88),
+      "--colorNeutralForeground3": s.sidebarMuted,
+      "--colorNeutralForeground4": withAlpha(s.fg, 0.55),
+      "--colorNeutralForegroundDisabled": withAlpha(s.fg, 0.38),
+
+      // ----- Fluent borders -----
+      "--colorNeutralStroke1": strokeStrong,
+      "--colorNeutralStroke2": s.borderColor,
+      "--colorNeutralStroke3": s.borderColor,
+
+      // ----- Brand → accent -----
+      // Background2 is the pale-blue selected/highlight wash, not a fill.
+      "--colorBrandBackground": s.accent,
+      "--colorBrandBackground2": withAlpha(s.accent, 0.15),
+      "--colorBrandForeground1": s.accent,
+      "--colorBrandForeground2": shade(s.accent, -s.dir * 0.08),
+
+      // ----- Legacy Office theme palette -----
+      // A third generation, and the busiest: --themePrimary alone has 376 uses
+      // and paints the blue subject lines. The Lighter/LighterAlt end supplies
+      // the message-list selection washes, so mapping these themes selection
+      // through the token layer rather than by selector.
+      "--themePrimary": s.accent,
+      "--themeSecondary": shade(s.accent, s.dir * 0.06),
+      "--themeTertiary": shade(s.accent, s.dir * 0.12),
+      "--themeDarkAlt": shade(s.accent, -s.dir * 0.06),
+      "--themeDark": shade(s.accent, -s.dir * 0.12),
+      "--themeDarker": shade(s.accent, -s.dir * 0.18),
+      "--themeLight": withAlpha(s.accent, 0.28),
+      "--themeLighter": s.selectedBg,
+      "--themeLighterAlt": s.hoverBg,
+
+      // ----- Legacy chrome tokens -----
+      // --neutralPrimarySurface is what actually paints the list header
+      // ("Focused / Other", the sort controls) and the "Other Emails" summary
+      // row — all of which have generated class names, so CDS matched-styles
+      // was the only way to find the token behind them.
+      "--neutralPrimarySurface": s.bg,
+      "--neutralSecondarySurface": s.sidebarBg,
+      "--neutralTertiarySurface": railBg,
+      // The calendar grid's past / out-of-range time slots. Outlook offsets them
+      // slightly from the live area rather than matching it (white vs #fafafa),
+      // so keep a gentle offset instead of collapsing them onto the background —
+      // otherwise past and upcoming hours become indistinguishable.
+      "--neutralLighterAlt": shade(s.bg, s.dir * 0.03),
+      "--headerBackground": railBg,
+      "--headerBackgroundSearch": railBg,
+      "--headerButtonsBackground": railBg,
+      "--headerButtonsBackgroundSearch": railBg,
+
+      // ----- Suite-header INK -----
+      // The header's own foreground family ships as #000000 across the board
+      // (--headerTextIcons alone drives 11 declarations: the waffle, the mail and
+      // settings glyphs, the avatar ring). Outlook's stock header is a saturated
+      // brand fill, so black-on-blue is legible for THEM; painted onto a themed
+      // bar it lands at about 1.9:1 and the icons all but vanish. Mapping only the
+      // header backgrounds — which is what the pack did — repaints the bar and
+      // leaves its contents black, so the ink has to move with it.
+      // fgStrong, not fg: the rail is a step off the page, so plain fg lands under
+      // the AA floor on low-headroom themes (rose-pine 4.38:1). fgStrong clears
+      // every shipped theme, worst case 6.24:1 — and chrome glyphs want to read
+      // as firmly as the app's own ink anyway.
+      "--headerTextIcons": s.fgStrong,
+      "--headerBrandText": s.fgStrong,
+      "--headerSearchIcon": s.fgStrong,
+      // Search well: a darker inset on the bar, so it still reads as a field.
+      "--headerSearchBoxBackground": s.bg,
+      "--headerSearchBoxIcon": s.sidebarMuted,
+      "--headerSearchPlaceholderText": s.sidebarMuted,
+      // The filled search/submit button and the unread badge are emphasis fills,
+      // so their ink is the background colour, not the foreground.
+      "--headerSearchButtonBackground": s.accent,
+      "--headerSearchButtonIcon": s.bg,
+      "--headerSearchFilters": s.accent,
+      "--headerBadgeBackground": s.accent,
+      "--headerBadgeText": s.bg,
+      "--headerButtonsBackgroundHover": s.hoverBg,
+      "--headerButtonsBackgroundSearchHover": s.hoverBg,
+      "--headerSearchButtonBackgroundHover": shade(s.accent, -s.dir * 0.06),
+      "--headerSearchFiltersHover": s.hoverBg,
+      "--neutralLight": railBg,
+      "--neutralLighter": s.sidebarBg,
+    };
+  },
+
+// ---- stable regions and row/list rules, lines 450-480 ----
+    const regions = [
+      '[data-app-section="MessageList"]',
+      '[data-app-section="NavigationPane"]',
+      '[data-app-section="Ribbon"]',
+      '[data-app-section="MailReadCompose"]',
+      '[data-app-section="ConversationContainer"]',
+      // Calendar carries its own set of section names.
+      '[data-app-section="CalendarModule"]',
+      '[data-app-section="CalendarModuleSurface"]',
+      '[data-app-section="CalendarSurfaceNavigationToolbar"]',
+      '[data-app-section^="Surface_"]',
+      '[data-app-section^="calendar-view"]',
+    ].join(", ");
+    style.textContent = [
+      regions + " { --white: " + s.bg + "; }",
+      '[role="option"] { background-color: ' + s.bg + " !important; }",
+      '[role="option"]:hover { background-color: ' + s.hoverBg + " !important; }",
+      '[role="option"][aria-selected="true"] { background-color: ' + s.selectedBg + " !important; }",
+      // The list's own scroll container and the date group headers sit behind
+      // the rows and pick up the same literal white.
+      '[role="listbox"], [role="grid"] { background-color: ' + s.bg + " !important; }",
+
+      // Date-group headers ("Today", "Yesterday") paint from Background3 — and so
+      // does the folder pane, so the two came out the SAME colour while sitting
+      // directly next to each other, reading as one continuous slab rather than
+      // two panels. They can't be separated through the token layer alone because
+      // they share the token, so redefine it just inside the message list: the
+      // band drops toward the rows it belongs to, and the folder pane keeps the
+      // sidebar surface. Custom properties inherit, so this reaches the generated
+      // class names without naming any of them. !important and an attribute
+      // selector are both required to beat the engine's own

@@ -1,0 +1,581 @@
+/* EXCERPTS from sameerasw/my-internet ("Custom CSS to make the web transparent, beautiful and zen. Main style repo for
+   the Zen Internet add-on"), https://github.com/sameerasw/my-internet , branch main, fetched 2026-11-26.
+   Copyright (c) 2025 Transparent Zen. Licensed under the MIT License (https://opensource.org/license/mit): permission is granted to use, copy, modify and distribute, provided this copyright notice and permission notice are kept. Provided "AS IS", without warranty.
+   This is the closest existing project to Vitrine's translucency goal: each file lists the elements that paint
+   opaque backgrounds on that site and sets them (or their tokens) to transparent. Hashed class names in these
+   files (.gU1Tf, .f3vzo32, .x1iek97a, …) are build-specific and will rot. Per-file last commit in brackets. */
+
+/* ===================== websites/outlook.office.com.css  [last commit 2025-07-14] ===================== */
+/* outlook-transparency */
+:root,
+.dark {
+  --neutralSecondarySurface: transparent !important;
+  --colorNeutralBackground1: transparent !important;
+  --headerTextIcons: white !important;
+}
+
+html,
+body,
+nav,
+header,
+#appContainer,
+#O365_NavHeader,
+[aria-label="App launcher"],
+#owaBranding_container > div,
+#LeftRail,
+.gU1Tf,
+[aria-label="Hide navigation pane"],
+.root-171,
+.pivot-header-root > button,
+.QIl4y,
+.YYA9V,
+[data-app-section="MessageList"],
+.bkYAr,
+#ReadingPaneContainerId,
+#OwaTitleBar button,
+#O365_HeaderRightRegion,
+.IjQyD,
+.customScrollBar,
+.X4w2q {
+  background-color: transparent !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  transition:
+    background-color 0.5s ease-in-out,
+    background 0.5s ease-in-out,
+    border 0.5s ease-in-out,
+    box-shadow 0.5s ease-in-out !important;
+}
+
+.fui-Button {
+  background-color: transparent !important;
+}
+.o365sx-button {
+  transition: none !important;
+  background-color: transparent !important;
+}
+.fui-MenuPopover {
+  background-color: light-dark(white, #292929) !important;
+}
+.o365sx-appBrandLink {
+  color: white !important;
+}
+
+/* ===================== websites/teams.microsoft.com.css  [last commit 2025-07-14] ===================== */
+/* transparency */
+html,
+body,
+nav,
+#nav,
+.nav,
+navbar,
+.navbar,
+#navbar,
+header,
+#header,
+.header,
+app,
+#app,
+.app,
+#loading-screen,
+#pre-core-title-bar,
+[data-cid="calling-roster"] > div,
+[data-cid="call-screen-wrapper"],
+[data-tid="ubar-toolbar-wrapper"],
+.app-root,
+[role="region"] > div,
+[data-tid="calling-screen-background"],
+#pass-sidebar,
+[data-tid="entity-header"],
+#main,
+[data-tid="slot-measurer"] > div,
+main,
+[data-tid="title-bar"],
+#content,
+[data-tid="slot-measurer"],
+section,
+[role="region"],
+[data-acc-id="announcing-region-message-list"] > div > div > div,
+#__next,
+#navigation-wrapper,
+#global-navbar,
+.head.notfixed,
+.f3vzo32,
+body[data-theme="dark"],
+body[data-theme="light"],
+body.dark_mode,
+body.light_mode {
+  background-color: transparent !important;
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  transition:
+    background-color 0.5s ease-in-out,
+    background 0.5s ease-in-out,
+    border 0.5s ease-in-out,
+    box-shadow 0.5s ease-in-out !important;
+}
+
+/* ===================== websites/messages.google.com.css  [last commit 2026-02-12] ===================== */
+/* messages-transparency */
+html,
+body,
+.header,
+mw-main-nav,
+mw-main-landing,
+mw-conversation-container,
+.input-background,
+mw-new-conversation-container {
+  background-color: transparent !important;
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  transition:
+    background-color 0.5s ease-in-out,
+    background 0.5s ease-in-out,
+    border 0.5s ease-in-out,
+    box-shadow 0.5s ease-in-out !important;
+}
+
+/* messages-darkreader */
+:root {
+  --darkreader-background-ffffff: transparent !important;
+}
+
+/* messages-no footer */
+footer {
+  display: none !important;
+}
+
+/* messages-round chip */
+.conv-container mws-conversation-list-item > a,
+.contact-chip-input,
+.contact-chip-input input {
+  border-radius: 1em;
+
+  &::after {
+    display: none;
+  }
+}
+
+/* messages-glass effect */
+.input-box,
+mws-message-send-button,
+.right-content,
+mw-new-conversation-sub-header {
+  background-color: #10101090 !important;
+  backdrop-filter: blur(10px);
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: #ffffff30 !important;
+}
+
+.right-content,
+mw-new-conversation-sub-header {
+  border-radius: 99999px !important;
+}
+
+.reply-header-container {
+  background-color: #ffffff30 !important;
+}
+
+nav.container {
+  background-color: #10101090 !important;
+  backdrop-filter: blur(10px);
+}
+
+.input,
+#gb {
+  background-color: transparent !important;
+}
+
+mw-branded-header {
+  background-color: #10101090 !important;
+}
+
+/* messages-compact sidebar */
+.main-nav {
+  min-width: 85px !important;
+  width: 50px !important;
+  transition: 0.3s !important;
+
+  & .start-chat .mdc-button {
+    min-width: 50px !important;
+    width: 50px !important;
+  }
+
+  & .fab-label,
+  & mw-banner {
+    display: none !important;
+  }
+}
+
+.main-nav:hover,
+body:has(.mat-mdc-menu-content) .main-nav {
+  width: 400px !important;
+  transition: 0.5s !important;
+
+  & .start-chat .mdc-button {
+    min-width: 200px !important;
+    width: 200px !important;
+  }
+
+  & .fab-label,
+  & mw-banner {
+    display: flex !important;
+  }
+}
+
+/* ===================== websites/+cloud.microsoft.css  [last commit 2026-10-28] lines 1-61 ===================== */
+/* =========================================================
+   M365 Copilot Chat - Custom Transparent Userstyle (Minimal)
+   ========================================================= */
+
+/* m365-transparency */
+:root,
+[class*="fui-FluentProvider"],
+[class*="fai-CopilotProvider"] {
+  --colorNeutralBackground1: transparent !important;
+  --colorNeutralBackground1Hover: rgba(255, 255, 255, 0.06) !important;
+  --colorNeutralBackground1Pressed: rgba(255, 255, 255, 0.1) !important;
+  --colorNeutralBackground1Selected: rgba(255, 255, 255, 0.08) !important;
+
+  --colorNeutralBackground2: transparent !important;
+  --colorNeutralBackground2Hover: rgba(255, 255, 255, 0.06) !important;
+  --colorNeutralBackground2Pressed: rgba(255, 255, 255, 0.1) !important;
+  --colorNeutralBackground2Selected: rgba(255, 255, 255, 0.08) !important;
+
+  --colorNeutralBackground3: transparent !important;
+  --colorNeutralBackground4: transparent !important;
+  --colorNeutralBackground5: transparent !important;
+  --colorNeutralBackground6: transparent !important;
+
+  --colorNeutralBackgroundCanvas: transparent !important;
+  --colorNeutralBackgroundLayout: transparent !important;
+  --colorNeutralBackgroundSubtle: transparent !important;
+  --colorSubtleBackground: transparent !important;
+
+  --colorStrokeFocus1: transparent !important;
+  --colorStrokeFocus2: transparent !important;
+}
+
+html,
+body,
+#root,
+#m365-copilot-app-layout-root,
+#m365-copilot-app-layout-main,
+#m365-copilot-app-layout-content,
+[class*="fui-FluentProvider"],
+[class*="fai-CopilotProvider"],
+.fui-NavDrawer,
+.fui-InlineDrawer,
+.fui-Drawer,
+.fui-NavDrawerBody,
+.fui-NavDrawerHeader,
+.fui-NavDrawerFooter,
+main,
+header,
+footer,
+section,
+nav,
+#llm-web-ui-messageList-scrollable-container,
+.fui-Virtualizer-Scroll-View-Dynamic__container,
+div[data-testid="MessageListContainer"],
+div[role="feed"],
+div[data-testid="chatQuestion"],
+.___1tfc8s0,
+.___20hsx00 {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+
+/* ===================== websites/mail.google.com.css  [last commit 2026-03-25] lines 1-34 ===================== */
+/* gmail-transparency */
+.aAU,
+.bkK > .nH,
+.a6o::before,
+.WR.aeN,
+.wl,
+.yO,
+.aKh,
+.Nt {
+  background: none !important;
+  background-color: transparent !important;
+  transition:
+    background-color 0.5s ease-in-out,
+    background 0.5s ease-in-out,
+    border 0.5s ease-in-out,
+    box-shadow 0.5s ease-in-out !important;
+}
+
+/* gmail-no borders */
+.aAU,
+.bkK > .nH,
+.a6o::before,
+.WR.aeN,
+.wl,
+.yO,
+.aKh,
+.Nt {
+  border: none !important;
+  box-shadow: none !important;
+  transition:
+    background-color 0.5s ease-in-out,
+    background 0.5s ease-in-out,
+    border 0.5s ease-in-out,
+    box-shadow 0.5s ease-in-out !important;
+
+/* ===================== websites/calendar.google.com.css  [last commit 2025-10-17] lines 1-30 ===================== */
+/* calendr-transparency */
+body,
+.mXmivb.NekIXe,
+.xWId8e,
+[jsname="mOIbvc"],
+.R6TFwe,
+.sS0sZd,
+[jsname="vhZMvf"],
+.LXTxRc-AznF2e,
+[jsname="KBzNL"],
+.enOdEe-wZVHld-aOtOmf,
+.RAaXne.Wyo4Qe.nfCJAf,
+li.F262Ye,
+.Wl4EPb,
+.enOdEe-wZVHld-xMbwt,
+.pljXM,
+.p9lUpf,
+.gZ8fdb,
+[role="main"] > h1 + div > div[role="grid"] {
+  --gm3-sys-color-surface-container-low: transparent !important;
+  --gm3-sys-color-surface-container-high: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  transition:
+    background-color 0.5s ease-in-out,
+    background 0.5s ease-in-out,
+    border 0.5s ease-in-out,
+    box-shadow 0.5s ease-in-out !important;
+}
+
+
+/* ===================== websites/web.whatsapp.com.css  [last commit 2026-10-10] lines 1-60 ===================== */
+/* wa-Transparency */
+html,
+body,
+.x1iek97a,
+.xsm26vf,
+.xe4h88v,
+.xs1q97v {
+  background: none !important;
+}
+
+:root {
+  --splashscreen-startup-background: transparent !important;
+  --splashscreen-startup-background-rgb: transparent !important;
+}
+
+.color-refresh,
+.app-wrapper-web {
+  --WDS-surface-default: transparent !important;
+  --WDS-background-wash-inset: transparent !important;
+  --WDS-surface-emphasized: transparent !important;
+  --WDS-surface-elevated-emphasized: transparent !important;
+  --WDS-systems-chat-background-wallpaper: transparent !important;
+  --WDS-systems-chat-surface-tray: transparent !important;
+  --reactions-panel-background-color: transparent !important;
+  --poll-modal-footer-background-color: transparent !important;
+  --transient-background: transparent !important;
+  --WDS-background-elevated-wash-plain: var(--WDS-surface-highlight) !important;
+  --WDS-surface-elevated-default: var(--WDS-surface-highlight) !important;
+  --WDS-systems-chat-surface-composer: var(--WDS-surface-highlight) !important;
+  --WDS-systems-bubble-surface-system: var(--WDS-surface-highlight) !important;
+  --WDS-systems-bubble-surface-incoming: var(--WDS-surface-highlight) !important;
+  --WDS-systems-bubble-surface-outgoing: var(--WDS-surface-highlight) !important;
+  --compose-input-background: var(--WDS-surface-highlight) !important;
+  --background-default-hover: var(--WDS-surface-highlight) !important;
+  --background-lightest-hover: var(--WDS-surface-highlight) !important;
+  --reactions-panel-search-background-color: var(--WDS-surface-highlight) !important;
+  --bot-suggestion-background-color: var(--WDS-surface-highlight) !important;
+  --rich-text-panel-background: var(--WDS-surface-highlight) !important;
+  --panel-input-background: var(--WDS-surface-highlight) !important;
+  --chevron-button-background: var(--WDS-surface-highlight) !important;
+  --notification-e2e-background: var(--WDS-surface-highlight) !important;
+}
+
+.x12peec7 {
+  background-color: var(--WDS-surface-highlight) !important;
+}
+
+@media screen and (max-width: 1300px) {
+  .three ._ajx_ {
+    display: none !important;
+  }
+  ._aiwn:has(.overlay) ._aig- {
+    display: none !important;
+  }
+}
+
+._aigs:has(._aigw > div > span > div) .x18pi947 {
+  opacity: 0 !important;
+}
+
+
+/* ===================== websites/+discord.com.css  [last commit 2025-07-22] lines 1-60 ===================== */
+/* discord-transparency */
+:root,
+.theme-light,
+.theme-dark {
+  --background-secondary: #00000000 !important;
+  --background-primary: #00000000 !important;
+  --background-tertiary: #00000000 !important;
+  --home-background: #00000000 !important;
+  --bg-base-primary: #00000000 !important;
+  --background-base-lowest: transparent !important;
+  --background-base-lower: transparent !important;
+  --background-modifier-accent: transparent !important;
+}
+
+html,
+body,
+nav,
+header,
+.app-root,
+#pass-sidebar,
+#main,
+#content,
+section,
+.callContainer_cb9592,
+.bg__960e4,
+.tabBody__133bf,
+.sidebarList_c48ade,
+main,
+.chat_f75fb0,
+.page_c48ade,
+.children__9293f::after,
+.header__34c2c,
+.contentRegionScroller__23e6b,
+.container_f369db,
+[aria-label="Resize Sidebar"],
+.visual-refresh .root_bfe55a,
+main + div,
+main + div > aside > div,
+#online-tab + div > aside {
+  background-color: transparent !important;
+  background: none !important;
+  box-shadow: none !important;
+  transition:
+    background-color 0.5s ease-in-out,
+    background 0.5s ease-in-out,
+    border 0.5s ease-in-out,
+    box-shadow 0.5s ease-in-out !important;
+}
+
+.mainCard_f369db {
+  background: none !important;
+}
+
+.floating__01ae2 {
+  background-color: var(--panel-bg) !important;
+}
+
+/* collapse sidebar */
+[aria-label="Servers sidebar"] + div:has(nav > #channels),
+body:has(#channels) [aria-label="User area"] {
+
+/* ===================== websites/app.slack.com.css  [last commit 2025-06-02] ===================== */
+/* slack-transparency */
+.p-theme_background,
+[aria-label="Channel general"],
+.p-ia4_client .p-view_contents--primary,
+.p-view_header--with-bookmarks-bar,
+.p-threads_view,
+.p-view_header--solid,
+.p-multi_thread_background,
+.p-threads_view_load_older_message,
+.p-threads_view__footer,
+.channel_tab_bar__HY3uU,
+.c-scrollbar__hider,
+.c-wysiwyg_container--theme_dark,
+.workspace__primary_view_footer,
+.c-message_kit__background,
+.parts-screen-body,
+.p-ia4_client .p-view_contents--secondary,
+.p-quip_flexpane--quip_canvas_sideview,
+.p-quip_flexpane--quip_canvas_sideview,
+.p-quip_flexpane--quip_canvas_sideview__body,
+.p-quip_embed,
+.p-flexpane--iap1 .p-flexpane_header,
+.sk-client-theme--dark,
+.p-canvas_template_options__preview-footer--wrapper,
+.c-wysiwyg_container__formatting,
+.p-unreads_view__header--new {
+  background-color: transparent !important;
+  background: none !important;
+  filter: none !important;
+  border-color: transparent !important;
+}
+
+:root,
+.sk-client-theme--dark {
+  --dt_color-theme-surf-inv-sec: transparent !important;
+  --dt_color-otl-ter: transparent !important;
+  border: none !important;
+}
+
+/* ===================== websites/+slack.com.css  [last commit 2026-05-15] ===================== */
+/* slk-transparency */
+html,
+body,
+nav,
+header,
+footer,
+section,
+main,
+#main,
+#root,
+#__next,
+.app,
+.p-client,
+.p-client_workspace_wrapper,
+.p-workspace,
+.p-workspace__sidebar,
+.p-workspace__primary_view,
+.p-channel_sidebar,
+.p-tab_rail,
+.p-top_nav,
+.p-ia__sidebar_list,
+[class*="sidebar"],
+[class*="Sidebar"],
+[data-qa="message_pane"],
+[data-qa="workspace_sidebar"] {
+  background-color: transparent !important;
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  transition:
+    background-color 0.5s ease-in-out,
+    background 0.5s ease-in-out,
+    border 0.5s ease-in-out,
+    box-shadow 0.5s ease-in-out !important;
+}
+
+/* slk-css vars */
+:root {
+  --sk_primary_background: transparent !important;
+  --sk_secondary_background: transparent !important;
+  --sk_inverted_background: transparent !important;
+  --p-channel_sidebar--bg: transparent !important;
+  --p-top_nav--bg: transparent !important;
+}
+
+/* slk-darkreader */
+:root {
+  --darkreader-background-ffffff: transparent !important;
+}
+
+/* slk-no footer */
+footer,
+.footer,
+#footer {
+  display: none !important;
+}

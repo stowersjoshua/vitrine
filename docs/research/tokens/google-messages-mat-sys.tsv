@@ -1,0 +1,245 @@
+# Google Messages for web: Material 3 system tokens (--mat-sys-*) as shipped in the main stylesheet
+#
+# Source (fetched 2026-11-26, anonymous, from the public sign-in page https://messages.google.com/web/authentication):
+#   https://www.gstatic.com/_/messagesweb/_/ss/k=messagesweb.mw.O7e4SB3rYms.L.B1.O/am=AkAAYBCAAAAg/d=0/rs=AIp04d8krcrEXyteUv-h7LXnf6v1kVk-Ng
+#   (build ids in the URL change on every deploy; find the current one via the <link rel=stylesheet> in the page)
+# License: proprietary Google CSS; names/values recorded here as facts for interoperability, no code copied.
+# Status: VERIFIED (parsed from the live bundle).
+#
+# Where declared: body.gm3-bc25-active (light), body.gm3-bc25-active.dark-theme, body.gm3-bc25-active.high-contrast-theme.
+#   JS adds 'gm3-bc25-active' to <body> when a server flag is on; when OFF it adds 'material-next-msg' instead
+#   (legacy look, which uses per-component vars + Angular Material v2 --mat-* tokens under :where(body:not(.gm3-bc25-active))).
+#   Theme class: 'dark-theme' / 'high-contrast-theme' on <body>; persisted in localStorage dark_mode_enabled / system_default_theme_enabled.
+#   There is also html{--mat-sys-on-surface:initial} at root level.
+# App-level vars on body.gm3-bc25-active (VERIFIED):
+#   --body-bg-color: var(--mat-sys-surface-container)   <- the page background
+#   --scroll-bar-bg-color: rgba(0,0,0,0.2) | dark rgba(255,255,255,0.2)
+#   --focus-ring-color: var(--mat-sys-primary);  --container-outline-color: transparent (HC: var(--mat-sys-outline-variant))
+#   --button-hover-bg-color (dark only): rgba(227,227,227,0.08)
+#   --illustration-{blue,green,red,ink,outline}-color, --illustration-placeholder-opacity
+#   --motion-duration-{short,medium,long}: 200ms/300ms/500ms; --motion-easing-{expressive,fade}
+# Component CSS in lazy JS modules references these as var(--%NS%mat-sys-...); %NS% is a namespace placeholder replaced at
+#   runtime (empty in production, since the main bundle declares unprefixed --mat-sys-*). Components use Angular emulated
+#   encapsulation ([_nghost-*]/[_ngcontent-*] attributes) - light DOM, no shadow roots seen.
+#
+# Columns: light | dark | high-contrast ('-' = not redeclared for that selector, inherits light).
+
+# name	body.gm3-bc25-active	body.gm3-bc25-active.dark-theme	body.gm3-bc25-active.high-contrast-theme
+--mat-sys-on-surface	#1f1f1f	#e3e3e3	#000000
+--mat-sys-background	#ffffff	#131316	-
+--mat-sys-error	#ba1a1a	#ffb4ab	-
+--mat-sys-error-container	#ffdad6	#93000a	-
+--mat-sys-inverse-on-surface	#f3eff4	#303034	-
+--mat-sys-inverse-primary	#bec2ff	#343dff	-
+--mat-sys-inverse-surface	#303034	#e5e1e6	-
+--mat-sys-on-background	#1b1b1f	#e5e1e6	-
+--mat-sys-on-error	#ffffff	#690005	-
+--mat-sys-on-error-container	#93000a	#ffdad6	-
+--mat-sys-on-primary-container	#0000ef	#e0e0ff	-
+--mat-sys-on-primary-fixed	#00006e	#00006e	-
+--mat-sys-on-primary-fixed-variant	#0000ef	#0000ef	-
+--mat-sys-on-secondary-container	#444559	#e1e0f9	-
+--mat-sys-on-secondary-fixed	#191a2c	#191a2c	-
+--mat-sys-on-secondary-fixed-variant	#444559	#444559	-
+--mat-sys-on-surface-variant	#444746	#c4c7c5	#000000
+--mat-sys-on-tertiary	#ffffff	#0001ac	-
+--mat-sys-on-tertiary-container	#0000ef	#e0e0ff	-
+--mat-sys-on-tertiary-fixed	#00006e	#00006e	-
+--mat-sys-on-tertiary-fixed-variant	#0000ef	#0000ef	-
+--mat-sys-outline	#747775	#8e918f	-
+--mat-sys-outline-variant	#c4c7c5	#444746	#000000
+--mat-sys-primary	#0b57d0	#a8c7fa	#0b57d0
+--mat-sys-primary-container	#e0e0ff	#0000ef	-
+--mat-sys-primary-fixed	#e0e0ff	#e0e0ff	-
+--mat-sys-primary-fixed-dim	#bec2ff	#bec2ff	-
+--mat-sys-scrim	#000000	#000000	-
+--mat-sys-secondary	#00639b	#7fcfff	-
+--mat-sys-secondary-container	#c2e7ff	#004a77	#c2e7ff
+--mat-sys-secondary-fixed	#e1e0f9	#e1e0f9	-
+--mat-sys-secondary-fixed-dim	#c5c4dd	#c5c4dd	-
+--mat-sys-shadow	#000000	#000000	-
+--mat-sys-surface-bright	#ffffff	#37393b	-
+--mat-sys-surface-dim	#d3dbe5	#131313	-
+--mat-sys-surface-variant	#e4e1ec	#46464f	-
+--mat-sys-tertiary	#343dff	#bec2ff	-
+--mat-sys-tertiary-container	#e0e0ff	#0000ef	-
+--mat-sys-tertiary-fixed	#e0e0ff	#e0e0ff	-
+--mat-sys-tertiary-fixed-dim	#bec2ff	#bec2ff	-
+--mat-sys-info	#1157ce	#a1c9ff	-
+--mat-sys-on-info	#fff	#012c6f	-
+--mat-sys-info-container	#d0e4ff	#04409f	-
+--mat-sys-on-info-container	#04409f	#d0e4ff	-
+--mat-sys-success	#006c35	#80da88	-
+--mat-sys-on-success	#fff	#00381f	-
+--mat-sys-success-container	#beefbb	#00522c	-
+--mat-sys-on-success-container	#00522c	#beefbb	-
+--mat-sys-warning	#8f4e06	#fcbd00	-
+--mat-sys-on-warning	#fff	#4d2600	-
+--mat-sys-warning-container	#ffe07c	#6d3a01	-
+--mat-sys-on-warning-container	#6d3a01	#ffe07c	-
+--mat-sys-link	#1157ce	#a1c9ff	-
+--mat-sys-link-hover	#04409f	#d0e4ff	-
+--mat-sys-link-visited	#7438d2	#d9bafd	-
+--mat-sys-blue	#1157ce	#a1c9ff	-
+--mat-sys-on-blue	#fff	#012c6f	-
+--mat-sys-blue-container	#d0e4ff	#04409f	-
+--mat-sys-on-blue-container	#04409f	#d0e4ff	-
+--mat-sys-red	#b3251e	#ffb3ae	-
+--mat-sys-on-red	#fff	#60150f	-
+--mat-sys-red-container	#ffdadc	#8a1a16	-
+--mat-sys-on-red-container	#8a1a16	#ffdadc	-
+--mat-sys-yellow	#8f4e06	#fcbd00	-
+--mat-sys-on-yellow	#fff	#4d2600	-
+--mat-sys-yellow-container	#ffe07c	#6d3a01	-
+--mat-sys-on-yellow-container	#6d3a01	#ffe07c	-
+--mat-sys-green	#006c35	#80da88	-
+--mat-sys-on-green	#fff	#00381f	-
+--mat-sys-green-container	#beefbb	#00522c	-
+--mat-sys-on-green-container	#00522c	#beefbb	-
+--mat-sys-orange	#9a4600	#ffb683	-
+--mat-sys-on-orange	#fff	#522302	-
+--mat-sys-orange-container	#ffdcc3	#753403	-
+--mat-sys-on-orange-container	#753403	#ffdcc3	-
+--mat-sys-pink	#b60d6e	#ffaee4	-
+--mat-sys-on-pink	#fff	#620438	-
+--mat-sys-pink-container	#ffd8ef	#8d0053	-
+--mat-sys-on-pink-container	#8d0053	#ffd8ef	-
+--mat-sys-purple	#7438d2	#d9bafd	-
+--mat-sys-on-purple	#fff	#400b84	-
+--mat-sys-purple-container	#eedcfe	#5629a4	-
+--mat-sys-on-purple-container	#5629a4	#eedcfe	-
+--mat-sys-cyan	#00687c	#60d5f3	-
+--mat-sys-on-cyan	#fff	#003641	-
+--mat-sys-cyan-container	#acedff	#004e5d	-
+--mat-sys-on-cyan-container	#004e5d	#acedff	-
+--mat-sys-grey	#5e5e5e	#c7c7c7	-
+--mat-sys-on-grey	#fff	#303030	-
+--mat-sys-grey-container	#e3e3e3	#474747	-
+--mat-sys-on-grey-container	#474747	#e3e3e3	-
+--mat-sys-neutral-variant20	#303038	#303038	-
+--mat-sys-neutral10	#1b1b1f	#1b1b1f	-
+--mat-sys-level0	0px 0px 0px 0px rgba(0,0,0,0.2),0px 0px 0px 0px rgba(0,0,0,0.14),0px 0px 0px 0px rgba(0,0,0,0.12)	0px 0px 0px 0px rgba(0,0,0,0.2),0px 0px 0px 0px rgba(0,0,0,0.14),0px 0px 0px 0px rgba(0,0,0,0.12)	-
+--mat-sys-level1	0 1px 2px 0 rgba(0,0,0,0.3),0 1px 3px 1px rgba(0,0,0,0.15)	0 1px 3px 1px rgba(0,0,0,0.15),0 1px 2px 0 rgba(0,0,0,0.3)	0 1px 2px 0 rgba(0,0,0,0.3),0 1px 3px 1px rgba(0,0,0,0.15)
+--mat-sys-level2	0px 3px 3px -2px rgba(0,0,0,0.2),0px 3px 4px 0px rgba(0,0,0,0.14),0px 1px 8px 0px rgba(0,0,0,0.12)	0px 3px 3px -2px rgba(0,0,0,0.2),0px 3px 4px 0px rgba(0,0,0,0.14),0px 1px 8px 0px rgba(0,0,0,0.12)	-
+--mat-sys-level3	0px 3px 5px -1px rgba(0,0,0,0.2),0px 6px 10px 0px rgba(0,0,0,0.14),0px 1px 18px 0px rgba(0,0,0,0.12)	0px 3px 5px -1px rgba(0,0,0,0.2),0px 6px 10px 0px rgba(0,0,0,0.14),0px 1px 18px 0px rgba(0,0,0,0.12)	-
+--mat-sys-level4	0px 5px 5px -3px rgba(0,0,0,0.2),0px 8px 10px 1px rgba(0,0,0,0.14),0px 3px 14px 2px rgba(0,0,0,0.12)	0px 5px 5px -3px rgba(0,0,0,0.2),0px 8px 10px 1px rgba(0,0,0,0.14),0px 3px 14px 2px rgba(0,0,0,0.12)	-
+--mat-sys-level5	0px 7px 8px -4px rgba(0,0,0,0.2),0px 12px 17px 2px rgba(0,0,0,0.14),0px 5px 22px 4px rgba(0,0,0,0.12)	0px 7px 8px -4px rgba(0,0,0,0.2),0px 12px 17px 2px rgba(0,0,0,0.14),0px 5px 22px 4px rgba(0,0,0,0.12)	-
+--mat-sys-body-large	var(--mat-sys-body-large-weight) var(--mat-sys-body-large-size) /var(--mat-sys-body-large-line-height) var(--mat-sys-body-large-font)	-	-
+--mat-sys-body-large-font	Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-body-large-line-height	24px	-	-
+--mat-sys-body-large-size	16px	-	-
+--mat-sys-body-medium	var(--mat-sys-body-medium-weight) var(--mat-sys-body-medium-size) /var(--mat-sys-body-medium-line-height) var(--mat-sys-body-medium-font)	-	-
+--mat-sys-body-medium-font	Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-body-medium-line-height	20px	-	-
+--mat-sys-body-medium-size	14px	-	-
+--mat-sys-body-small	400 0.75rem/1rem Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-body-small-font	Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-body-small-line-height	1rem	-	-
+--mat-sys-body-small-size	0.75rem	-	-
+--mat-sys-body-small-tracking	0.006rem	-	-
+--mat-sys-body-small-weight	400	-	-
+--mat-sys-display-large	400 3.562rem/4rem Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-display-large-font	Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-display-large-line-height	4rem	-	-
+--mat-sys-display-large-size	3.562rem	-	-
+--mat-sys-display-large-tracking	0	-	-
+--mat-sys-display-large-weight	400	-	-
+--mat-sys-display-medium	400 2.812rem/3.25rem Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-display-medium-font	Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-display-medium-line-height	3.25rem	-	-
+--mat-sys-display-medium-size	2.812rem	-	-
+--mat-sys-display-medium-tracking	0	-	-
+--mat-sys-display-medium-weight	400	-	-
+--mat-sys-display-small	400 2.25rem/2.75rem Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-display-small-font	Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-display-small-line-height	2.75rem	-	-
+--mat-sys-display-small-size	2.25rem	-	-
+--mat-sys-display-small-tracking	0	-	-
+--mat-sys-display-small-weight	400	-	-
+--mat-sys-headline-large	400 2rem/2.5rem Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-headline-large-font	Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-headline-large-line-height	2.5rem	-	-
+--mat-sys-headline-large-size	2rem	-	-
+--mat-sys-headline-large-tracking	0	-	-
+--mat-sys-headline-large-weight	400	-	-
+--mat-sys-headline-medium	400 1.75rem/2.25rem Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-headline-medium-font	Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-headline-medium-line-height	2.25rem	-	-
+--mat-sys-headline-medium-size	1.75rem	-	-
+--mat-sys-headline-medium-tracking	0	-	-
+--mat-sys-headline-medium-weight	400	-	-
+--mat-sys-headline-small	400 1.5rem/2rem Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-headline-small-font	Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-headline-small-line-height	2rem	-	-
+--mat-sys-headline-small-size	1.5rem	-	-
+--mat-sys-headline-small-tracking	0	-	-
+--mat-sys-headline-small-weight	400	-	-
+--mat-sys-label-large	var(--mat-sys-label-large-weight) var(--mat-sys-label-large-size) /var(--mat-sys-label-large-line-height) var(--mat-sys-label-large-font)	-	-
+--mat-sys-label-large-font	Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-label-large-line-height	20px	-	-
+--mat-sys-label-large-size	14px	-	-
+--mat-sys-label-large-weight-prominent	700	-	-
+--mat-sys-label-medium	500 0.75rem/1rem Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-label-medium-font	Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-label-medium-line-height	1rem	-	-
+--mat-sys-label-medium-size	0.75rem	-	-
+--mat-sys-label-medium-tracking	0.006rem	-	-
+--mat-sys-label-medium-weight	500	-	-
+--mat-sys-label-medium-weight-prominent	700	-	-
+--mat-sys-label-small	500 0.688rem/1rem Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-label-small-font	Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-label-small-line-height	1rem	-	-
+--mat-sys-label-small-size	0.688rem	-	-
+--mat-sys-label-small-tracking	0.1px	-	-
+--mat-sys-label-small-weight	500	-	-
+--mat-sys-title-large	var(--mat-sys-title-large-weight) var(--mat-sys-title-large-size) /var(--mat-sys-title-large-line-height) var(--mat-sys-title-large-font)	-	-
+--mat-sys-title-large-font	Google Sans Flex,Google Sans,Roboto,sans-serif	-	-
+--mat-sys-title-large-line-height	28px	-	-
+--mat-sys-title-large-size	22px	-	-
+--mat-sys-title-medium	500 1rem/1.5rem Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-title-medium-font	Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-title-medium-line-height	1.5rem	-	-
+--mat-sys-title-medium-size	1rem	-	-
+--mat-sys-title-medium-tracking	0	-	-
+--mat-sys-title-medium-weight	500	-	-
+--mat-sys-title-small	500 0.875rem/1.25rem Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-title-small-font	Google Sans Flex,Google Sans Text,Roboto,sans-serif	-	-
+--mat-sys-title-small-line-height	1.25rem	-	-
+--mat-sys-title-small-size	0.875rem	-	-
+--mat-sys-title-small-tracking	0	-	-
+--mat-sys-title-small-weight	500	-	-
+--mat-sys-corner-extra-large-top	28px 28px 0 0	28px 28px 0 0	-
+--mat-sys-corner-extra-small	4px	4px	-
+--mat-sys-corner-extra-small-top	4px 4px 0 0	4px 4px 0 0	-
+--mat-sys-corner-large-end	0 16px 16px 0	0 16px 16px 0	-
+--mat-sys-corner-large-start	16px 0 0 16px	16px 0 0 16px	-
+--mat-sys-corner-large-top	16px 16px 0 0	16px 16px 0 0	-
+--mat-sys-corner-none	0	0	-
+--mat-sys-corner-small	8px	8px	-
+--mat-sys-dragged-state-layer-opacity	0.16	0.16	-
+--mat-sys-focus-state-layer-opacity	0.12	0.12	-
+--mat-sys-hover-state-layer-opacity	0.08	0.08	-
+--mat-sys-pressed-state-layer-opacity	0.12	0.12	-
+--mat-sys-label-large-tracking	0	-	-
+--mat-sys-label-large-weight	500	-	-
+--mat-sys-title-large-tracking	0	-	-
+--mat-sys-title-large-weight	400	-	-
+--mat-sys-body-large-tracking	0	-	-
+--mat-sys-body-large-weight	400	-	-
+--mat-sys-body-medium-tracking	0	-	-
+--mat-sys-body-medium-weight	400	-	-
+--mat-sys-on-primary	#ffffff	#062e6f	#ffffff
+--mat-sys-surface	#ffffff	#131314	#ffffff
+--mat-sys-surface-container-lowest	#ffffff	#0e0e0e	-
+--mat-sys-surface-container-low	#f8fafd	#181a1e	#f8fafd
+--mat-sys-surface-container	#f0f4f9	#1e1f20	#ffffff
+--mat-sys-surface-container-high	#e9eef6	#282a2f	#e9eef6
+--mat-sys-surface-container-highest	#dde3ea	#33353a	#dde3ea
+--mat-sys-surface-tint	#6991d6	#d1e1ff	-
+--mat-sys-on-secondary	#ffffff	#003355	-
+--mat-sys-corner-medium	12px	12px	-
+--mat-sys-corner-large	16px	16px	-
+--mat-sys-corner-large-increased	20px	-	-
+--mat-sys-corner-extra-large	28px	28px	-
+--mat-sys-corner-full	9999px	9999px	-
+--mat-sys-border	-	-	1px solid #000000

@@ -1,0 +1,106 @@
+# Fluent UI v8 theme slots and where they surface as CSS custom properties
+#
+# Fluent v8 (@fluentui/react, merge-styles) does NOT emit CSS variables by itself: palette and semantic slots are JS values
+# baked into generated class rules. Some Microsoft apps re-export them as custom properties:
+#   - Outlook on the web: UNPREFIXED palette names (--themePrimary, --neutralPrimary, --white, --black, …) plus OWA-specific
+#     surface slots (--neutralPrimarySurface, --headerBackground, …). See outlook-web.txt. [verified via userstyles + live audit]
+#   - OneDrive / SharePoint (ODSP): PREFIXED --ms-palette-<slot>, --ms-semanticColors-<slot>, --ms-fonts-<size>-fontSize,
+#     --ms-effects-elevationN / roundedCornerN. Seen in stamminator/onedrive-after-dark, IdioticBuffoonery/Browser-Styles
+#     (OneDrive) and in catppuccin's lib/fui.less (PR #1938, "MS (WIP)" section). Not seen for Outlook or Teams.
+#   - Teams v2: no v8 variables seen in any style.
+#
+# Slot names and default values: npm @fluentui/theme@2.7.4 lib/colors/DefaultPalette.js and
+# lib/utilities/makeSemanticColors.js. License: MIT, Copyright (c) Microsoft Corporation. Status: VERIFIED (package).
+# Note: Outlook's live values are Fluent-2-ish greys (neutralPrimary #242424 etc. in catppuccin's capture), not these v8
+# defaults; the values below only document v8's own defaults.
+
+## IPalette slots (DefaultPalette.js)  ->  as CSS: --<slot> (Outlook) or --ms-palette-<slot> (ODSP)
+--themeDarker	#004578
+--themeDark	#005a9e
+--themeDarkAlt	#106ebe
+--themePrimary	#0078d4
+--themeSecondary	#2b88d8
+--themeTertiary	#71afe5
+--themeLight	#c7e0f4
+--themeLighter	#deecf9
+--themeLighterAlt	#eff6fc
+--black	#000000
+--blackTranslucent40	rgba(0,0,0,.4)
+--neutralDark	#201f1e
+--neutralPrimary	#323130
+--neutralPrimaryAlt	#3b3a39
+--neutralSecondary	#605e5c
+--neutralSecondaryAlt	#8a8886
+--neutralTertiary	#a19f9d
+--neutralTertiaryAlt	#c8c6c4
+--neutralQuaternary	#d2d0ce
+--neutralQuaternaryAlt	#e1dfdd
+--neutralLight	#edebe9
+--neutralLighter	#f3f2f1
+--neutralLighterAlt	#faf9f8
+--accent	#0078d4
+--white	#ffffff
+--whiteTranslucent40	rgba(255,255,255,.4)
+--yellowDark	#d29200
+--yellow	#ffb900
+--yellowLight	#fff100
+--orange	#d83b01
+--orangeLight	#ea4300
+--orangeLighter	#ff8c00
+--redDark	#a4262c
+--red	#e81123
+--magentaDark	#5c005c
+--magenta	#b4009e
+--magentaLight	#e3008c
+--purpleDark	#32145a
+--purple	#5c2d91
+--purpleLight	#b4a0ff
+--blueDark	#002050
+--blueMid	#00188f
+--blue	#0078d4
+--blueLight	#00bcf2
+--tealDark	#004b50
+--teal	#008272
+--tealLight	#00b294
+--greenDark	#004b1c
+--green	#107c10
+--greenLight	#bad80a
+
+## Semantic slots derived from the palette (makeSemanticColors.js)  ->  ODSP: --ms-semanticColors-<slot>
+## format: palette slot => semantic slots that take its value
+white => bodyBackground, bodyFrameBackground, accentButtonText, buttonBackground, primaryButtonText, primaryButtonTextHovered, primaryButtonTextPressed, inputBackground, inputForegroundChecked, listBackground, menuBackground, cardStandoutBackground
+black => bodyTextChecked, buttonTextCheckedHovered
+themePrimary => link, primaryButtonBackground, inputBackgroundChecked, inputIcon, inputFocusBorderAlt, menuIcon, menuHeader, accentButtonBackground
+themeDark => primaryButtonBackgroundPressed, inputBackgroundCheckedHovered, inputIconHovered
+themeDarker => linkHovered
+themeDarkAlt => primaryButtonBackgroundHovered
+themeLighter => inputPlaceholderBackgroundChecked
+neutralLight => bodyBackgroundChecked, bodyFrameDivider, bodyDivider, variantBorder, buttonBackgroundCheckedHovered, buttonBackgroundPressed, listItemBackgroundChecked, listHeaderBackgroundPressed, menuItemBackgroundPressed, menuItemBackgroundChecked
+neutralLighter => bodyBackgroundHovered, buttonBackgroundHovered, buttonBackgroundDisabled, buttonBorderDisabled, primaryButtonBackgroundDisabled, disabledBackground, listItemBackgroundHovered, listHeaderBackgroundHovered, menuItemBackgroundHovered
+neutralQuaternary => primaryButtonTextDisabled, disabledSubtext
+neutralQuaternaryAlt => listItemBackgroundCheckedHovered
+neutralTertiary => disabledBodyText, variantBorderHovered, buttonTextDisabled, inputIconDisabled, disabledText
+neutralPrimary => bodyText, actionLink, buttonText, inputBorderHovered, inputText, listText, menuItemText
+neutralLighterAlt => bodyStandoutBackground, defaultStateBackground
+neutralDark => actionLinkHovered, buttonTextHovered, buttonTextChecked, buttonTextPressed, inputTextHovered, menuItemTextHovered
+neutralSecondary => bodySubtext, focusBorder, inputBorder, smallInputBorder, inputPlaceholderText
+neutralSecondaryAlt => buttonBorder
+neutralTertiaryAlt => disabledBodySubtext, disabledBorder, buttonBackgroundChecked, menuDivider
+accent => accentButtonBackground
+
+## Roles, for mapping a Material palette onto v8/OWA slots (our reading of the v8 docs + Outlook usage)
+  white                       page / pane surface (in Outlook: swapped with black in dark mode, so treat as "page")
+  neutralLighterAlt           lowest raised tint (calendar past slots, alt rows)
+  neutralLighter              hover surface
+  neutralLight                pressed / checked surface, dividers
+  neutralQuaternaryAlt/Quaternary  disabled-ish strokes
+  neutralTertiaryAlt/Tertiary disabled text, borders
+  neutralSecondary            secondary text
+  neutralPrimaryAlt           strong secondary text
+  neutralPrimary              body text
+  neutralDark                 strongest text
+  black                       ink (in Outlook: swapped with white in dark mode)
+  themeLighterAlt/Lighter/Light   accent washes (hover / selected / strong selected)
+  themeTertiary/Secondary     accent mid tones
+  themePrimary                accent fill, links
+  themeDarkAlt/Dark/Darker    accent hover / pressed / strongest

@@ -1,0 +1,53 @@
+# Google Material 3 ("GM3") system colour tokens: --gm3-sys-color-*
+#
+# Source (fetched 2026-11-26, anonymous): https://accounts.google.com/v3/signin/identifier?flowName=GlifWebSignIn
+#   inline <style> in the page. Light values on ':root'; dark values on a hashed class ('.AfoeCd', applied under
+#   @media (prefers-color-scheme: dark) rules in the same sheet). Values use space-separated rgb(R G B / 1).
+# License: proprietary Google CSS; names/values recorded as facts. Status: VERIFIED for the sign-in page.
+#
+# Relevance: Gmail and Google Calendar use the same --gm3-sys-color-* names (seen in Zen Internet's mail.google.com.css and
+# calendar.google.com.css, and catppuccin PR #1667 google-calendar, which also sets a parallel --cal-sys-color-* family
+# and "-rgb" twins via its m3 lib). Gmail/Calendar bundles need a signed-in session, so their declaration selectors and
+# dark-mode classes are NOT verified here. Google Messages declares the same roles as --mat-sys-* instead (see
+# google-messages-mat-sys.tsv) and only references --gm3-sys-color-* with fallbacks in a few GM3 Wiz widgets.
+#
+# Names map 1:1 onto Vitrine's Palette (Material 3 roles): primary -> --gm3-sys-color-primary, surfaceContainerHigh ->
+# --gm3-sys-color-surface-container-high, onSurfaceVariant -> --gm3-sys-color-on-surface-variant, etc.
+
+# name	light (:root)	dark (.AfoeCd)
+--gm3-sys-color-background	rgb(255 255 255 / 1)	rgb(0 0 0 / 1)
+--gm3-sys-color-error	rgb(179 38 30 / 1)	rgb(242 184 181 / 1)
+--gm3-sys-color-error-container	rgb(249 222 220 / 1)	rgb(140 29 24 / 1)
+--gm3-sys-color-inverse-on-surface	rgb(242 242 242 / 1)	rgb(48 48 48 / 1)
+--gm3-sys-color-inverse-primary	rgb(168 199 250 / 1)	rgb(11 87 208 / 1)
+--gm3-sys-color-inverse-surface	rgb(48 48 48 / 1)	rgb(227 227 227 / 1)
+--gm3-sys-color-on-background	rgb(31 31 31 / 1)	rgb(227 227 227 / 1)
+--gm3-sys-color-on-error	rgb(255 255 255 / 1)	rgb(96 20 16 / 1)
+--gm3-sys-color-on-error-container	rgb(140 29 24 / 1)	rgb(249 222 220 / 1)
+--gm3-sys-color-on-primary	rgb(255 255 255 / 1)	rgb(6 46 111 / 1)
+--gm3-sys-color-on-primary-container	rgb(8 66 160 / 1)	rgb(211 227 253 / 1)
+--gm3-sys-color-on-secondary	rgb(255 255 255 / 1)	rgb(0 51 85 / 1)
+--gm3-sys-color-on-secondary-container	rgb(0 74 119 / 1)	rgb(194 231 255 / 1)
+--gm3-sys-color-on-surface	rgb(31 31 31 / 1)	rgb(227 227 227 / 1)
+--gm3-sys-color-on-surface-variant	rgb(68 71 70 / 1)	rgb(196 199 197 / 1)
+--gm3-sys-color-on-tertiary	rgb(255 255 255 / 1)	rgb(10 56 24 / 1)
+--gm3-sys-color-on-tertiary-container	rgb(15 82 35 / 1)	rgb(196 238 208 / 1)
+--gm3-sys-color-outline	rgb(116 119 117 / 1)	rgb(142 145 143 / 1)
+--gm3-sys-color-outline-variant	rgb(196 199 197 / 1)	rgb(68 71 70 / 1)
+--gm3-sys-color-primary	rgb(11 87 208 / 1)	rgb(168 199 250 / 1)
+--gm3-sys-color-primary-container	rgb(211 227 253 / 1)	rgb(8 66 160 / 1)
+--gm3-sys-color-scrim	rgb(0 0 0 / 1)	rgb(0 0 0 / 1)
+--gm3-sys-color-secondary	rgb(0 99 155 / 1)	rgb(127 207 255 / 1)
+--gm3-sys-color-secondary-container	rgb(194 231 255 / 1)	rgb(0 74 119 / 1)
+--gm3-sys-color-shadow	rgb(0 0 0 / 1)	rgb(0 0 0 / 1)
+--gm3-sys-color-surface	rgb(255 255 255 / 1)	rgb(19 19 20 / 1)
+--gm3-sys-color-surface-bright	rgb(255 255 255 / 1)	rgb(55 57 59 / 1)
+--gm3-sys-color-surface-container	rgb(240 244 249 / 1)	rgb(30 31 32 / 1)
+--gm3-sys-color-surface-container-high	rgb(233 238 246 / 1)	rgb(40 42 44 / 1)
+--gm3-sys-color-surface-container-highest	rgb(221 227 234 / 1)	rgb(51 53 55 / 1)
+--gm3-sys-color-surface-container-low	rgb(248 250 253 / 1)	rgb(27 27 27 / 1)
+--gm3-sys-color-surface-container-lowest	rgb(255 255 255 / 1)	rgb(14 14 14 / 1)
+--gm3-sys-color-surface-dim	rgb(211 219 229 / 1)	rgb(19 19 20 / 1)
+--gm3-sys-color-surface-variant	rgb(225 227 225 / 1)	rgb(68 71 70 / 1)
+--gm3-sys-color-tertiary	rgb(20 108 46 / 1)	rgb(109 213 140 / 1)
+--gm3-sys-color-tertiary-container	rgb(196 238 208 / 1)	rgb(15 82 35 / 1)

@@ -4,7 +4,7 @@
  * Recognised by default:
  *   "(3) Inbox - Outlook", "[3] Inbox", "(2) Chat | Microsoft Teams", "(99+) WhatsApp"
  *   "Inbox (3) - me@example.com - Gmail", "Inbox (1,234) - …"
- *   "Chat | 3 new", "3 unread messages"
+ *   "Chat | 3 new", "3 unread messages", "Inbox - 12 items (3 unread)"
  *   "• Messages", "● Discord"   unread, count unknown → -1
  */
 
@@ -15,7 +15,7 @@ const DOTS = String.raw`[•●◉∙⋅·⦁]`;
 
 const LEADING = new RegExp(String.raw`^\s*[(\[]${COUNT}\+?[)\]](?=\s|$)`);
 const PAREN = new RegExp(String.raw`\(${COUNT}\+?\)(?=\s*(?:${SEP}|$))`);
-const WORDY = new RegExp(String.raw`(?:^|${SEP})\s*${COUNT}\+?\s+(?:new|unread)\b`, 'i');
+const WORDY = new RegExp(String.raw`(?:^|${SEP}|\()\s*${COUNT}\+?\s+(?:new|unread)\b`, 'i');
 const DOT = new RegExp(String.raw`^\s*${DOTS}`);
 
 const DEFAULT_PATTERNS: readonly RegExp[] = [LEADING, PAREN, WORDY];

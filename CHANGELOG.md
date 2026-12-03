@@ -9,6 +9,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Unread counts from the page.** `badge-selector` (and optionally `badge-attribute`) names an
+  element that shows the unread count, for sites whose title has none. It wins over the title
+  while it is on the page. The Outlook preset reads its Inbox folder this way.
 - **Waybar module.** `vitrine waybar` prints the unread counts of the running apps as one line
   of Waybar custom-module JSON (`text`, `tooltip`, `class`, `alt`, `percentage`), asking each
   app's control socket for its status in parallel, 300 ms at most per app. The tooltip has the

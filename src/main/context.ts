@@ -95,9 +95,26 @@ export class AppContext extends EventEmitter {
     this.changed('dnd');
   }
 
+  /** Unread from the page title. */
+  private titleUnread: number | null = null;
+  /** Unread from the app's badge element (spec.badgeSelector); undefined while it isn't on the page. */
+  private elementUnread: number | null | undefined = undefined;
+
   setUnread(count: number | null): void {
     if (this.unread === count) return;
     this.unread = count;
     this.changed('unread');
+  }
+
+  /** The title's count. Used unless the badge element is on the page. */
+  setTitleUnread(count: number | null): void {
+    this.titleUnread = count;
+    this.setUnread(this.elementUnread !== undefined ? this.elementUnread : count);
+  }
+
+  /** The badge element's count, or undefined when the element is gone (the title counts again). */
+  setElementUnread(count: number | null | undefined): void {
+    this.elementUnread = count;
+    this.setUnread(count !== undefined ? count : this.titleUnread);
   }
 }

@@ -163,7 +163,7 @@ export function createMainWindow(ctx: AppContext, hooks: WindowHooks, opts: Main
     event.preventDefault();
     try {
       win.setTitle(stripBadge(title) || ctx.spec.name);
-      ctx.setUnread(parseBadge(title, ctx.spec.badgePattern));
+      ctx.setTitleUnread(parseBadge(title, ctx.spec.badgePattern));
     } catch (err) {
       ctx.log.warn('title update failed', err);
     }

@@ -231,9 +231,28 @@ describe('notification bridge (M1, L3)', () => {
       electron.handlers.get('vitrine:bridge-policy')!(e);
       return e.returnValue;
     };
-    expect(ask(wc, frame)).toEqual({ domains: ['teams.microsoft.com', '*.teams.microsoft.com'] });
-    expect(ask(wc, { ...frame, parent: {} })).toEqual({ domains: [] });
-    expect(ask(new FakeWebContents(), frame)).toEqual({ domains: [] });
+    expect(ask(wc, frame)).toEqual({ domains: ['teams.microsoft.com', '*.teams.microsoft.com'], badge: null });
+    expect(ask(wc, { ...frame, parent: {} })).toEqual({ domains: [], badge: null });
+    expect(ask(new FakeWebContents(), frame)).toEqual({ domains: [], badge: null });
+  });
+
+  it('passes the badge element to the app frame and takes its count back from the main frame only', () => {
+    const { wc, ctx, frame } = setup();
+    Object.assign(ctx.spec, { badgeSelector: '[data-folder-name="inbox"]', badgeAttribute: 'title' });
+    const counts: Array<number | null | undefined> = [];
+    (ctx as unknown as { setElementUnread: (n: number | null | undefined) => void }).setElementUnread = (n) => counts.push(n);
+    const e: { sender: unknown; senderFrame: unknown; returnValue?: unknown } = { sender: wc, senderFrame: frame };
+    electron.handlers.get('vitrine:bridge-policy')!(e);
+    expect(e.returnValue).toEqual({ domains: ['teams.microsoft.com', '*.teams.microsoft.com'], badge: { selector: '[data-folder-name="inbox"]', attribute: 'title' } });
+    const badge = (senderFrame: unknown, text: unknown, sender: unknown = wc) => electron.handlers.get('vitrine:badge')!({ sender, senderFrame }, text);
+    badge(frame, 'Inbox - 12,345 items (1,234 unread)');
+    badge(frame, 'Inbox - 3 items (0 unread)');
+    badge(frame, null);
+    badge({ ...frame, frameTreeNodeId: 2 }, 'Inbox (9 unread)'); // a subframe
+    badge({ ...frame, origin: 'https://evil.example', url: 'https://evil.example/' }, 'Inbox (9 unread)');
+    badge(frame, 'Inbox (9 unread)', new FakeWebContents()); // another window
+    badge(frame, 'x'.repeat(300));
+    expect(counts).toEqual([1234, null, undefined]);
   });
 
   it('drops notifications from a top-level page that is not the app’s', async () => {

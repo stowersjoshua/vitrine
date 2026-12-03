@@ -44,6 +44,7 @@ const CH = {
   bridgePolicy: 'vitrine:bridge-policy',
   focus: 'vitrine:focus',
   openExternal: 'vitrine:open-external',
+  badge: 'vitrine:badge',
 } as const;
 
 /** = SUBFRAME_ATTR in src/core/theme/base.ts (inlined: a sandboxed preload can't import it). */
@@ -194,14 +195,101 @@ export function bridgeAllowedFor(loc: { protocol?: string; hostname?: string } |
   return domains.some((d) => typeof d === 'string' && hostMatchesPattern(host, d));
 }
 
-/** The app's domains, from main (an empty list on any failure: no bridge). */
-function bridgeDomains(): string[] {
+interface BadgeSource {
+  selector: string;
+  attribute?: string;
+}
+
+interface BridgePolicy {
+  domains: string[];
+  badge: BadgeSource | null;
+}
+
+let policyCache: BridgePolicy | null = null;
+
+/** The app's domains and unread-count element, from main (nothing on any failure: no bridge). */
+function bridgePolicy(): BridgePolicy {
+  if (policyCache) return policyCache;
+  let out: BridgePolicy = { domains: [], badge: null };
   try {
-    const r = ipcRenderer.sendSync(CH.bridgePolicy) as { domains?: unknown } | null;
-    return r && Array.isArray(r.domains) ? r.domains.filter((d): d is string => typeof d === 'string') : [];
+    const r = ipcRenderer.sendSync(CH.bridgePolicy) as { domains?: unknown; badge?: unknown } | null;
+    const domains = r && Array.isArray(r.domains) ? r.domains.filter((d): d is string => typeof d === 'string') : [];
+    const b = r && r.badge && typeof r.badge === 'object' ? (r.badge as { selector?: unknown; attribute?: unknown }) : null;
+    const badge =
+      b && typeof b.selector === 'string' && b.selector !== ''
+        ? typeof b.attribute === 'string' && b.attribute !== ''
+          ? { selector: b.selector, attribute: b.attribute }
+          : { selector: b.selector }
+        : null;
+    out = { domains, badge };
   } catch {
-    return [];
+    /* no bridge */
   }
+  policyCache = out;
+  return out;
+}
+
+function bridgeDomains(): string[] {
+  return bridgePolicy().domains;
+}
+
+/**
+ * The unread text of the app's badge element: its `attribute` (or its text), trimmed and
+ * capped, or null when the element is not on the page. Exported for tests.
+ */
+export function readBadgeText(doc: Pick<Document, 'querySelector'> | undefined, source: BadgeSource): string | null {
+  if (!doc) return null;
+  let el: Element | null = null;
+  try {
+    el = doc.querySelector(source.selector);
+  } catch {
+    return null; // an invalid selector
+  }
+  if (!el) return null;
+  const raw = source.attribute ? el.getAttribute(source.attribute) : el.textContent;
+  return (raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 256);
+}
+
+/**
+ * Report the badge element's text to main whenever it changes (checked at most once a second,
+ * after DOM changes, and every 30 s). Only the app's own top-level pages run this.
+ */
+function setupBadgeWatch(source: BadgeSource): void {
+  let last: string | null | undefined;
+  let pending = false;
+  const check = () => {
+    pending = false;
+    const text = readBadgeText(document, source);
+    if (text === last) return;
+    last = text;
+    ipcRenderer.send(CH.badge, text);
+  };
+  const schedule = () => {
+    if (pending) return;
+    pending = true;
+    setTimeout(check, 1000);
+  };
+  const start = () => {
+    check();
+    new MutationObserver(schedule).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+    setInterval(check, 30_000);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+}
+
+function setupBadge(): void {
+  if (typeof document === 'undefined' || isVitrinePage()) return;
+  const { badge, domains } = bridgePolicy();
+  if (!badge) return;
+  let loc: { protocol?: string; hostname?: string } | undefined;
+  try {
+    loc = { protocol: globalThis.location.protocol, hostname: globalThis.location.hostname };
+  } catch {
+    return;
+  }
+  if (!bridgeAllowedFor(loc, domains)) return;
+  setupBadgeWatch(badge);
 }
 
 function isVitrinePage(): boolean {
@@ -524,6 +612,11 @@ try {
 try {
   if (mainFrame) setupNotifications();
   else if (typeof document !== 'undefined') markSubframe();
+} catch {
+  /* never break the page */
+}
+try {
+  if (mainFrame) setupBadge();
 } catch {
   /* never break the page */
 }

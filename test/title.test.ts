@@ -16,6 +16,9 @@ describe('parseBadge: default patterns', () => {
     ['Chat | 3 new', 3],
     ['Slack | 7 new messages', 7],
     ['3 unread - Notes', 3],
+    // Outlook's Inbox folder item (its title attribute), read through badge-selector.
+    ['Inbox - 12,345 items (1,234 unread)', 1234],
+    ['Inbox - 12 items (0 unread)', null],
   ])('%s → %s', (title, count) => {
     expect(parseBadge(title)).toBe(count);
   });

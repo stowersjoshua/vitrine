@@ -63,6 +63,9 @@ const presets: AppPreset[] = [
     permissions: ['notifications', 'clipboard-sanitized-write'],
     tray: true,
     keepAlive: true,
+    // Outlook's title has no count; its Inbox folder item reads "Inbox - 1,234 items (12 unread)".
+    badgeSelector: '[role="treeitem"][data-folder-name="inbox"]',
+    badgeAttribute: 'title',
     categories: ['Network', 'Email'],
     themeColor: '#0f6cbd',
     niri: { columnWidth: 0.66 },

@@ -138,6 +138,14 @@ export interface AppSpec {
   keepAlive: boolean;
   /** Regex (string form) with one capture group for the unread count, applied to the page title. */
   badgePattern?: string;
+  /**
+   * CSS selector of an element in the app's page that shows the unread count, for sites whose
+   * title carries none (Outlook). Its text, or `badgeAttribute`, is parsed like a title (with
+   * `badgePattern` when set). When the element is present it takes precedence over the title.
+   */
+  badgeSelector?: string;
+  /** Attribute of the `badgeSelector` element to read instead of its text (e.g. "title"). */
+  badgeAttribute?: string;
   /** Path or URL of an icon. When absent, `vitrine install` fetches the site's manifest icon. */
   icon?: string;
   description?: string;

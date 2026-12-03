@@ -158,6 +158,8 @@ bind = "Mod+Shift+G"
 | `tray` | `false` | A tray icon with the unread count |
 | `keep-alive` | `false` | With `tray = true`: closing the window hides it to the tray instead of quitting, while a tray host is running |
 | `badge-pattern` | built-in title patterns | Regex for the unread count; the first capture group is the count |
+| `badge-selector` | none (Outlook: its Inbox folder) | CSS selector of an element showing the count, for sites whose title has none; wins over the title while present |
+| `badge-attribute` | the element's text | Attribute of that element to read instead (Outlook: `title`) |
 | `icon` | the site's manifest or page icon, else its `favicon.ico` | A file path or URL (PNG, SVG or ICO), fetched by `vitrine install` |
 | `description` | none | Launcher comment |
 | `categories` | `["Network"]` | freedesktop menu categories |

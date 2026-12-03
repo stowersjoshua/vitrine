@@ -176,6 +176,8 @@ const APP_FIELDS = {
   tray: 'tray',
   'keep-alive': 'keepAlive',
   'badge-pattern': 'badgePattern',
+  'badge-selector': 'badgeSelector',
+  'badge-attribute': 'badgeAttribute',
   icon: 'icon',
   description: 'description',
   categories: 'categories',
@@ -665,7 +667,7 @@ function baseApp(id: string): AppSpec {
   return { ...(structuredClone(APP_DEFAULTS) as Omit<AppSpec, 'id' | 'name' | 'url'>), id, name: titleCase(id), url: '' };
 }
 
-type OptionalStringField = 'inlineCss' | 'badgePattern' | 'icon' | 'description';
+type OptionalStringField = 'inlineCss' | 'badgePattern' | 'badgeSelector' | 'badgeAttribute' | 'icon' | 'description';
 
 /** Longest app name and description kept; longer ones are cut (with "…"). */
 export const APP_NAME_MAX = 64;
@@ -790,6 +792,22 @@ function applyAppTable(ctx: Ctx, where: string, app: AppSpec, entries: Entries):
         setOptional('badgePattern', w, v, (s) => {
           if (compileBadgePattern(s)) return s;
           ctx.warn(w, `${JSON.stringify(s)} is not a valid regular expression; using the default title patterns`);
+          return undefined;
+        });
+        break;
+      case 'badge-selector':
+        setOptional('badgeSelector', w, v, (s) => {
+          const t = s.trim();
+          if (t.length <= 300) return t;
+          ctx.warn(w, 'is longer than 300 characters; ignored');
+          return undefined;
+        });
+        break;
+      case 'badge-attribute':
+        setOptional('badgeAttribute', w, v, (s) => {
+          const t = s.trim();
+          if (/^[a-z][a-z0-9_:.-]{0,63}$/i.test(t)) return t;
+          ctx.warn(w, `${JSON.stringify(s)} is not an attribute name; reading the element's text`);
           return undefined;
         });
         break;
@@ -1427,6 +1445,12 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 # Regex for the unread count in the page title; the first capture group is the count.
 # The default understands "(3) Inbox", "Inbox (3)", "Chat | 3 new" and a leading bullet.
 # badge-pattern = '^\((\d+)\)'
+
+# For sites whose title has no count: a CSS selector of the element that shows it, and
+# optionally the attribute to read instead of its text. Parsed like a title (badge-pattern
+# applies); when the element is on the page it wins over the title.
+# badge-selector = '[role="treeitem"][data-folder-name="inbox"]'
+# badge-attribute = "title"
 
 # Icon: a file path or URL (PNG, SVG or ICO; the tray and window need a PNG, since
 # Electron can't load SVG). Default: the site's web app manifest icon, else its public

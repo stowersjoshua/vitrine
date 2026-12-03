@@ -17,7 +17,9 @@
  *   vitrine:notify-close       renderer → main   id
  *   vitrine:notify-event       main → renderer   { id, type: 'show' | 'click' | 'close' | 'error' }
  *   vitrine:notify-permission  renderer → main   (sync) 'granted' | 'denied'
- *   vitrine:bridge-policy      renderer → main   (sync) { domains } the preload matches its own location against
+ *   vitrine:bridge-policy      renderer → main   (sync) { domains, badge } the preload matches its own location against
+ *                                                (badge: the app's unread-count element, if it has one)
+ *   vitrine:badge              renderer → main   the text of that element (top frame of an app page only)
  *   vitrine:focus              renderer → main   honoured only shortly after a notification click
  *
  * The bridge exists only on the app's own pages: the preload exposes `__vitrine` only when
@@ -32,6 +34,7 @@
  */
 import { ipcMain, nativeImage, Notification, type IpcMainEvent, type NativeImage, type WebContents } from 'electron';
 import { isAppOrigin } from '../core/links';
+import { parseBadge } from '../core/title';
 import type { AppContext } from './context';
 import { windowIconPath } from './icons';
 import {
@@ -54,6 +57,7 @@ export const NOTIFY_CHANNELS = Object.freeze({
   event: 'vitrine:notify-event',
   permission: 'vitrine:notify-permission',
   bridgePolicy: 'vitrine:bridge-policy',
+  badge: 'vitrine:badge',
   focus: 'vitrine:focus',
 });
 
@@ -163,12 +167,23 @@ export class Notifications {
     // its own (just-committed) location against them. Main re-checks every message anyway.
     ipcMain.on(NOTIFY_CHANNELS.bridgePolicy, (e) => {
       let domains: string[] = [];
+      let badge: { selector: string; attribute?: string } | null = null;
       try {
-        if (fromOurWindows(this.ctx, e) && e.senderFrame && e.senderFrame.parent === null) domains = [...this.ctx.spec.domains];
+        if (fromOurWindows(this.ctx, e) && e.senderFrame && e.senderFrame.parent === null) {
+          domains = [...this.ctx.spec.domains];
+          const { badgeSelector, badgeAttribute } = this.ctx.spec;
+          if (badgeSelector) badge = badgeAttribute ? { selector: badgeSelector, attribute: badgeAttribute } : { selector: badgeSelector };
+        }
       } catch {
         /* frame gone */
       }
-      e.returnValue = { domains };
+      e.returnValue = { domains, badge };
+    });
+    ipcMain.on(NOTIFY_CHANNELS.badge, (e, text: unknown) => {
+      // Only the app's own main frame, and only for apps that have a badge element.
+      if (!this.ctx.spec.badgeSelector || !fromMainFrame(this.ctx, e)) return;
+      if (text === null) this.ctx.setElementUnread(undefined);
+      else if (typeof text === 'string' && text.length <= 256) this.ctx.setElementUnread(parseBadge(text, this.ctx.spec.badgePattern));
     });
     ipcMain.on(NOTIFY_CHANNELS.focus, (e) => {
       if (!fromMainFrame(this.ctx, e)) return;

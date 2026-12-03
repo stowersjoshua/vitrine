@@ -234,6 +234,12 @@
 # The default understands "(3) Inbox", "Inbox (3)", "Chat | 3 new" and a leading bullet.
 # badge-pattern = '^\((\d+)\)'
 
+# For sites whose title has no count: a CSS selector of the element that shows it, and
+# optionally the attribute to read instead of its text. Parsed like a title (badge-pattern
+# applies); when the element is on the page it wins over the title.
+# badge-selector = '[role="treeitem"][data-folder-name="inbox"]'
+# badge-attribute = "title"
+
 # Icon: a file path or URL (PNG, SVG or ICO; the tray and window need a PNG, since
 # Electron can't load SVG). Default: the site's web app manifest icon, else its public
 # favicon.ico, fetched by "vitrine install".

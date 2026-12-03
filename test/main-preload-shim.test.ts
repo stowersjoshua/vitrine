@@ -12,7 +12,7 @@ const electronMock = vi.hoisted(() => ({
 vi.mock('electron', () => electronMock);
 
 import { SUBFRAME_ATTR as BASE_SUBFRAME_ATTR } from '../src/core/theme/base';
-import { notificationShim, SUBFRAME_ATTR } from '../src/preload/preload';
+import { notificationShim, readBadgeText, SUBFRAME_ATTR } from '../src/preload/preload';
 
 // Snapshot what the preload did at import, before any per-test mock reset.
 const atImport = {
@@ -229,5 +229,22 @@ describe('notificationShim', () => {
     };
     fn(w, 'granted');
     expect(typeof w.Notification).toBe('function');
+  });
+});
+
+describe('readBadgeText', () => {
+  const el = (attrs: Record<string, string>, text: string) => ({ getAttribute: (n: string) => attrs[n] ?? null, textContent: text });
+  const doc = (found: unknown) => ({ querySelector: () => found }) as unknown as Pick<Document, 'querySelector'>;
+  it('reads the attribute, or the text, collapsed and capped', () => {
+    const e = el({ title: 'Inbox - 12,345 items  (1,234 unread)' }, ' Inbox 1234 unread ');
+    expect(readBadgeText(doc(e), { selector: 'x', attribute: 'title' })).toBe('Inbox - 12,345 items (1,234 unread)');
+    expect(readBadgeText(doc(e), { selector: 'x' })).toBe('Inbox 1234 unread');
+    expect(readBadgeText(doc(el({}, 'a'.repeat(400))), { selector: 'x' })!.length).toBe(256);
+  });
+  it('is null when the element is missing or the selector is invalid', () => {
+    expect(readBadgeText(doc(null), { selector: 'x' })).toBeNull();
+    const throwing = { querySelector: () => { throw new Error('bad selector'); } } as unknown as Pick<Document, 'querySelector'>;
+    expect(readBadgeText(throwing, { selector: '[[' })).toBeNull();
+    expect(readBadgeText(undefined, { selector: 'x' })).toBeNull();
   });
 });

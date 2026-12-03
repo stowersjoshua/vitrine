@@ -393,6 +393,18 @@ url = "https://outlook.live.com/mail/"
     expect(warnings[1]).toMatch(/not a valid regular expression/);
   });
 
+  it('reads badge-selector and badge-attribute, rejecting a bad attribute name', () => {
+    const { config, warnings } = parse('[apps.notion]\nbadge-selector = " .unread-count "\nbadge-attribute = "aria-label"\n[apps.slack]\nbadge-attribute = "x y"\n');
+    expect(config.apps.notion!.badgeSelector).toBe('.unread-count');
+    expect(config.apps.notion!.badgeAttribute).toBe('aria-label');
+    expect(config.apps.slack!.badgeAttribute).toBeUndefined();
+    expect(warnings.some((w) => w.includes('badge-attribute'))).toBe(true);
+  });
+  it('the Outlook preset reads its Inbox folder for the unread count', () => {
+    const { config } = parse('');
+    expect(config.apps.outlook!.badgeSelector).toBe('[role="treeitem"][data-folder-name="inbox"]');
+    expect(config.apps.outlook!.badgeAttribute).toBe('title');
+  });
   it('an empty string clears optional fields', () => {
     const { config, warnings } = parse('[apps.whatsapp]\nbadge-pattern = ""\ntheme-color = ""\ndescription = ""\n');
     expect(warnings).toEqual([]);

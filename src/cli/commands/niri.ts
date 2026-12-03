@@ -223,7 +223,7 @@ export async function run(args: string[], ctx: CliContext): Promise<number> {
       if (!r) {
         ctx.stdout.write(`${s.warn} niri is not installed here; skipped \`niri validate\`\n`);
       } else if (r.ok) {
-        ctx.stdout.write(`${s.ok} niri validate: the generated rules parse${detected.raw ? s.dim(` (niri ${detected.raw})`) : ''}\n`);
+        ctx.stdout.write(`${s.ok} niri validate: the generated rules parse${detected.raw ? s.dim(` (niri ${detected.raw.replace(/^niri\s+/i, '')})`) : ''}\n`);
       } else {
         status = 1;
         ctx.stdout.write(`${s.fail} niri validate rejected the generated rules:\n${r.output.replace(/^/gm, '    ')}\n`);

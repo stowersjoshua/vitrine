@@ -1,5 +1,9 @@
 # Vitrine security review
 
+> **Status:** H1, H2, M1, M2 and L1–L4 were fixed in `7589b7b`, with regression tests in
+> `test/security-review.test.ts`. This is the review as written before those fixes; the current
+> behaviour is in [security-model.md](../security-model.md).
+
 Reviewed: commit `142ac75`, plus the uncommitted working-tree edits present on 2026-11-26 at
 about 04:45 (waybar/profiles work in `src/core/config.ts`, `src/core/niri.ts`,
 `src/cli/*`). Line numbers refer to that tree. Another session was editing files during

@@ -25,9 +25,9 @@ app.
   <img alt="Vitrine windows on niri, re-themed from the wallpaper, with blur behind the glass" src="docs/media/hero.png">
 </p>
 
-> **Status: 0.1, early.** Built for niri 26.04 and Electron 45, but not yet tried on a live
-> niri session, and the Outlook and Teams mappings for signed-in views are still being
-> refined (see [Limitations](#limitations)).
+> **Status: 0.1, early.** Built for niri 26.04 and Electron 45, and in daily use on one Fedora
+> laptop with Outlook, Teams and Google Messages. Other apps and setups have had little testing
+> (see [Limitations](#limitations)).
 
 ## Features
 
@@ -314,10 +314,9 @@ The default, `auto`, tries matugen, wallust, pywal, the portal and then the buil
 
 ## Limitations
 
-- **Not yet seen on a real niri session.** CI and the smoke test boot Electron under Xvfb
-  (X11). Wayland transparency, niri's blur and window rules, the Waybar tray, notification
-  clicks and portal screen sharing follow niri's and Electron's documented behaviour but
-  haven't been seen working yet. If something is off, start with `vitrine doctor` and
+- **Seen on one real setup.** Transparency, niri's blur and rules, the tray and unread counts
+  work on niri 26.04 with Outlook, Teams and Google Messages. Calls, screen sharing and the other
+  presets haven't been tried live. If something is off, start with `vitrine doctor` and
   [docs/troubleshooting.md](docs/troubleshooting.md).
 - **Calls run in the main window.** Pop-out windows, even on the app's own domains, get only
   full screen and clipboard writes, so a call or screen share started from a pop-out is
@@ -339,9 +338,9 @@ The default, `auto`, tries matugen, wallust, pywal, the portal and then the buil
   service-worker registration, Vitrine displays it, but a click can't be delivered to the
   worker's `notificationclick` handler: it only focuses the window. Notifications a worker
   raises on its own (push with no page involved) are dropped by Electron.
-- **Outlook and Teams mappings are research-based.** Their signed-in views were mapped from
-  published Fluent tokens and third-party theme audits, not yet from a full live census. Expect
-  some opaque or off-colour panels; `vitrine inspect` output helps fix them (see
+- **Outlook and Teams mappings are partly research-based.** Outlook's mail views have been
+  checked signed in; the calendar and most of Teams were mapped from published Fluent tokens.
+  Expect some opaque or off-colour panels; `vitrine inspect` output helps fix them (see
   [CONTRIBUTING.md](CONTRIBUTING.md#building-mappings-with-the-theme-lab-and-inspect)).
 - **Blur comes from niri, not the app.** Electron has no `ext-background-effect-v1` client, so
   it can't ask for blur. The generated niri rules turn it on, and they need niri 26.04.

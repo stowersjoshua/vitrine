@@ -32,7 +32,7 @@ import { installExternalBridge, openExternal } from './navigation';
 import { Notifications } from './notifications';
 import { handleVitrineProtocol, registerVitrineScheme } from './protocol';
 import { installScreenShare } from './screenshare';
-import { configureSession } from './session';
+import { configureSession, firefoxIdentityReady, presentAsFirefox } from './session';
 import { toggleDevTools } from './shortcuts';
 import { Theming } from './theming';
 import { TrayController } from './tray';
@@ -268,6 +268,8 @@ async function bootstrap(run: RunArgs, log: Logger, spec: AppSpec, config: AppCo
     if (decideLink(run.url, spec, 'navigate') === 'internal') start = run.url;
     else log.warn(`--url ${redactUrl(run.url)} is not part of ${run.id}; opening the start page`);
   }
+  // An app that presents itself as Firefox must do so from its first page.
+  await firefoxIdentityReady(win.webContents);
   // Failures surface through did-fail-load (errorpage.ts); the promise only needs a catch.
   win.loadURL(start).catch((err: unknown) => log.debug(`initial load did not finish: ${errorMessage(err)}`));
   if (run.devtools) win.webContents.openDevTools({ mode: 'detach' });
@@ -339,6 +341,7 @@ function startApp(run: RunArgs, args: string[]): void {
   });
   app.on('web-contents-created', (_event, contents) => {
     contents.on('will-attach-webview', (e) => e.preventDefault());
+    if (contents.getType() === 'window') void presentAsFirefox(contents, userAgent, log); // only with a Firefox user-agent
   });
 
   app

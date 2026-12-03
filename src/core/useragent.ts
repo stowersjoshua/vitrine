@@ -109,3 +109,43 @@ export function formatSecChUa(brands: readonly UABrand[]): string {
   const q = (s: string) => `"${s.replace(/["\\]/g, '\\$&')}"`;
   return brands.map((b) => `${q(b.brand)};v=${q(b.version)}`).join(', ');
 }
+
+/**
+ * The language list for `acceptLanguage`, without duplicates ("en-US, en, en" is not
+ * something Chrome sends) and with each tag's base language after it, as Chrome does:
+ * ["en-US", "de-DE"] → "en-US,en,de-DE,de".
+ */
+export function acceptLanguageList(languages: readonly string[]): string {
+  const out: string[] = [];
+  const add = (l: string) => {
+    if (l !== '' && !out.some((x) => x.toLowerCase() === l.toLowerCase())) out.push(l);
+  };
+  for (const raw of languages) {
+    const tag = raw.trim().replace('_', '-').replace(/\..*$/, '');
+    if (tag === '' || tag === 'C' || tag === 'POSIX') continue;
+    add(tag);
+    add(tag.split('-')[0]!);
+  }
+  return out.length ? out.join(',') : 'en-US,en';
+}
+
+/**
+ * For a Firefox UA: make the navigator properties Chromium exposes agree with it, in every frame,
+ * before any page script (sign-in pages included). Firefox has no `userAgentData`, an empty
+ * `vendor`, an `oscpu` and a short `appVersion`; Google's sign-in compares these with the UA.
+ * Null for any other UA.
+ */
+export function navigatorShimFor(ua: string): string | null {
+  if (!/\bFirefox\/\d+/.test(ua)) return null;
+  return `(() => {
+  const N = Navigator.prototype;
+  const def = (k, v) => { try { Object.defineProperty(N, k, { get: () => v, configurable: true, enumerable: true }); } catch {} };
+  try { delete N.userAgentData; } catch {}
+  def('vendor', '');
+  def('vendorSub', '');
+  def('productSub', '20100101');
+  def('oscpu', 'Linux x86_64');
+  def('appVersion', '5.0 (X11)');
+  def('buildID', '20181001000000');
+})();`;
+}

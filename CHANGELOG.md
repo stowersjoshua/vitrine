@@ -9,6 +9,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Firefox identity.** An app whose `user-agent` is a Firefox one looks like Firefox to page
+  scripts too, not only in its requests. This got past Google's "This browser or app may not be
+  secure" for Google Messages; see [troubleshooting](docs/troubleshooting.md).
 - **Unread counts from the page.** `badge-selector` (and optionally `badge-attribute`) names an
   element that shows the unread count, for sites whose title has none. It wins over the title
   while it is on the page. The Outlook preset reads its Inbox folder this way.

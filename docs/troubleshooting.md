@@ -249,6 +249,18 @@ The app picks up a new icon when it restarts.
   sign-in that is cut off part-way: without `auth-domains`, a chain through hosts Vitrine
   doesn't know stays in the window for at most 6 such pages or 10 minutes.
 - **"Your browser is not supported."** Keep `user-agent = "chrome"` (the default).
+- **Google: "Couldn't sign you in. This browser or app may not be secure."** Google turns away
+  browsers embedded in apps. Presenting that one app as Firefox has worked, with the version
+  kept near a current release:
+
+  ```toml
+  [apps.google-messages]
+  user-agent = "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
+  ```
+
+  It can stop working whenever Google changes its checks. The check exists because an embedding
+  app could read what you type, so only sign in through a build you trust. Google Messages can
+  also pair with a QR code, with no Google sign-in.
 - **Microsoft says the device must be managed or compliant, or to use Edge.** Your tenant's
   Conditional Access requires a managed device. Vitrine can't satisfy that; use the
   browser your organisation supports for that app.

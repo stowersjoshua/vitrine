@@ -153,7 +153,7 @@ bind = "Mod+Shift+G"
 | `inline-css` | none | CSS injected last |
 | `opacity` | `[theme] opacity` | Glass opacity for this app, 0.15 to 1 |
 | `theming` | `true` | `false` keeps the site's own look |
-| `user-agent` | `"chrome"` | `"chrome"`, `"electron"`, or a literal user-agent string |
+| `user-agent` | `"chrome"` | `"chrome"`, `"electron"`, or a literal user-agent string (a Firefox one also changes what [page scripts see](troubleshooting.md#signing-in)) |
 | `permissions` | `["notifications", "clipboard-sanitized-write"]` | Granted without asking to the app's own pages in its main window; everything else is denied ([Permissions](#permissions)) |
 | `tray` | `false` | A tray icon with the unread count |
 | `keep-alive` | `false` | With `tray = true`: closing the window hides it to the tray instead of quitting, while a tray host is running |

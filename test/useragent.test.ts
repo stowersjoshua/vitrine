@@ -6,6 +6,8 @@ import {
   clientHintBrands,
   formatSecChUa,
   reduceChromeVersion,
+  acceptLanguageList,
+  navigatorShimFor,
   resolveUserAgent,
 } from '../src/core/useragent';
 
@@ -120,5 +122,33 @@ describe('clientHintBrands', () => {
   it('formats a Sec-CH-UA header', () => {
     const ua = CHROME_UA.replace('144.0.0.0', '124.0.0.0');
     expect(formatSecChUa(clientHintBrands(ua))).toBe('"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"');
+  });
+});
+
+describe('acceptLanguageList', () => {
+  it('drops duplicates and adds base languages like Chrome', () => {
+    expect(acceptLanguageList(['en-US', 'en', 'en'])).toBe('en-US,en');
+    expect(acceptLanguageList(['de_DE.UTF-8', 'en-US'])).toBe('de-DE,de,en-US,en');
+  });
+  it('ignores C/POSIX and falls back to en-US', () => {
+    expect(acceptLanguageList(['C', 'POSIX', ''])).toBe('en-US,en');
+  });
+});
+
+describe('navigatorShimFor', () => {
+  const FIREFOX_UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0';
+  it('is only for Firefox UAs', () => {
+    expect(navigatorShimFor(CHROME_UA)).toBeNull();
+    expect(navigatorShimFor(FIREFOX_UA)).toEqual(expect.any(String));
+  });
+  it('makes a Chromium navigator look like Firefox', () => {
+    class Navigator {}
+    for (const [k, v] of Object.entries({ userAgentData: { brands: [] }, vendor: 'Google Inc.', appVersion: '5.0 (X11; Linux x86_64) AppleWebKit', productSub: '20030107' })) {
+      Object.defineProperty(Navigator.prototype, k, { get: () => v, configurable: true });
+    }
+    new Function('Navigator', navigatorShimFor(FIREFOX_UA)!)(Navigator);
+    const nav = new Navigator() as Record<string, unknown>;
+    expect('userAgentData' in nav).toBe(false);
+    expect([nav.vendor, nav.appVersion, nav.oscpu, nav.productSub]).toEqual(['', '5.0 (X11)', 'Linux x86_64', '20100101']);
   });
 });

@@ -21,7 +21,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { app, shell, type WebContents } from 'electron';
 import { isAppOrigin } from '../core/links';
-import { chromeMajor, clientHintBrands, formatSecChUa } from '../core/useragent';
+import { acceptLanguageList, chromeMajor, clientHintBrands, formatSecChUa, navigatorShimFor } from '../core/useragent';
+import type { Logger } from './log';
 import type { AppContext } from './context';
 import { hasRecentActivation, isPopup, openExternal } from './navigation';
 import { decidePermission, requestOrigin, type PermissionWindow } from './navpolicy';
@@ -188,6 +189,48 @@ export function configureUserAgent(ctx: AppContext): void {
       callback({});
     }
   });
+}
+
+const firefoxReady = new WeakMap<WebContents, Promise<void>>();
+
+/**
+ * For an app whose `user-agent` is a Firefox one: make what the page's JavaScript sees agree with
+ * it. Setting the session UA only covers requests; `navigator` still describes Chromium, and
+ * Google's sign-in refuses such a mix ("This browser or app may not be secure"). Chromium's own
+ * override sets the UA and languages and drops the client hints; navigatorShimFor does the rest.
+ * Needs the DevTools protocol attached, so apps with any other UA are left alone. A failure only
+ * logs, and the app keeps the session UA.
+ */
+export function presentAsFirefox(wc: WebContents, ua: string, log: Logger): Promise<void> {
+  const shim = navigatorShimFor(ua);
+  if (!shim) return Promise.resolve();
+  const existing = firefoxReady.get(wc);
+  if (existing) return existing;
+  const done = (async () => {
+    try {
+      if (!wc.debugger.isAttached()) wc.debugger.attach('1.3');
+      await wc.debugger.sendCommand('Emulation.setUserAgentOverride', {
+        userAgent: ua,
+        acceptLanguage: acceptLanguageList([...app.getPreferredSystemLanguages(), app.getLocale()]),
+        platform: 'Linux x86_64',
+      });
+      await wc.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: shim, runImmediately: true });
+    } catch (err) {
+      log.warn('could not apply the Firefox identity to a window', err);
+    }
+  })();
+  firefoxReady.set(wc, done);
+  return done;
+}
+
+/**
+ * Resolves once presentAsFirefox has run for `wc` (at once when it doesn't apply), or after
+ * `timeoutMs`: before anything has loaded the command can sit unanswered, and a window must
+ * never wait on it to load.
+ */
+export function firefoxIdentityReady(wc: WebContents, timeoutMs = 1500): Promise<void> {
+  const p = firefoxReady.get(wc);
+  return p ? Promise.race([p, new Promise<void>((r) => setTimeout(r, timeoutMs))]) : Promise.resolve();
 }
 
 /** Resolve configured languages against what Chromium's hunspell supports ('de' → 'de-DE'). */

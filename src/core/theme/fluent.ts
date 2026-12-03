@@ -95,6 +95,40 @@ export const OUTLOOK_REGIONS = [
   '[data-app-section^="calendar-view"]',
 ] as const;
 
+/**
+ * Message text in Outlook: a received mail, and the compose editor. Mail is written for white
+ * paper (black text, set inline), so on dark glass it is shown inverted with its hues kept.
+ * Display only: the mail's own HTML, and so what recipients get, is untouched.
+ */
+export const OUTLOOK_MAIL_BODY = [
+  '[id^="UniqueMessageBody"]',
+  '[id^="editorParent"] [role="textbox"][contenteditable="true"]',
+] as const;
+/** Pictures inside it are inverted back. */
+const OUTLOOK_MAIL_MEDIA = OUTLOOK_MAIL_BODY.flatMap((b) => ['img', 'video', 'canvas', 'svg image'].map((m) => `${b} ${m}`));
+/** Text variables Outlook's own elements use inside a mail: paper colours, since they get inverted too. */
+const OUTLOOK_MAIL_INK = ['--neutralPrimary', '--neutralDark', '--neutralSecondary', '--colorNeutralForeground1', '--colorNeutralForeground2', '--colorNeutralForeground3'] as const;
+
+/**
+ * The Microsoft 365 suite header (Outlook's top bar: app launcher, search, My Day, settings,
+ * account). It injects its own theme stylesheet with the header colour baked into class rules
+ * (`.o365cs-base .o365sx-button { background-color: rgb(15, 108, 189) }`), so the --header*
+ * tokens never reach it; these selectors repaint it the way those tokens would.
+ */
+export const SUITE_HEADER = '.o365sx-navbar';
+export const SUITE_HEADER_CLEAR = [
+  '.o365cs-base .o365sx-button',
+  '.o365cs-base .o365sx-appName',
+  '.o365cs-base .o365sx-appName:visited',
+] as const;
+export const SUITE_HEADER_HOVER = [
+  '.o365cs-base .o365sx-button:hover',
+  '.o365cs-base .o365sx-button:active',
+  '.o365cs-base .o365sx-button:focus-visible',
+] as const;
+/** The search box inside it (`#searchBoxId-Mail`, `-Calendar`…), which paints `--white` there. */
+export const SUITE_HEADER_SEARCH = '.o365sx-navbar [id^="searchBoxId"]';
+
 // ---------------------------------------------------------------------------------------
 // The background ladder
 // ---------------------------------------------------------------------------------------
@@ -499,6 +533,9 @@ export function fluentCss(ctx: ThemeContext): string {
       ...resolveTable(c, OUTLOOK_TOKENS),
       ...fontAndRadius(ctx),
     ]),
+    // Outlook resets whole panes (compose) to its light theme with `--x: var(--fallback-x)`.
+    // Give the fallbacks the same values, or those panes are white under light text.
+    rule(':root', resolveTable(c, OUTLOOK_TOKENS).map(([name, value]) => [name.replace(/^--/, '--fallback-'), value] as const)),
     // CKEditor declares its variables on :root.
     rule(':root', resolveTable(c, CKEDITOR_TOKENS)),
     rule(FLUENT_PORTAL_HOSTS, resolveTable(c, FLUENT_PORTAL_BACKGROUNDS)),
@@ -509,7 +546,23 @@ export function fluentCss(ctx: ThemeContext): string {
     ]),
     rule(FLUENT_FLOATING, [['background-color', c.glass(3, sch('surfaceContainerHigh', 'surfaceContainerLowest'))]]),
     // Outlook: --white is the page colour inside its regions (rows, cards); keep it a surface.
-    rule(OUTLOOK_REGIONS, [['--white', c.hex(sch('surfaceContainerHigh', 'surfaceContainerLowest'))]]),
+    rule(OUTLOOK_REGIONS, [
+      ['--white', c.hex(sch('surfaceContainerHigh', 'surfaceContainerLowest'))],
+      ['--fallback-white', c.hex(sch('surfaceContainerHigh', 'surfaceContainerLowest'))],
+    ]),
+    ...(c.dark
+      ? [
+          rule(OUTLOOK_MAIL_BODY, [
+            ...OUTLOOK_MAIL_INK.map((name) => [name, '#1b1b1b'] as const),
+            ['color-scheme', 'light'], // the browser's default link colour, for paper
+            ['color', '#1b1b1b'],
+            ['caret-color', '#000000'],
+            ['background-color', 'transparent'],
+            ['filter', 'invert(1) hue-rotate(180deg)'],
+          ]),
+          rule(OUTLOOK_MAIL_MEDIA, [['filter', 'invert(1) hue-rotate(180deg)']]),
+        ]
+      : []),
     // Outlook's message list: rows and the list itself paint --white; let the pane's glass show.
     rule(
       [
@@ -522,5 +575,16 @@ export function fluentCss(ctx: ThemeContext): string {
     rule('[data-app-section="MessageList"] [role="option"]:hover', [['background-color', rowHover]]),
     rule('[data-app-section="MessageList"] [role="option"][aria-selected="true"]', [['background-color', c.alpha('primary', 0.16)]]),
     rule('.customScrollBar', [['scrollbar-width', 'thin']]),
+    // Microsoft 365 suite header: same values as the --header* tokens above.
+    rule(SUITE_HEADER, [
+      ['background-color', v.base(LADDER.bg4)(c)],
+      ['background-image', 'none'],
+    ]),
+    rule(SUITE_HEADER_CLEAR, [
+      ['background-color', 'transparent'],
+      ['color', v.role('onSurface')(c)],
+    ]),
+    rule(SUITE_HEADER_HOVER, [['background-color', outlookHover(c)]]),
+    rule(SUITE_HEADER_SEARCH, [['background-color', v.glass(2, sch('surfaceContainerHighest', 'surfaceContainerLowest'))(c)]]),
   ]);
 }

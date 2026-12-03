@@ -439,6 +439,31 @@ describe('fluent adapter', () => {
     }
     expect(valueOf(decls, 'background-color', '[data-app-section="MessageList"] [role="option"]')).toBe('transparent');
   });
+  it('repaints the Microsoft 365 suite header, whose colours are baked into class rules', () => {
+    // Outlook's top bar ships `.o365sx-navbar { background-color: rgb(15, 108, 189) }` and the
+    // same blue on every header button, out of reach of the --header* tokens.
+    expect(valueOf(decls, 'background-color', '.o365sx-navbar')).toBe(tok('--headerBackground'));
+    expect(valueOf(decls, 'background-image', '.o365sx-navbar')).toBe('none');
+    for (const sel of ['.o365cs-base .o365sx-button', '.o365cs-base .o365sx-appName']) {
+      expect(valueOf(decls, 'background-color', sel)).toBe('transparent');
+      expect(valueOf(decls, 'color', sel)).toBe(DUSK.onSurface);
+    }
+    expect(valueOf(decls, 'background-color', '.o365cs-base .o365sx-button:hover')).toBe(tok('--headerButtonsBackgroundHover'));
+    expect(valueOf(decls, 'background-color', '.o365sx-navbar [id^="searchBoxId"]')).toBe(tok('--headerSearchBoxBackground'));
+  });
+  it('darkens the panes Outlook resets to its light fallbacks, and inverts mail text in dark mode only', () => {
+    const fallback = (n: string) => decls.find((d) => d.selector === ':root' && d.prop === `--fallback-${n}`)?.value;
+    expect(fallback('neutralPrimarySurface')).toBe(tok('--neutralPrimarySurface'));
+    expect(fallback('neutralPrimary')).toBe(DUSK.onSurface);
+    const region = decls.filter((d) => d.selector.includes('[data-app-section="MailReadCompose"]'));
+    expect(region.find((d) => d.prop === '--fallback-white')!.value).toBe(region.find((d) => d.prop === '--white')!.value);
+    for (const sel of ['[id^="UniqueMessageBody"]', '[id^="editorParent"] [role="textbox"][contenteditable="true"]']) {
+      expect(decls.find((d) => d.selector.split(',\n').includes(sel) && d.prop === 'filter')!.value).toBe('invert(1) hue-rotate(180deg)');
+      expect(decls.find((d) => d.selector.split(',\n').includes(`${sel} img`) && d.prop === 'filter')).toBeDefined();
+    }
+    const light = parse(ADAPTERS.fluent.css(ctxOf(['fluent'], DAWN)));
+    expect(light.some((d) => d.selector.includes('UniqueMessageBody'))).toBe(false);
+  });
   it('covers the Teams extras and CKEditor', () => {
     expect(tok('--colorDefaultBackground7')).toMatch(/^rgba/);
     expect(tok('--colorTeamsBrand1Hover')).toMatch(/^#/);

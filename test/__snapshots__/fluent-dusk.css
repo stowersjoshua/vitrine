@@ -395,6 +395,58 @@ samp {
 }
 
 :root {
+  --fallback-neutralPrimarySurface: rgba(29, 33, 82, 0.55) !important;
+  --fallback-neutralSecondarySurface: rgba(18, 21, 47, 0.55) !important;
+  --fallback-neutralTertiarySurface: rgba(7, 8, 26, 0.2) !important;
+  --fallback-headerBackground: rgba(7, 8, 26, 0.2) !important;
+  --fallback-headerBackgroundSearch: rgba(7, 8, 26, 0.2) !important;
+  --fallback-headerButtonsBackground: transparent !important;
+  --fallback-headerButtonsBackgroundSearch: transparent !important;
+  --fallback-headerButtonsBackgroundHover: rgba(243, 245, 255, 0.08) !important;
+  --fallback-headerButtonsBackgroundSearchHover: rgba(243, 245, 255, 0.08) !important;
+  --fallback-headerSearchFiltersHover: rgba(243, 245, 255, 0.08) !important;
+  --fallback-headerTextIcons: #f3f5ff !important;
+  --fallback-headerBrandText: #f3f5ff !important;
+  --fallback-headerSearchIcon: #f3f5ff !important;
+  --fallback-headerSearchBoxBackground: rgba(39, 44, 99, 0.55) !important;
+  --fallback-headerSearchBoxIcon: #aeb4d8 !important;
+  --fallback-headerSearchPlaceholderText: #aeb4d8 !important;
+  --fallback-headerSearchButtonBackground: #8c9bff !important;
+  --fallback-headerSearchFilters: #8c9bff !important;
+  --fallback-headerBadgeBackground: #8c9bff !important;
+  --fallback-headerSearchButtonBackgroundHover: #8290ee !important;
+  --fallback-headerSearchButtonIcon: #0b0d2e !important;
+  --fallback-headerBadgeText: #0b0d2e !important;
+  --fallback-themePrimary: #8c9bff !important;
+  --fallback-themeSecondary: #7783db !important;
+  --fallback-themeTertiary: #545ea1 !important;
+  --fallback-themeDarkAlt: #96a4ff !important;
+  --fallback-themeDark: #9faeff !important;
+  --fallback-themeDarker: #aebbff !important;
+  --fallback-themeLight: rgba(140, 155, 255, 0.3) !important;
+  --fallback-themeLighter: rgba(140, 155, 255, 0.18) !important;
+  --fallback-themeLighterAlt: rgba(140, 155, 255, 0.08) !important;
+  --fallback-themeSecondarySurfaceSelected: rgba(140, 155, 255, 0.18) !important;
+  --fallback-neutralLighterAlt: rgba(243, 245, 255, 0.04) !important;
+  --fallback-neutralLighter: rgba(243, 245, 255, 0.06) !important;
+  --fallback-neutralLight: rgba(243, 245, 255, 0.12) !important;
+  --fallback-neutralQuaternaryAlt: #363b6e !important;
+  --fallback-neutralQuaternary: #43487a !important;
+  --fallback-neutralTertiaryAlt: #505686 !important;
+  --fallback-neutralTertiary: #7a80aa !important;
+  --fallback-neutralSecondaryAlt: #949ac1 !important;
+  --fallback-neutralSecondary: #aeb4d8 !important;
+  --fallback-neutralPrimaryAlt: #d7dbef !important;
+  --fallback-neutralPrimary: #f3f5ff !important;
+  --fallback-neutralDark: #f3f5ff !important;
+  --fallback-richUserContentBackground: transparent !important;
+  --fallback-composeNeutralBackground: transparent !important;
+  --fallback-composeNeutralLighterBackground: transparent !important;
+  --fallback-readingPaneCardBorder: #363b6e !important;
+  --fallback-readingPaneCardFocusBorder: #8c9bff !important;
+}
+
+:root {
   --ck-color-base-background: transparent !important;
   --ck-color-base-foreground: rgba(29, 33, 82, 0.978) !important;
   --ck-color-base-border: #363b6e !important;
@@ -507,6 +559,33 @@ body,
 [data-app-section^="Surface_"],
 [data-app-section^="calendar-view"] {
   --white: #1d2152 !important;
+  --fallback-white: #1d2152 !important;
+}
+
+[id^="UniqueMessageBody"],
+[id^="editorParent"] [role="textbox"][contenteditable="true"] {
+  --neutralPrimary: #1b1b1b !important;
+  --neutralDark: #1b1b1b !important;
+  --neutralSecondary: #1b1b1b !important;
+  --colorNeutralForeground1: #1b1b1b !important;
+  --colorNeutralForeground2: #1b1b1b !important;
+  --colorNeutralForeground3: #1b1b1b !important;
+  color-scheme: light !important;
+  color: #1b1b1b !important;
+  caret-color: #000000 !important;
+  background-color: transparent !important;
+  filter: invert(1) hue-rotate(180deg) !important;
+}
+
+[id^="UniqueMessageBody"] img,
+[id^="UniqueMessageBody"] video,
+[id^="UniqueMessageBody"] canvas,
+[id^="UniqueMessageBody"] svg image,
+[id^="editorParent"] [role="textbox"][contenteditable="true"] img,
+[id^="editorParent"] [role="textbox"][contenteditable="true"] video,
+[id^="editorParent"] [role="textbox"][contenteditable="true"] canvas,
+[id^="editorParent"] [role="textbox"][contenteditable="true"] svg image {
+  filter: invert(1) hue-rotate(180deg) !important;
 }
 
 [data-app-section="MessageList"] [role="listbox"],
@@ -525,4 +604,26 @@ body,
 
 .customScrollBar {
   scrollbar-width: thin !important;
+}
+
+.o365sx-navbar {
+  background-color: rgba(7, 8, 26, 0.2) !important;
+  background-image: none !important;
+}
+
+.o365cs-base .o365sx-button,
+.o365cs-base .o365sx-appName,
+.o365cs-base .o365sx-appName:visited {
+  background-color: transparent !important;
+  color: #f3f5ff !important;
+}
+
+.o365cs-base .o365sx-button:hover,
+.o365cs-base .o365sx-button:active,
+.o365cs-base .o365sx-button:focus-visible {
+  background-color: rgba(243, 245, 255, 0.08) !important;
+}
+
+.o365sx-navbar [id^="searchBoxId"] {
+  background-color: rgba(39, 44, 99, 0.55) !important;
 }

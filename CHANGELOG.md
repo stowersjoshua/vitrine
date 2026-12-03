@@ -86,6 +86,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Outlook in dark palettes.** The Microsoft 365 suite header (solid blue, with a white search
+  box) is glass like the rest of the page, panes Outlook resets to its light theme (compose) are
+  dark again, and message text, which is written for white paper, is shown inverted with its hues
+  kept, both when reading and when writing. Only the display changes, never the mail itself.
 - **Sign-in through the hardened link policy** (replayed in `test/sso-flows.test.ts`: Outlook,
   Teams, Google Messages, Gmail and Calendar, with ADFS, Okta, Duo, personal-account, MFA
   registration, popup and iframe variants). A federated sign-in page (ADFS, Okta on a company

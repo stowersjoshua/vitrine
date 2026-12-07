@@ -119,6 +119,13 @@ export const OUTLOOK_KEYTIP_BOX = '.ms-Callout-main > [class^="container-"]:only
 export const OUTLOOK_KEYTIP = `${OUTLOOK_KEYTIP_BOX} > span[class^="root-"]:only-child`;
 
 /**
+ * The notice bars above a meeting message ("… updated the meeting time", "You accepted"): Fluent
+ * MessageBars whose light grey background and borders Outlook sets inline, under the theme's
+ * light text. Matched on that inline colour so coloured (warning, error) bars keep theirs.
+ */
+export const OUTLOOK_GREY_INFO_BAR = '.fui-MessageBar[style*="background-color: rgb(245, 245, 245)"]';
+
+/**
  * The Microsoft 365 suite header (Outlook's top bar: app launcher, search, My Day, settings,
  * account). It injects its own theme stylesheet with the header colour baked into class rules
  * (`.o365cs-base .o365sx-button { background-color: rgb(15, 108, 189) }`), so the --header*
@@ -588,6 +595,11 @@ export function fluentCss(ctx: ThemeContext): string {
     rule(OUTLOOK_KEYTIP, [
       ['background-color', v.role('inverseSurface')(c)],
       ['color', v.role('inverseOnSurface')(c)],
+    ]),
+    rule(OUTLOOK_GREY_INFO_BAR, [
+      // The values of --colorNeutralBackground3 and --colorNeutralStroke2.
+      ['background-color', v.base(LADDER.bg3)(c)],
+      ['border-color', v.alpha('outlineVariant', 0.75)(c)],
     ]),
     // Microsoft 365 suite header: same values as the --header* tokens above.
     rule(SUITE_HEADER, [

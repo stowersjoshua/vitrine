@@ -110,6 +110,15 @@ const OUTLOOK_MAIL_MEDIA = OUTLOOK_MAIL_BODY.flatMap((b) => ['img', 'video', 'ca
 const OUTLOOK_MAIL_INK = ['--neutralPrimary', '--neutralDark', '--neutralSecondary', '--colorNeutralForeground1', '--colorNeutralForeground2', '--colorNeutralForeground3'] as const;
 
 /**
+ * Outlook's KeyTips (the access-key letters shown after pressing Alt): a Fluent v8 Callout
+ * holding `container-N > span.root-N`, with no stable class of its own. They paint the letter in
+ * --neutralLight on --neutralDark, and --neutralLight is a translucent state layer here, so the
+ * letters vanished. They are drawn as small inverse chips, like tooltips.
+ */
+export const OUTLOOK_KEYTIP_BOX = '.ms-Callout-main > [class^="container-"]:only-child';
+export const OUTLOOK_KEYTIP = `${OUTLOOK_KEYTIP_BOX} > span[class^="root-"]:only-child`;
+
+/**
  * The Microsoft 365 suite header (Outlook's top bar: app launcher, search, My Day, settings,
  * account). It injects its own theme stylesheet with the header colour baked into class rules
  * (`.o365cs-base .o365sx-button { background-color: rgb(15, 108, 189) }`), so the --header*
@@ -575,6 +584,11 @@ export function fluentCss(ctx: ThemeContext): string {
     rule('[data-app-section="MessageList"] [role="option"]:hover', [['background-color', rowHover]]),
     rule('[data-app-section="MessageList"] [role="option"][aria-selected="true"]', [['background-color', c.alpha('primary', 0.16)]]),
     rule('.customScrollBar', [['scrollbar-width', 'thin']]),
+    rule(OUTLOOK_KEYTIP_BOX, [['background-color', v.role('inverseSurface')(c)]]),
+    rule(OUTLOOK_KEYTIP, [
+      ['background-color', v.role('inverseSurface')(c)],
+      ['color', v.role('inverseOnSurface')(c)],
+    ]),
     // Microsoft 365 suite header: same values as the --header* tokens above.
     rule(SUITE_HEADER, [
       ['background-color', v.base(LADDER.bg4)(c)],

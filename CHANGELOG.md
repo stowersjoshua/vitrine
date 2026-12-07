@@ -92,6 +92,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Outlook KeyTips.** The letters Outlook shows after pressing Alt were invisible: it draws
+  them in `--neutralLight`, which the theme makes a faint overlay. They are now dark letters on
+  light chips (inverse surface colours).
+
 - **Outlook in dark palettes.** The Microsoft 365 suite header (solid blue, with a white search
   box) is glass like the rest of the page, panes Outlook resets to its light theme (compose) are
   dark again, and message text, which is written for white paper, is shown inverted with its hues

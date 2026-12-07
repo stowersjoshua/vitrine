@@ -606,6 +606,15 @@ body,
   scrollbar-width: thin !important;
 }
 
+.ms-Callout-main > [class^="container-"]:only-child {
+  background-color: #f3f5ff !important;
+}
+
+.ms-Callout-main > [class^="container-"]:only-child > span[class^="root-"]:only-child {
+  background-color: #f3f5ff !important;
+  color: #14162e !important;
+}
+
 .o365sx-navbar {
   background-color: rgba(7, 8, 26, 0.2) !important;
   background-image: none !important;

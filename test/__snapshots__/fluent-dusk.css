@@ -606,13 +606,18 @@ body,
   scrollbar-width: thin !important;
 }
 
-.ms-Callout-main > [class^="container-"]:only-child {
+.ms-Callout-main > [class^="container-"]:only-child:has(> span[class^="root-"]:only-child) {
   background-color: #f3f5ff !important;
 }
 
 .ms-Callout-main > [class^="container-"]:only-child > span[class^="root-"]:only-child {
   background-color: #f3f5ff !important;
   color: #14162e !important;
+}
+
+.ms-ContextualMenu-Callout [role^="menuitem"][data-unique-id^="Ribbon-"] i[data-icon-name]:not([style*="color"]),
+.ms-ContextualMenu-Callout [role^="menuitem"][data-unique-id^="Ribbon-"] i[data-icon-name]:not([style*="color"]) .fui-Icon-font:not([style*="color"]) {
+  color: #d3d7ee !important;
 }
 
 .fui-MessageBar[style*="background-color: rgb(245, 245, 245)"] {

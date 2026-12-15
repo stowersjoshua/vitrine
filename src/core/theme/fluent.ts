@@ -114,9 +114,20 @@ const OUTLOOK_MAIL_INK = ['--neutralPrimary', '--neutralDark', '--neutralSeconda
  * holding `container-N > span.root-N`, with no stable class of its own. They paint the letter in
  * --neutralLight on --neutralDark, and --neutralLight is a translucent state layer here, so the
  * letters vanished. They are drawn as small inverse chips, like tooltips.
+ * Ribbon dropdown menus ("New event ▾") are Callouts holding a lone `container-N` too (the
+ * `role="menu"` list), so the box is matched only when its sole child is the letter.
  */
-export const OUTLOOK_KEYTIP_BOX = '.ms-Callout-main > [class^="container-"]:only-child';
-export const OUTLOOK_KEYTIP = `${OUTLOOK_KEYTIP_BOX} > span[class^="root-"]:only-child`;
+const KEYTIP_LETTER = 'span[class^="root-"]:only-child';
+export const OUTLOOK_KEYTIP_BOX = `.ms-Callout-main > [class^="container-"]:only-child:has(> ${KEYTIP_LETTER})`;
+export const OUTLOOK_KEYTIP = `.ms-Callout-main > [class^="container-"]:only-child > ${KEYTIP_LETTER}`;
+
+/**
+ * Icons in the ribbon's dropdown menus ("New event ▾": Mail, Event): Fluent v8 menu items
+ * holding a v9 font icon in a fixed #616161, made for a white menu and lost on dark glass.
+ * They take the secondary text colour; an icon coloured inline (category tags) keeps its own.
+ */
+const OUTLOOK_RIBBON_MENU_ICON = '.ms-ContextualMenu-Callout [role^="menuitem"][data-unique-id^="Ribbon-"] i[data-icon-name]:not([style*="color"])';
+export const OUTLOOK_RIBBON_MENU_ICONS = [OUTLOOK_RIBBON_MENU_ICON, `${OUTLOOK_RIBBON_MENU_ICON} .fui-Icon-font:not([style*="color"])`] as const;
 
 /**
  * The notice bars above a meeting message ("… updated the meeting time", "You accepted"): Fluent
@@ -596,6 +607,7 @@ export function fluentCss(ctx: ThemeContext): string {
       ['background-color', v.role('inverseSurface')(c)],
       ['color', v.role('inverseOnSurface')(c)],
     ]),
+    rule(OUTLOOK_RIBBON_MENU_ICONS, [['color', fg2(c)]]),
     rule(OUTLOOK_GREY_INFO_BAR, [
       // The values of --colorNeutralBackground3 and --colorNeutralStroke2.
       ['background-color', v.base(LADDER.bg3)(c)],

@@ -98,6 +98,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Outlook meeting notices.** The bars above a meeting message ("… updated the meeting time",
   "You accepted") kept Outlook's inline light grey under the theme's light text. They now use
   the theme's surface and stroke colours.
+- **Outlook ribbon menus.** The dropdown menus in Outlook's ribbon ("New event ▾": Mail,
+  Event) showed their text light on a light grey box. The rule that draws KeyTips (the Alt
+  letters) as inverse chips matched these menus too, as both are a Callout around a lone
+  `container-N`; it now needs the KeyTip's letter inside. The menus' icons, a fixed dark grey
+  made for white menus, take the secondary text colour unless they are coloured inline.
 - **Teams links.** Opening a link from Teams left its "Verifying link" window open after the
   link reached the browser. A popup that sends itself on to an external link within its first
   20 seconds, before it was clicked or typed in, now closes; popups the user works in, and

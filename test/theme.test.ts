@@ -14,6 +14,7 @@ import {
   themeContext,
 } from '../src/core/theme/index';
 import { fontStack, rule, safeValue } from '../src/core/theme/css';
+import { OUTLOOK_KEYTIP, OUTLOOK_KEYTIP_BOX, OUTLOOK_RIBBON_MENU_ICONS } from '../src/core/theme/fluent';
 import { safeBodySelectors } from '../src/core/theme/generic';
 
 // ---------------------------------------------------------------------------------------
@@ -359,6 +360,18 @@ describe('fluent adapter', () => {
   const tokens = decls.filter((d) => d.selector.includes(':root,\n[class*="fui-FluentProvider"]'));
   const tok = (n: string): string => tokens.find((d) => d.prop === n)!.value;
 
+  it('paints only real KeyTips as chips, not ribbon dropdown menus', () => {
+    // A menu callout also holds a lone container-N (role="menu"); only a KeyTip's holds just the letter.
+    expect(OUTLOOK_KEYTIP_BOX).toContain(':has(> span[class^="root-"]:only-child)');
+    expect(OUTLOOK_KEYTIP).toMatch(/> span\[class\^="root-"\]:only-child$/);
+    expect(decls.some((d) => d.selector === OUTLOOK_KEYTIP_BOX && d.prop === 'background-color')).toBe(true);
+  });
+  it('gives ribbon dropdown icons a readable colour, leaving inline-coloured ones alone', () => {
+    const icon = decls.find((d) => d.selector === OUTLOOK_RIBBON_MENU_ICONS.join(',\n') && d.prop === 'color')!;
+    expect(icon.value).toBe(tok('--colorNeutralForeground2'));
+    expect(contrastRatio(icon.value, DUSK.surface)).toBeGreaterThanOrEqual(4.5);
+    for (const sel of OUTLOOK_RIBBON_MENU_ICONS) expect(sel).toContain(':not([style*="color"])');
+  });
   it('targets the provider elements and :root', () => {
     expect(css).toContain('[class*="fui-FluentProvider"]');
     expect(tokens.length).toBeGreaterThan(250);

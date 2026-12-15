@@ -98,6 +98,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Outlook meeting notices.** The bars above a meeting message ("… updated the meeting time",
   "You accepted") kept Outlook's inline light grey under the theme's light text. They now use
   the theme's surface and stroke colours.
+- **Teams links.** Opening a link from Teams left its "Verifying link" window open after the
+  link reached the browser. A popup that sends itself on to an external link within its first
+  20 seconds, before it was clicked or typed in, now closes; popups the user works in, and
+  sign-in windows and pop-outs, stay.
 
 - **Outlook in dark palettes.** The Microsoft 365 suite header (solid blue, with a white search
   box) is glass like the rest of the page, panes Outlook resets to its light theme (compose) are

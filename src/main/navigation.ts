@@ -10,9 +10,10 @@
  *               → 'block'     deny
  *   navigate / redirect (main frame) → keep, open externally, or block
  *
- * Child popups get the same treatment recursively. A popup opened blank whose first real
- * navigation is external (the `w = open(''); w.location = url` pattern) is closed after the
- * link is handed to the browser, so no empty window is left behind. An about:blank or blob:
+ * Child popups get the same treatment recursively. A popup is closed after its link is handed
+ * to the browser when it was never more than a way there: opened blank (the
+ * `w = open(''); w.location = url` pattern), or a hand-off page that sent itself on before the
+ * user touched it, like Teams' "Verifying link" page (navpolicy.ts closeAfterHandoff()). An about:blank or blob:
  * popup takes its opener's origin, so it is closed at once unless the opener frame is on one
  * of the app's origins (a third-party iframe can't promote itself to a top-level window).
  * Popups show the host of the page they are on in their title, since they have no URL bar.
@@ -25,7 +26,7 @@ import { BrowserWindow, ipcMain, shell, type BrowserWindowConstructorOptions, ty
 import { isSafeExternal } from '../core/links';
 import type { AppContext } from './context';
 import { windowIconPath } from './icons';
-import { ACTIVATING_INPUT, ActivationTracker, AuthFlowTracker, decideNavigation, launchNeedsGesture, popupOpenerAllowed } from './navpolicy';
+import { ACTIVATING_INPUT, ActivationTracker, AuthFlowTracker, closeAfterHandoff, decideNavigation, launchNeedsGesture, popupOpenerAllowed } from './navpolicy';
 import { logSafe, rateLimiter, redactUrl } from './util';
 
 export type WindowRole = 'main' | 'popup' | 'aux';
@@ -156,10 +157,6 @@ export function popupOptions(ctx: AppContext): BrowserWindowConstructorOptions {
   };
 }
 
-function isBlank(url: string): boolean {
-  return url === '' || url === 'about:blank';
-}
-
 function hostOf(url: string): string {
   try {
     const u = new URL(url);
@@ -212,9 +209,13 @@ export function attachNavigation(ctx: AppContext, wc: WebContents, role: WindowR
     decideNavigation({ url, kind, app: ctx.spec, currentUrl: currentUrl(), inAuthFlow: auth.active });
 
   trackActivation(wc);
+  const openedAt = Date.now();
+  let touched = false;
   // A sign-in page the user is typing into doesn't time out (navpolicy.ts AuthFlowTracker).
   wc.on('input-event', (_event, input) => {
-    if (ACTIVATING_INPUT.has(input.type)) auth.touch();
+    if (!ACTIVATING_INPUT.has(input.type)) return;
+    touched = true;
+    auth.touch();
   });
   if (role === 'popup') showOriginInTitle(wc);
 
@@ -281,11 +282,13 @@ export function attachNavigation(ctx: AppContext, wc: WebContents, role: WindowR
     event.preventDefault();
     if (decision === 'external') {
       openExternal(ctx, url, phase === 'redirect' ? 'redirect' : 'link', { wc });
-      if (role !== 'main' && isBlank(currentUrl())) {
-        // Nothing was ever shown in this window: don't leave an empty popup behind.
+      const handoff = (): boolean => closeAfterHandoff({ role, currentUrl: currentUrl(), touched, ageMs: Date.now() - openedAt });
+      if (handoff()) {
+        // The popup was only a way to the link (blank, or a page like "Verifying link"): don't
+        // leave it behind once the browser has the link.
         setTimeout(() => {
           try {
-            if (!wc.isDestroyed() && isBlank(wc.getURL())) wc.close();
+            if (!wc.isDestroyed() && handoff()) wc.close();
           } catch {
             /* already closed */
           }

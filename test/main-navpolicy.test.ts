@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AuthFlowTracker, decideNavigation, type NavigationInput } from '../src/main/navpolicy';
+import { AuthFlowTracker, closeAfterHandoff, decideNavigation, HANDOFF_POPUP_MS, type HandoffQuery, type NavigationInput } from '../src/main/navpolicy';
 
 const outlook = { id: 'outlook', domains: ['outlook.office.com'], authDomains: [] as string[] };
 const lab = { id: 'lab', domains: ['lab'], authDomains: [] as string[] };
@@ -77,5 +77,34 @@ describe('AuthFlowTracker', () => {
     t.commit('https://login.microsoftonline.com/x');
     t.commit('vitrine://app/offline.html?url=…');
     expect(t.active).toBe(true);
+  });
+});
+
+describe('closeAfterHandoff', () => {
+  const safelinks = 'https://statics.gov.teams.microsoft.us/evergreen-assets/safelinks/2/atp-safelinks.html';
+  const q = (over: Partial<HandoffQuery>): HandoffQuery => ({ role: 'popup', currentUrl: safelinks, touched: false, ageMs: 1500, ...over });
+
+  it("closes Teams' 'Verifying link' popup once it has sent the link on", () => {
+    expect(closeAfterHandoff(q({}))).toBe(true);
+  });
+
+  it('closes a popup that never showed anything', () => {
+    expect(closeAfterHandoff(q({ currentUrl: 'about:blank', touched: true, ageMs: 60_000 }))).toBe(true);
+    expect(closeAfterHandoff(q({ currentUrl: '', role: 'aux' }))).toBe(true);
+  });
+
+  it('keeps a popup the user has clicked or typed in (a link they followed)', () => {
+    expect(closeAfterHandoff(q({ touched: true }))).toBe(false);
+  });
+
+  it('keeps older popups: sign-in windows, pop-out chats', () => {
+    expect(closeAfterHandoff(q({ ageMs: HANDOFF_POPUP_MS }))).toBe(false);
+    expect(closeAfterHandoff(q({ ageMs: 5 * 60_000 }))).toBe(false);
+  });
+
+  it('never closes the main window or an auxiliary page that shows something', () => {
+    expect(closeAfterHandoff(q({ role: 'main' }))).toBe(false);
+    expect(closeAfterHandoff(q({ role: 'main', currentUrl: 'about:blank' }))).toBe(false);
+    expect(closeAfterHandoff(q({ role: 'aux' }))).toBe(false);
   });
 });

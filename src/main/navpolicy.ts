@@ -305,6 +305,33 @@ export function requestOrigin(
 /** A launch of a non-web scheme needs a user gesture this recent (Chrome's is 5 s). */
 export const ACTIVATION_WINDOW_MS = 10_000;
 
+/** A popup younger than this, never clicked or typed in, is a hand-off page (see below). */
+export const HANDOFF_POPUP_MS = 20_000;
+
+export interface HandoffQuery {
+  role: 'main' | 'popup' | 'aux';
+  /** The page the popup is showing (it stays there: the external navigation was cancelled). */
+  currentUrl: string;
+  /** Has the user clicked, typed or tapped in this popup since it opened? */
+  touched: boolean;
+  /** How long ago the popup opened. */
+  ageMs: number;
+}
+
+/**
+ * After a popup's navigation was handed to the browser, should the popup close? Yes when it
+ * never showed anything (the `w = open(''); w.location = url` pattern), or when it is a hand-off
+ * page: young and never touched, so the page sent itself on rather than the user following a
+ * link (Teams' "Verifying link" safe-links page does this about a second after opening). A link
+ * the user clicks inside a popup, or anything an older popup does (sign-in windows, pop-out
+ * chats), leaves it open.
+ */
+export function closeAfterHandoff(q: HandoffQuery): boolean {
+  if (q.role === 'main') return false;
+  if (q.currentUrl === '' || q.currentUrl === 'about:blank') return true;
+  return q.role === 'popup' && !q.touched && q.ageMs < HANDOFF_POPUP_MS;
+}
+
 /**
  * Recent user input per window (mouse down, key down, touch, tap), as seen by the main
  * process before the page gets it. A page can't fake one.

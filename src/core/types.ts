@@ -146,6 +146,12 @@ export interface AppSpec {
   badgeSelector?: string;
   /** Attribute of the `badgeSelector` element to read instead of its text (e.g. "title"). */
   badgeAttribute?: string;
+  /**
+   * Regex (case-insensitive) for a page title that means the site has given up connecting
+   * (Google Messages: "… - Not Connected"). While it matches and the site answers, Vitrine
+   * reloads the page, waiting longer after each try. See core/offline.ts.
+   */
+  offlineTitle?: string;
   /** Path or URL of an icon. When absent, `vitrine install` fetches the site's manifest icon. */
   icon?: string;
   description?: string;

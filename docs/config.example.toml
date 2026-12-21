@@ -240,6 +240,11 @@
 # badge-selector = '[role="treeitem"][data-folder-name="inbox"]'
 # badge-attribute = "title"
 
+# A page title (regex, any case) that means the site has given up connecting, as Google
+# Messages does after waking from sleep ("… - Not Connected"). While the title matches and
+# the site answers, Vitrine reloads the page: after 10 s, then 1, 2 and every 5 minutes.
+# offline-title = ' - Not Connected$'
+
 # Icon: a file path or URL (PNG, SVG or ICO; the tray and window need a PNG, since
 # Electron can't load SVG). Default: the site's web app manifest icon, else its public
 # favicon.ico, fetched by "vitrine install".

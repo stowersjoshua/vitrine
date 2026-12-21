@@ -278,6 +278,18 @@ The app picks up a new icon when it restarts.
   click the link again. Schemes that aren't on the safe list
   ([apps.md](apps.md#opening-things-externally)) never open.
 
+## The app says it's offline after sleep, but the network is fine
+
+Some sites load while the laptop is waking, before Wi-Fi is back, and then stay on their
+"no connection" page. Google Messages does this: its page says "To use Messages, connect to the
+internet". A reload (F5) is enough; Ctrl+F5 also skips the cache, and nothing needs DevTools.
+
+Vitrine does that reload by itself for apps with `offline-title`, a regex for the page title the
+site shows in that state (built in for Google Messages: `' - Not Connected$'`). Once the site
+answers, it reloads the page after 10 seconds, then waits 1, 2 and 5 minutes between further
+tries; the log says `page says it is offline … reloading`. For another site, find its title in
+that state (the window title, or `vitrine ctl <id> status`) and set `offline-title` for it.
+
 ## `vitrine ctl` says the app isn't running, but its window is open
 
 The control socket lives in `$XDG_RUNTIME_DIR/vitrine/`. If that directory isn't yours, is a

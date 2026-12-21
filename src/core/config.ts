@@ -27,6 +27,7 @@ import type {
 import { configDir, configFile, expandHome, niriConfigDir, type Env, type PathOptions } from './paths';
 import { hostMatchesAny, LAB_APP_ID, VITRINE_SCHEME } from './links';
 import { compileBadgePattern } from './title';
+import { compileOfflineTitle } from './offline';
 import { validateBindKey } from './bindkey';
 import { hasUnsafeChars, singleLine } from './text';
 import { DEFAULT_WAYBAR, formatPlaceholders, WAYBAR_PLACEHOLDERS } from './waybar';
@@ -178,6 +179,7 @@ const APP_FIELDS = {
   'badge-pattern': 'badgePattern',
   'badge-selector': 'badgeSelector',
   'badge-attribute': 'badgeAttribute',
+  'offline-title': 'offlineTitle',
   icon: 'icon',
   description: 'description',
   categories: 'categories',
@@ -667,7 +669,7 @@ function baseApp(id: string): AppSpec {
   return { ...(structuredClone(APP_DEFAULTS) as Omit<AppSpec, 'id' | 'name' | 'url'>), id, name: titleCase(id), url: '' };
 }
 
-type OptionalStringField = 'inlineCss' | 'badgePattern' | 'badgeSelector' | 'badgeAttribute' | 'icon' | 'description';
+type OptionalStringField = 'inlineCss' | 'badgePattern' | 'badgeSelector' | 'badgeAttribute' | 'offlineTitle' | 'icon' | 'description';
 
 /** Longest app name and description kept; longer ones are cut (with "…"). */
 export const APP_NAME_MAX = 64;
@@ -808,6 +810,13 @@ function applyAppTable(ctx: Ctx, where: string, app: AppSpec, entries: Entries):
           const t = s.trim();
           if (/^[a-z][a-z0-9_:.-]{0,63}$/i.test(t)) return t;
           ctx.warn(w, `${JSON.stringify(s)} is not an attribute name; reading the element's text`);
+          return undefined;
+        });
+        break;
+      case 'offline-title':
+        setOptional('offlineTitle', w, v, (s) => {
+          if (compileOfflineTitle(s)) return s;
+          ctx.warn(w, `${JSON.stringify(s)} is not a valid regular expression; offline recovery is off`);
           return undefined;
         });
         break;
@@ -1451,6 +1460,11 @@ const STARTER_TOML = String.raw`#:schema https://raw.githubusercontent.com/stowe
 # applies); when the element is on the page it wins over the title.
 # badge-selector = '[role="treeitem"][data-folder-name="inbox"]'
 # badge-attribute = "title"
+
+# A page title (regex, any case) that means the site has given up connecting, as Google
+# Messages does after waking from sleep ("… - Not Connected"). While the title matches and
+# the site answers, Vitrine reloads the page: after 10 s, then 1, 2 and every 5 minutes.
+# offline-title = ' - Not Connected$'
 
 # Icon: a file path or URL (PNG, SVG or ICO; the tray and window need a PNG, since
 # Electron can't load SVG). Default: the site's web app manifest icon, else its public

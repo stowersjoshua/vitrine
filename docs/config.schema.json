@@ -319,6 +319,10 @@
           "type": "string",
           "pattern": "^[A-Za-z][A-Za-z0-9_:.-]{0,63}$"
         },
+        "offline-title": {
+          "description": "Regex (case-insensitive) for a page title meaning the site has given up connecting, e.g. \" - Not Connected$\". While it matches and the site answers, Vitrine reloads the page, waiting longer after each try.",
+          "type": "string"
+        },
         "icon": {
           "description": "Icon file path or URL (PNG, SVG or ICO; a PNG also serves the tray and window, which can't use SVG). Default: the site's web app manifest icon, else its public favicon.ico, fetched by `vitrine install`.",
           "type": "string"

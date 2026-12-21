@@ -393,6 +393,12 @@ url = "https://outlook.live.com/mail/"
     expect(warnings[1]).toMatch(/not a valid regular expression/);
   });
 
+  it('reads offline-title, rejecting an invalid regex', () => {
+    const { config, warnings } = parse("[apps.notion]\noffline-title = ' - Offline$'\n[apps.slack]\noffline-title = '('\n");
+    expect(config.apps.notion!.offlineTitle).toBe(' - Offline$');
+    expect(config.apps.slack!.offlineTitle).toBeUndefined();
+    expect(warnings.some((w) => w.includes('offline-title'))).toBe(true);
+  });
   it('reads badge-selector and badge-attribute, rejecting a bad attribute name', () => {
     const { config, warnings } = parse('[apps.notion]\nbadge-selector = " .unread-count "\nbadge-attribute = "aria-label"\n[apps.slack]\nbadge-attribute = "x y"\n');
     expect(config.apps.notion!.badgeSelector).toBe('.unread-count');

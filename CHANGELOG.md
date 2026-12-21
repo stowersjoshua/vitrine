@@ -9,6 +9,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Offline recovery.** `offline-title` is a regex for the page title a site shows once it has
+  given up connecting. While the title matches and the site answers, Vitrine reloads the page
+  (after 10 s, then 1, 2 and every 5 minutes). Google Messages has it built in: waking from
+  sleep, it reloads itself before the network is back, its service worker serves a "Not
+  connected" page, and that page never retried. See [troubleshooting](docs/troubleshooting.md).
 - **Firefox identity.** An app whose `user-agent` is a Firefox one looks like Firefox to page
   scripts too, not only in its requests. This got past Google's "This browser or app may not be
   secure" for Google Messages; see [troubleshooting](docs/troubleshooting.md).

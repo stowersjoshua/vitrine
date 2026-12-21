@@ -160,6 +160,7 @@ bind = "Mod+Shift+G"
 | `badge-pattern` | built-in title patterns | Regex for the unread count; the first capture group is the count |
 | `badge-selector` | none (Outlook: its Inbox folder) | CSS selector of an element showing the count, for sites whose title has none; wins over the title while present |
 | `badge-attribute` | the element's text | Attribute of that element to read instead (Outlook: `title`) |
+| `offline-title` | none (Google Messages: `' - Not Connected$'`) | Regex (any case) for a page title meaning the site gave up connecting; while it matches and the site answers, Vitrine reloads the page (after 10 s, then 1, 2 and every 5 minutes) |
 | `icon` | the site's manifest or page icon, else its `favicon.ico` | A file path or URL (PNG, SVG or ICO), fetched by `vitrine install` |
 | `description` | none | Launcher comment |
 | `categories` | `["Network"]` | freedesktop menu categories |

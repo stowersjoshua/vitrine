@@ -20,6 +20,7 @@ import { app, BrowserWindow } from 'electron';
 import { parseBadge, stripBadge } from '../core/title';
 import type { AppContext } from './context';
 import { attachErrorPage } from './errorpage';
+import { attachOfflineRecovery } from './recover';
 import { windowIconPath } from './icons';
 import { attachNavigation, type WindowRole } from './navigation';
 import { sanitizeLogText } from './log';
@@ -181,6 +182,7 @@ export function createMainWindow(ctx: AppContext, hooks: WindowHooks, opts: Main
 
   decorateWindow(ctx, win, 'main', hooks);
   attachErrorPage(ctx, wc);
+  attachOfflineRecovery(ctx, wc);
 
   // Renderer crashes: reload, but not in a loop.
   const crashes: number[] = [];

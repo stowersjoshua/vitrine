@@ -41,6 +41,10 @@ const presets: AppPreset[] = [
     keepAlive: true,
     categories: ['Network', 'InstantMessaging', 'Chat'],
     themeColor: '#1a73e8',
+    // Waking from sleep, it reloads itself before the network is back, and its service worker
+    // then serves a "Not connected" page that never retries (title "Messages for web - Not
+    // Connected"). Vitrine reloads it once the site answers.
+    offlineTitle: ' - Not Connected$',
     niri: { columnWidth: 0.33 },
   },
   {
